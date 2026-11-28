@@ -49,10 +49,13 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
             ${supplierAware ? `
             <div class="field">
                 <label>ספק ${info("בחירת ספק תשמור זאת גם כחשבונית בדף הספקים, ותעדכן את הקניות בדף המלאי. בלי בחירה - רק המחיר בחומרי הגלם יתעדכן.")}</label>
+                <div class="hint-warn" id="scan-sup-unknown" style="display:none;">לא זוהה ספק, בחר או הוסף</div>
                 <select id="scan-supplier">
                     <option value="">ללא שיוך לחשבונית (רק עדכון חומרי גלם)</option>
                     ${suppliers.map((s) => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join("")}
+                    <option value="__manual__">➕ ספק חדש</option>
                 </select>
+                <input type="text" id="scan-new-supplier" maxlength="60" placeholder="שם הספק" aria-label="שם הספק" style="display:none;margin-top:6px;">
                 <div class="hint-warn" id="scan-no-supplier" style="display:none;">לא נבחר ספק - החשבונית לא תישמר בדף הספקים, רק חומרי הגלם יתעדכן.</div>
             </div>
             <div class="field"><label>תאריך</label><input type="date" id="scan-date" value="${todayLocal()}"></div>
@@ -99,7 +102,13 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
     if (supplierAware) {
         const supSel = overlay.querySelector("#scan-supplier");
         const warn = overlay.querySelector("#scan-no-supplier");
-        const syncWarn = () => { warn.style.display = supSel.value ? "none" : "block"; };
+        const newName = overlay.querySelector("#scan-new-supplier");
+        const syncWarn = () => {
+            warn.style.display = supSel.value ? "none" : "block";
+            newName.style.display = supSel.value === "__manual__" ? "block" : "none";
+            if (supSel.value) overlay.querySelector("#scan-sup-unknown").style.display = "none";
+        };
+        supSel.addEventListener("change", () => { if (supSel.value === "__manual__") setTimeout(() => newName.focus(), 0); });
         supSel.addEventListener("change", syncWarn);
         supSel.addEventListener("change", () => { if (scannedItems.length) { captureInputs(); renderResults(); } }); // שאלת "ספק נוסף" תלויה בספק שנבחר
         overlay.__syncSupplierWarn = syncWarn;
@@ -194,6 +203,7 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
                 }
             }
             if (overlay.__syncSupplierWarn) overlay.__syncSupplierWarn();
+            if (supplierAware) overlay.querySelector("#scan-sup-unknown").style.display = overlay.querySelector("#scan-supplier").value ? "none" : "block";
             renderResults();
         } catch (err) {
             logError("scan", err);
@@ -259,7 +269,7 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
     const rowUnit = (it) => (it.matched_pantry_item_id ? it.matched_unit_type : it._unit || "weight");
 
     // שאלת "ספק נוסף": מוצר מותאם שכבר ידוע לו ספק אחר, והחשבונית מספק שנבחר ושונה מהם
-    const supplierName = (id) => { const o = [...overlay.querySelectorAll("#scan-supplier option")].find((x) => x.value === String(id)); return o ? o.textContent.replace(/^➕ צור ספק חדש:\s{0,3}/, "").trim() : "ספק קודם"; };
+    const supplierName = (id) => { if (id === "__manual__") return overlay.querySelector("#scan-new-supplier").value.trim() || "ספק חדש"; const o = [...overlay.querySelectorAll("#scan-supplier option")].find((x) => x.value === String(id)); return o ? o.textContent.replace(/^➕ צור ספק חדש:\s{0,3}/, "").trim() : "ספק קודם"; };
     const askSupplier = (it) => {
         if (!supplierAware || !it.matched_pantry_item_id || !(it.known_suppliers && it.known_suppliers.length)) return null;
         const sel = overlay.querySelector("#scan-supplier").value;
@@ -542,9 +552,10 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
         let supplierId = supplierAware ? overlay.querySelector("#scan-supplier").value || null : null;
         const invoiceDate = supplierAware ? overlay.querySelector("#scan-date").value : null;
         try {
-            if (supplierId === "__new__") {
-                const name = overlay.querySelector("#scan-supplier").selectedOptions[0].textContent.replace(/^➕ צור ספק חדש:\s*/, "");
-                const existing = (await listSuppliers()).find((x) => x.name === name);
+            if (supplierId === "__new__" || supplierId === "__manual__") {
+                const name = supplierId === "__manual__" ? overlay.querySelector("#scan-new-supplier").value.trim() : overlay.querySelector("#scan-supplier").selectedOptions[0].textContent.replace(/^➕ צור ספק חדש:\s*/, "");
+                if (!name) throw new Error("יש להקליד שם ספק");
+                const existing = (await listSuppliers()).find((x) => x.name.trim().toLowerCase() === name.trim().toLowerCase());
                 supplierId = existing ? existing.id : await addSupplier(name);
             }
             const image = supplierId && (scannedAttachment || scannedFile) ? (scannedAttachment || (await compressImage(scannedFile))) : undefined;
