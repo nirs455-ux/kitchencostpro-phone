@@ -11,13 +11,16 @@ export const INVOICE_SCAN_PROMPT =
     '  "invoice_date": "תאריך בפורמט YYYY-MM-DD אם מופיע, אחרת null",\n' +
     '  "invoice_total": 123.45,\n' +
     '  "totals": {"taxable": 75.75, "exempt": 77.6, "subtotal": 153.35, "vat": 13.64, "total": 166.99},\n' +
+    '  "page": 1,\n' +
+    '  "pages": 2,\n' +
     '  "items": [\n' +
-    '    {"name": "שם המוצר בעברית", "quantity": 1.0, "unit_price": 10.0, "line_total": 10.0, "is_discount": false, "category_guess": "ירקניה", "unit_guess": "weight"}\n' +
-    "  ]\n" +
+    '    {"name": "שם המוצר בעברית", "quantity": 1.0, "unit_price": 10.0, "line_total": 10.0, "line_kind": "product", "is_discount": false, "category_guess": "ירקניה", "unit_guess": "weight"}\n' +
+    "  ],\n" +
+    '  "unplaced_amounts": []\n' +
     "}\n" +
     "הספק הוא מי שהוציא את המסמך: השם הגדול או הלוגו שבראש הדף (מעל או ליד הכותרת), ליד המילים חשבונית / תעודת משלוח / קבלה. מי שכתוב אחרי 'לכבוד', 'לקוח' או 'קוד לקוח' הוא הלקוח (הקונה) ולא הספק: את שמו החזר רק ב-customer_name. " +
     "name הוא שם המוצר כפי שמודפס בשורה, בלי להחליף אותו במוצר דומה ובלי להוסיף מוצרים שלא מופיעים. אם בסוגריים כתוב שם הספק או היצרן (למשל '(מהדרין)'), השמט אותו מהשם. שם בסוגריים בשורת מוצר הוא מותג או יצרן ולא הספק. " +
-    "quantity חייב להיות מספר: הכמות או המשקל שנקנו, מעמודת הכמות בלבד (לא מעמודת תכולה או יחידות באריזה). unit_price הוא מספר, או null אם בשורה לא מודפס מחיר ולא סכום: אל תעתיק לשדה המחיר את הכמות או המשקל, ואל תמציא מחיר. line_total הוא הסכום שמודפס בשורה (יכול להיות שלילי). " +
+    "quantity חייב להיות מספר: הכמות או המשקל שנקנו, מעמודת הכמות בלבד (לא מעמודת תכולה או יחידות באריזה). כשהמחיר הוא לק\"ג והסכום בשורה הוא משקל כפול מחיר (גם כשיש עמודה נפרדת של שקים, ארגזים או יחידות), quantity הוא המשקל שמוכפל במחיר, כך ש-quantity כפול unit_price יוצא בדיוק line_total. unit_price הוא מספר, או null אם בשורה לא מודפס מחיר ולא סכום: אל תעתיק לשדה המחיר את הכמות או המשקל, ואל תמציא מחיר. line_total הוא הסכום שמודפס בשורה (יכול להיות שלילי). " +
     "אם לא ניתן לקרוא שורה בבירור - דלג עליה. אל תמציא נתונים שלא מופיעים בתמונה.\n" +
     "שורת מבצע/הנחה נפרדת (למשל 'מבצע 3 ב-50', שורה עם סכום שלילי מתחת למוצר, או הנחה כללית על כל החשבונית): " +
     "החזר אותה כשורה נפרדת עם is_discount=true ו-line_total=סכום ההנחה כפי שמודפס (שלילי). " +
@@ -28,6 +31,10 @@ export const INVOICE_SCAN_PROMPT =
     "unit_guess: weight אם המוצר נמכר לפי משקל, liter אם נוזל לפי נפח, unit אם נמכר ביחידות/חבילות/גבעולים.\n" +
     "invoice_total הוא הסכום הסופי לתשלום כולל מע\"מ כפי שמודפס בתחתית הקבלה (מספר), או null אם לא מופיע בבירור.\n" +
     "totals: סיכומי החשבונית כפי שמודפסים בתחתית, מספרים או null אם לא מופיעים: taxable=סה\"כ חייב במע\"מ, exempt=סה\"כ לא חייב במע\"מ, subtotal=סה\"כ ללא מע\"מ, vat=סכום המע\"מ, total=סה\"כ כולל מע\"מ. העתק בדיוק כפי שכתוב, אל תחשב בעצמך.\n" +
+    "line_kind לכל שורה, לפי משמעותה ולא לפי המילים שבה: product (מוצר שנקנה), deposit_returnable (פיקדון על אריזה שחוזרת לספק: חבית, ארגז, פלסטטון, משטח), deposit_nonreturnable (פיקדון בקבוקים או אריזה שלא חוזרת), fee (חיוב נלווה שאינו מוצר: אגרה, משלוח, דלק, שירות), discount (הנחה או מבצע), return (החזרה או זיכוי). " +
+    "חיוב שמודפס כשורה בלי כמות (למשל אגרה) הוא שורה: quantity 1 ו-unit_price הסכום. אל תחזיר כשורה עיגול של אגורות שבסיכום התחתון.\n" +
+    'חיוב שמשפיע על הסכום אבל מופיע רק בטבלת אריזות, בהערה או בטקסט חופשי (למשל "חיוב בגין ארגז 20 ש\"ח" עם כמות בטבלת האריזות): אל תוסיף אותו ל-items, אלא ל-unplaced_amounts בפורמט [{"text": "תיאור קצר", "quantity": 6, "unit_price": 20, "amount": 120, "line_kind": "deposit_returnable"}]. אם אין כאלה: מערך ריק.\n' +
+    "אם התמונה מסובבת או הפוכה, קרא אותה לפי כיוון הטקסט. אם כתוב 'עמוד X מתוך Y', החזר page ו-pages כמספרים, אחרת null. אל תקרא כסכום החשבונית יתרת חוב, סכום מצטבר של לקוח או סיכום של מסמך אחר.\n" +
     "שים לב במיוחד לשנה בתאריך: העתק אותה בדיוק כפי שהיא כתובה בתמונה, ספרה ספרה - אל תנחש ואל תעגל אותה.";
 
 // הפרומפט הרגיל, ובנוסף רשימת המוצרים שבמזווה: ה-AI בוחר לכל שורה את המוצר הקיים לפי משמעותו (לא לפי דמיון אותיות)
@@ -88,6 +95,57 @@ export function totalsReference(vat, printedTotal) {
     return null;
 }
 
+// סוגי שורה שה-AI מסווג לפי משמעות. deposit_returnable מתורגם ל-keg (חבית/מכל) או crate (ארגז/פלסטטון/אחר), deposit_nonreturnable ל-bottle
+export const NON_PRODUCT_KINDS = ["deposit_returnable", "deposit_nonreturnable", "fee"];
+const KEG_WORDS = /חבית|חביות|מכל|קג/;
+export function depositFromKind(kind, name) {
+    if (kind === "deposit_nonreturnable") return "bottle";
+    if (kind === "deposit_returnable") return KEG_WORDS.test(String(name ?? "")) ? "keg" : "crate";
+    return null;
+}
+
+// חיובים שמופיעים רק בטבלת אריזות או בטקסט חופשי ולא כשורה: [{ text, quantity, unit_price, amount, line_kind }]. הצעות בלבד, המשתמש מוסיף בלחיצה
+export function parseUnplaced(raw) {
+    if (!Array.isArray(raw)) return [];
+    const out = [];
+    for (const u of raw) {
+        if (!u || typeof u !== "object" || Array.isArray(u)) continue;
+        const text = String(u.text ?? u.name ?? "").trim();
+        let q = toFloat(u.quantity);
+        let p = toFloat(u.unit_price);
+        let amount = toFloat(u.amount);
+        if (q === null || !(q > 0)) q = 1;
+        if (amount === null && p !== null) amount = round(q * p, 2);
+        if (p === null && amount !== null) p = round(amount / q, 4);
+        if (!text || amount === null || !(amount > 0)) continue;
+        const kind = NON_PRODUCT_KINDS.includes(String(u.line_kind ?? "").trim()) ? String(u.line_kind).trim() : "fee";
+        out.push({ text, quantity: q, unit_price: p, amount: round(amount, 2), line_kind: kind });
+        if (out.length >= 10) break;
+    }
+    return out;
+}
+
+// "עמוד X מתוך Y": { page, pages } רק כשיש יותר מעמוד אחד, אחרת null
+export function parsePageInfo(parsed) {
+    const page = Math.round(toFloat(parsed && parsed.page) ?? 0);
+    const pages = Math.round(toFloat(parsed && parsed.pages) ?? 0);
+    return page >= 1 && pages > 1 && pages >= page && pages <= 50 ? { page, pages } : null;
+}
+
+// פער בין סכום השורות לסכום המודפס. status: ok (עד tolerance), missing (חסר בשורות), extra (השורות גבוהות). match = חיוב מוצע מ-unplaced שמסביר את הפער
+export function reconcileGap(sum, cmp, unplaced = [], tolerance = 1) {
+    if (!cmp || cmp.ref == null) return null;
+    const gap = round(cmp.ref - sum, 2);
+    if (Math.abs(gap) < tolerance) return { gap, status: "ok", match: null, label: cmp.label, ref: cmp.ref };
+    let match = null;
+    if (gap > 0) {
+        const one = unplaced.find((u) => Math.abs(u.amount - gap) <= 0.05);
+        if (one) match = [one];
+        else if (unplaced.length > 1 && Math.abs(unplaced.reduce((n, u) => n + u.amount, 0) - gap) <= 0.05) match = unplaced.slice();
+    }
+    return { gap, status: gap > 0 ? "missing" : "extra", match, label: cmp.label, ref: cmp.ref };
+}
+
 // שורת פיקדון: חבית/מכל = חוזר לספק (keg), כל פיקדון אחר = בקבוקים שלא חוזרים (bottle). null = לא פיקדון
 export function detectDeposit(name) {
     const n = String(name ?? "");
@@ -119,7 +177,15 @@ export function mergeDiscountLines(items) {
             returns.push({ name, amount: round(-Math.abs(back), 2) });
             continue;
         }
-        const isDiscount = truthy(it.is_discount) || negative;
+        const kind = String(it.line_kind ?? "").trim();
+        if (NON_PRODUCT_KINDS.includes(kind) && name && !negative && !truthy(it.is_discount)) {
+            // פיקדון/חיוב נלווה: שורה גם בלי כמות (אגרה), נשמרת רק בחשבונית ולא נכנסת לחומרי הגלם
+            const q = qty !== null && qty > 0 ? qty : 1;
+            const p = price !== null ? price : (lineTotal !== null ? round(lineTotal / q, 4) : null);
+            merged.push({ name, quantity: q, unit_price: p, line_kind: kind, discount_applied: 0, category_guess: null, unit_guess: null });
+            continue;
+        }
+        const isDiscount = truthy(it.is_discount) || kind === "discount" || negative;
         if (isDiscount) {
             // מבצע/הנחה: שורה נפרדת (סכום חיובי = גובה ההנחה). לא מצורפת למוצר ולא משנה את מחירו
             const discount = amount !== null ? Math.abs(amount) : (price !== null ? Math.abs(price) : 0);
@@ -137,6 +203,11 @@ export function mergeDiscountLines(items) {
             const mismatch = Math.abs(qty * price - lineTotal) > Math.max(0.02 * lineTotal, 0.05);
             if (mismatch && ratio >= 1 && Math.round(ratio) !== qty && Math.abs(ratio - Math.round(ratio)) <= Math.max(0.005 * ratio, 0.005 * Math.round(ratio) / price) + 0.01) { qty = Math.round(ratio); qtyFixed = true; }
             else if (mismatch) lineMismatch = true; // הכמות, המחיר והסכום לא מתאימים ואין תיקון בטוח: מסמנים לבדיקה
+            else if (Math.abs(qty * price - lineTotal) > 0.05) {
+                // הסכום הוא משקל x מחיר והכמות נקראה כספירה (30 שקים במקום 30.1 ק"ג): אם משקל עשרוני מסביר את הסכום בדיוק, הכמות מתוקנת ומסומנת לבדיקה
+                const r2 = round(ratio, 2);
+                if (Math.abs(r2 * price - lineTotal) <= 0.005 && Math.abs(r2 - qty) <= 0.1 * qty) { qty = r2; qtyFixed = true; }
+            }
         }
         const cat = String(it.category_guess ?? "").trim();
         const unit = String(it.unit_guess ?? "").trim();

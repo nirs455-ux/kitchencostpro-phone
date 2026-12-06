@@ -47,10 +47,10 @@ export function dealPrices(invoices, invoiceItems) {
     const out = new Map();
     for (const inv of ordered) { // מהישנה לחדשה: החשבונית האחרונה קובעת
         const rows = byInvoice.get(inv.id);
-        const links = linkPromos(rows.map((r) => ({ name: r.product_name, quantity: r.quantity, unitPrice: r.unit_price, promo: !!r.promo, deposit: r.deposit })));
+        const links = linkPromos(rows.map((r) => ({ name: r.product_name, quantity: r.quantity, unitPrice: r.unit_price, promo: !!r.promo, deposit: r.deposit || r.fee })));
         const here = new Map();
         rows.forEach((r, i) => {
-            if (r.promo || r.deposit || r.no_price || !r.pantry_item_id) return;
+            if (r.promo || r.deposit || r.fee || r.no_price || !r.pantry_item_id) return;
             const link = links.get(i);
             if (link) here.set(r.pantry_item_id, link.netUnitPrice / (Number(r.stock_factor) || 1));
             else if (!here.has(r.pantry_item_id)) here.set(r.pantry_item_id, null);
