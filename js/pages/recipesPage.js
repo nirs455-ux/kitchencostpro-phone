@@ -44,7 +44,9 @@ import { unitWeightG, juiceInfo, gramsFromJuiceMl, fruitsFromJuiceMl } from "../
 import { factorFor, scaleRecipe, fmtQty, UNITS, convertUnits, convertToGrams, setLearnedDensities, densityFor, densityFromUnitGrams, learnKey } from "../generator.js";
 import { recipeEggSummary, eggSummaryText, allocateEggCosts, isEggProduct, eggSizeOf, partGrams, eggBreakdown, EGG_SIZES, EGG_PARTS, EGG_PART_UI } from "../eggs.js";
 import { showImageFullscreen } from "../imageUtil.js";
-import { whatsappUrl, recipeShareText, categoryShareText } from "../shareText.js";
+import { whatsappUrl, recipeShareText, categoryShareText, qtyText } from "../shareText.js";
+import { recipeImageFiles, methodSteps, qtyTextLang, unitsTextLang, SHARE_LANGS } from "../recipeImage.js";
+import { translateRecipeTexts } from "../repo/translateRepo.js";
 
 let recipeFilter = "all"; // all | ready | draft
 
@@ -439,7 +441,7 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
             ${eggNotes.map((e) => `<div class="hint-warn" style="background:var(--brand-soft);color:var(--text);">${escapeHtml(eggSummaryText(e))}</div>`).join("")}
             ${r.method ? `<div class="card-title" style="margin:12px 0 4px;">הוראות הכנה</div><div style="white-space:pre-wrap;font-size:14px;">${escapeHtml(r.method)}</div>` : ""}
             ${r.notes ? `<div class="card-title" style="margin:12px 0 4px;">הערות</div><div style="white-space:pre-wrap;font-size:14px;">${escapeHtml(r.notes)}</div>` : ""}
-            <div class="btn-row"><button type="button" class="btn btn-secondary btn-small" id="d-print-recipe">🖨 הדפס מתכון</button><button type="button" class="btn btn-secondary btn-small" id="d-wa-recipe">💬 שלח בוואטסאפ</button><button type="button" class="btn btn-secondary btn-small mgr-only" id="d-make-product">🏷 מוצר ומדבקה</button>${r.source_file ? '<button type="button" class="btn btn-accent btn-small" id="d-source">📎 המסמך המקורי</button>' : ""}</div>`;
+            <div class="btn-row"><button type="button" class="btn btn-secondary btn-small" id="d-print-recipe">🖨 הדפס מתכון</button><button type="button" class="btn btn-secondary btn-small" id="d-wa-recipe">💬 שלח בוואטסאפ</button><select id="d-wa-lang" class="btn-small" aria-label="שפה"><option value="he">עברית</option><option value="en">English</option><option value="de">Deutsch</option></select><button type="button" class="btn btn-secondary btn-small" id="d-wa-text">💬 שלח כטקסט</button><button type="button" class="btn btn-secondary btn-small mgr-only" id="d-make-product">🏷 מוצר ומדבקה</button>${r.source_file ? '<button type="button" class="btn btn-accent btn-small" id="d-source">📎 המסמך המקורי</button>' : ""}</div>`;
         } else if (tab === "percent") {
             const pv = pctView();
             body = pv ? `
@@ -569,7 +571,47 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
             printRecipe(r, lines, fmtQty(r.items.reduce((n, i) => n + (i.unit_count ? 0 : Number(i.quantity_g) || 0), 0)));
         };
         const waBtn = overlay.querySelector("#d-wa-recipe");
-        if (waBtn) waBtn.onclick = () => { window.open(whatsappUrl(recipeShareText({ ...r, direct_items: r.direct_items.map((i) => ({ ...i, ingredient_name: nameOf(i) })) })), "_blank", "noopener"); };
+        const shareTextOf = () => recipeShareText({ ...r, direct_items: r.direct_items.map((i) => ({ ...i, ingredient_name: nameOf(i) })) });
+        const waText = overlay.querySelector("#d-wa-text");
+        if (waText) waText.onclick = () => { window.open(whatsappUrl(shareTextOf()), "_blank", "noopener"); };
+        // שליחה כתמונת כרטיס: תפריט השיתוף של הטלפון (בוחרים וואטסאפ). אם אין שיתוף קבצים (מחשב): שומרים את התמונה
+        const langSel = overlay.querySelector("#d-wa-lang");
+        if (langSel) {
+            getSetting("share_lang", "he").then((v) => { if (SHARE_LANGS.includes(v)) langSel.value = v; });
+            langSel.onchange = () => setSetting("share_lang", langSel.value);
+        }
+        if (waBtn) waBtn.onclick = async () => {
+            const lang = langSel && SHARE_LANGS.includes(langSel.value) ? langSel.value : "he";
+            const sorted = [...r.direct_items].sort((a, b) => b.quantity_g - a.quantity_g);
+            const names = sorted.map((i) => (i.sub_recipe_id != null ? "📖 " : "") + nameOf(i));
+            const qtys = sorted.map((i) => (i.unit_count ? unitsTextLang(i.quantity_g, lang) : qtyTextLang(i.quantity_g, lang)));
+            const drafts = r.draft_ingredients || [];
+            const steps = methodSteps(r.method);
+            let tr = { name: r.name, category: r.category || "", items: [...names, ...drafts.map((d) => d.name)], steps };
+            if (lang !== "he") {
+                waBtn.disabled = true;
+                toast(lang === "en" ? "Translating..." : "Übersetze...");
+                try { tr = await translateRecipeTexts(await getAgentKey(), lang, r.id, tr); }
+                catch (e) { waBtn.disabled = false; toast(e.message || "התרגום נכשל"); return; }
+                waBtn.disabled = false;
+            }
+            const lines = names.map((_, i) => ({ name: tr.items[i], qty: qtys[i] }));
+            drafts.forEach((d, k) => lines.push({ name: tr.items[names.length + k], qty: d.quantity != null ? d.quantity + (d.unit ? " " + d.unit : "") : "" }));
+            let files;
+            try { files = await recipeImageFiles({ lang, name: tr.name, category: tr.category, lines, finalWeightText: Number(r.final_weight) > 0 ? qtyTextLang(r.final_weight, lang) : "", steps: tr.steps }); }
+            catch (e) { toast("לא הצלחתי ליצור תמונה. אפשר לשלוח כטקסט"); return; }
+            try {
+                if (navigator.canShare && navigator.canShare({ files })) { await navigator.share({ files, title: r.name }); return; }
+            } catch (e) { return; /* בוטל */ }
+            for (const f of files) {
+                const url = URL.createObjectURL(f);
+                const a = document.createElement("a");
+                a.href = url; a.download = f.name;
+                document.body.appendChild(a); a.click(); a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 4000);
+            }
+            toast("התמונה נשמרה");
+        };
         const mkp = overlay.querySelector("#d-make-product");
         if (mkp) mkp.onclick = () => { requestNewProductFor(r.id); closeModal(); location.hash = "producer"; };
         const src = overlay.querySelector("#d-source");

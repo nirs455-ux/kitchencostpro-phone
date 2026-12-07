@@ -1,4 +1,4 @@
-const CACHE_NAME = "kcp-v198";
+const CACHE_NAME = "kcp-v199";
 const NET_TIMEOUT_MS = 4000;
 const ASSETS = [
     "./",
@@ -60,6 +60,7 @@ const ASSETS = [
     "./js/repo/scanQueue.js",
     "./js/share.js",
     "./js/shareText.js",
+    "./js/recipeImage.js",
     "./js/priceChart.js",
     "./js/labelParse.js",
     "./js/pages/priceHistoryModal.js",
@@ -151,6 +152,7 @@ const ASSETS = [
     "./js/repo/settingsRepo.js",
     "./js/repo/prepPlansRepo.js",
     "./js/repo/scanRepo.js",
+    "./js/repo/translateRepo.js",
     "./js/pages/pantryPage.js",
     "./js/pages/processingPage.js",
     "./js/pages/recipesPage.js",
