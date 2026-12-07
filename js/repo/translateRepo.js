@@ -3,7 +3,8 @@
 import { geminiFetch } from "./gemini.js";
 import { getSetting, setSetting } from "./settingsRepo.js";
 
-const LANG_NAME = { en: "English", de: "German" };
+// שם שפה חופשי (כפי שהוקלד או משם הרשימה) -> מפתח מטמון יציב
+export const langKey = (name) => String(name || "").trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "_");
 
 // חתימה פשוטה של הטקסט המקורי: אם המתכון נערך, התרגום השמור כבר לא תקף
 export function sourceHash(src) {
@@ -13,10 +14,11 @@ export function sourceHash(src) {
     return String(h);
 }
 
-export function buildTranslatePrompt(lang, src) {
-    return `Translate this restaurant recipe from Hebrew to ${LANG_NAME[lang]}.
-Rules: use normal professional kitchen terms (ingredient names as a chef would write them, not literal word-by-word). Keep every number, quantity and temperature exactly as is. Do not add, remove, merge or reorder anything: the output arrays must have exactly the same length and order as the input. Keep a leading "📖" symbol if present. If a text is already in ${LANG_NAME[lang]} or a brand name, keep it.
-Return only JSON: {"name": string, "category": string, "items": [string], "steps": [string]}
+export function buildTranslatePrompt(langName, src) {
+    return `Translate this restaurant recipe from Hebrew to ${langName}.
+Rules: use normal professional kitchen terms (ingredient names as a chef would write them, not literal word-by-word). Keep every number, quantity and temperature exactly as is. Do not add, remove, merge or reorder anything: the output arrays must have exactly the same length and order as the input. Keep a leading "📖" symbol if present. If a text is already in ${langName} or a brand name, keep it. Write in the normal script of ${langName}.
+Also return the headings of the recipe card in ${langName}: "ingredients", "method" (preparation steps), "final" (final weight), "recipe", "pcs" (short word for pieces/units), and "rtl": true only if ${langName} is written right to left.
+Return only JSON: {"name": string, "category": string, "items": [string], "steps": [string], "labels": {"ingredients": string, "method": string, "final": string, "recipe": string, "pcs": string}, "rtl": boolean}
 
 Input:
 ${JSON.stringify({ name: src.name || "", category: src.category || "", items: src.items || [], steps: src.steps || [] })}`;
@@ -26,7 +28,11 @@ ${JSON.stringify({ name: src.name || "", category: src.category || "", items: sr
 export function parseTranslation(parsed, src) {
     const p = parsed && typeof parsed === "object" ? parsed : {};
     const arr = (a, orig) => orig.map((o, i) => (Array.isArray(a) && typeof a[i] === "string" && a[i].trim() ? a[i].trim() : o));
+    const lab = p.labels && typeof p.labels === "object" ? p.labels : {};
+    const labels = {};
+    for (const k of ["ingredients", "method", "final", "recipe", "pcs"]) if (typeof lab[k] === "string" && lab[k].trim()) labels[k] = lab[k].trim();
     return {
+        labels, rtl: p.rtl === true,
         name: typeof p.name === "string" && p.name.trim() ? p.name.trim() : src.name || "",
         category: typeof p.category === "string" && p.category.trim() ? p.category.trim() : src.category || "",
         items: arr(p.items, src.items || []),
@@ -35,9 +41,10 @@ export function parseTranslation(parsed, src) {
 }
 
 // מחזיר { name, category, items, steps } בשפה המבוקשת. recipeId: למטמון. נזרקת שגיאה בעברית להצגה למשתמש
-export async function translateRecipeTexts(apiKey, lang, recipeId, src) {
-    if (!LANG_NAME[lang]) return src;
-    const key = `share_tr_${recipeId}_${lang}`;
+// langName: שם השפה באנגלית או כפי שהוקלד ("Amharic", "אמהרית"...)
+export async function translateRecipeTexts(apiKey, langName, recipeId, src) {
+    if (!String(langName || "").trim()) return src;
+    const key = `share_tr_${recipeId}_${langKey(langName)}`;
     const hash = sourceHash(src);
     try {
         const saved = await getSetting(key);
@@ -46,7 +53,7 @@ export async function translateRecipeTexts(apiKey, lang, recipeId, src) {
     if (!apiKey) throw new Error("עוזר AI לא זמין כרגע.");
     let response;
     try {
-        response = await geminiFetch(apiKey, { contents: [{ parts: [{ text: buildTranslatePrompt(lang, src) }] }] }, { fast: true });
+        response = await geminiFetch(apiKey, { contents: [{ parts: [{ text: buildTranslatePrompt(langName, src) }] }] }, { fast: true });
     } catch (e) {
         throw new Error("אין חיבור לאינטרנט או שהשרת לא זמין. נסה שוב בעוד רגע.");
     }

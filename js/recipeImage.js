@@ -2,22 +2,31 @@
 // התמונה נראית אותו דבר אצל כולם והפונט לא תלוי בהגדרות הוואטסאפ של המקבל. רץ בדפדפן בלבד.
 // lang: he (מימין לשמאל) / en / de (משמאל לימין). הטקסטים של המתכון עצמו מתורגמים לפני הציור (translateRepo.js).
 
-export const SHARE_LANGS = ["he", "en", "de"];
+// שפות נפוצות בבורר (code, שם באנגלית לבקשת התרגום, שם בשפה עצמה). "אחר" = כל שפה שמקלידים. he = בלי תרגום
+export const SHARE_LANG_LIST = [
+    ["he", "Hebrew", "עברית"], ["en", "English", "English"], ["de", "German", "Deutsch"], ["fr", "French", "Français"],
+    ["es", "Spanish", "Español"], ["it", "Italian", "Italiano"], ["pt", "Portuguese", "Português"], ["ru", "Russian", "Русский"],
+    ["uk", "Ukrainian", "Українська"], ["ro", "Romanian", "Română"], ["tr", "Turkish", "Türkçe"], ["ar", "Arabic", "العربية"],
+    ["am", "Amharic", "አማርኛ"], ["ti", "Tigrinya", "ትግርኛ"], ["sw", "Swahili", "Kiswahili"], ["th", "Thai", "ไทย"],
+    ["hi", "Hindi", "हिन्दी"], ["ne", "Nepali", "नेपाली"], ["tl", "Filipino", "Filipino"], ["zh", "Chinese", "中文"],
+];
+export const RTL_CODES = new Set(["he", "ar", "fa", "ur"]);
 
+// כותרות הכרטיס. עברית, אנגלית וגרמנית קבועות; שפה אחרת: ה-AI מחזיר אותן יחד עם התרגום (ברירת מחדל אנגלית)
 export const CARD_LABELS = {
-    he: { ingredients: "רכיבים", method: "הכנה", final: "משקל סופי", recipe: "מתכון" },
-    en: { ingredients: "Ingredients", method: "Method", final: "Final weight", recipe: "Recipe" },
-    de: { ingredients: "Zutaten", method: "Zubereitung", final: "Endgewicht", recipe: "Rezept" },
+    he: { ingredients: "רכיבים", method: "הכנה", final: "משקל סופי", recipe: "מתכון", pcs: "יחידות" },
+    en: { ingredients: "Ingredients", method: "Method", final: "Final weight", recipe: "Recipe", pcs: "pcs" },
+    de: { ingredients: "Zutaten", method: "Zubereitung", final: "Endgewicht", recipe: "Rezept", pcs: "Stk." },
 };
 
-// כמות בגרמים -> טקסט בשפה: 600 גרם / 600 g / 1.25 ק"ג / 1.25 kg
+// כמות בגרמים -> טקסט: 600 גרם / 1.25 ק"ג בעברית; 600 g / 1.25 kg בכל שפה אחרת (g ו-kg הם סימנים בינלאומיים)
 export function qtyTextLang(g, lang = "he") {
     const n = Number(g) || 0;
     const kg = lang === "he" ? 'ק"ג' : "kg", gr = lang === "he" ? "גרם" : "g";
     return n >= 1000 ? `${+(n / 1000).toFixed(3)} ${kg}` : `${+n.toFixed(1)} ${gr}`;
 }
-export function unitsTextLang(n, lang = "he") {
-    return `${+Number(n).toFixed(2)} ${lang === "he" ? "יחידות" : lang === "de" ? "Stk." : "pcs"}`;
+export function unitsTextLang(n, lang = "he", pcs = "") {
+    return `${+Number(n).toFixed(2)} ${pcs || (CARD_LABELS[lang] || CARD_LABELS.en).pcs}`;
 }
 
 // מחלק טקסט חופשי לשלבים: שורה = שלב; מסיר מספור קיים בתחילת שורה כדי שלא יוכפל
@@ -25,11 +34,13 @@ export function methodSteps(method) {
     return String(method || "").split(/\r?\n/).map((l) => l.trim().replace(/^(?:\d{1,2}[.)]|[-•*])\s*/, "")).filter(Boolean);
 }
 
-// recipe: { name, category, lines: [{ name, qty }], finalWeightText, steps: [string], lang }. מחזיר מערך canvas (עמוד או יותר)
+// recipe: { name, category, lines: [{ name, qty }], finalWeightText, steps: [string], lang, rtl, labels }. מחזיר מערך canvas (עמוד או יותר)
+// lang: קוד או שם חופשי של שפה; rtl: כיוון הכתיבה (ברירת מחדל לפי הקוד); labels: כותרות בשפה (ברירת מחדל לפי הקוד, אחרת אנגלית)
 export function renderRecipeCards(recipe) {
-    const lang = SHARE_LANGS.includes(recipe.lang) ? recipe.lang : "he";
-    const L = CARD_LABELS[lang], rtl = lang === "he";
-    const W = 1080, H = 1500, M = 56, FONT = '"Segoe UI", Arial, sans-serif';
+    const lang = recipe.lang || "he";
+    const L = { ...(CARD_LABELS[lang] || CARD_LABELS.en), ...(recipe.labels || {}) };
+    const rtl = recipe.rtl != null ? !!recipe.rtl : RTL_CODES.has(lang);
+    const W = 1080, H = 5000, M = 56, FONT = '"Segoe UI", "Noto Sans", "Noto Sans Ethiopic", "Noto Sans Arabic", "Noto Sans Thai", "Noto Sans Devanagari", "Noto Sans SC", Arial, sans-serif';
     const X = rtl ? W - M : M;
     const cvs = [];
     let ctx, y;
@@ -96,12 +107,19 @@ export function renderRecipeCards(recipe) {
             gap(12);
         });
     }
+    if (cvs.length === 1) { // עמוד אחד: חותכים לגובה התוכן (תמונה אחת ארוכה במקום עמוד ריק למחצה)
+        const h = Math.max(Math.ceil(y) + M, 400);
+        const cut = document.createElement("canvas");
+        cut.width = W; cut.height = h;
+        cut.getContext("2d").drawImage(cvs[0], 0, 0);
+        cvs[0] = cut;
+    }
     if (cvs.length > 1) cvs.forEach((cv, i) => { const c = cv.getContext("2d"); c.direction = "ltr"; c.textAlign = "center"; c.fillStyle = "#888"; c.font = `24px ${FONT}`; c.fillText(`${i + 1} / ${cvs.length}`, W / 2, H - 22); });
     return cvs;
 }
 
 export async function recipeImageFiles(recipe) {
-    const safe = String(recipe.name || CARD_LABELS[recipe.lang || "he"].recipe).replace(/[\/:*?"<>|]+/g, " ").trim();
+    const safe = String(recipe.name || (CARD_LABELS[recipe.lang] || CARD_LABELS.en).recipe).replace(/[\/:*?"<>|]+/g, " ").trim();
     const cvs = renderRecipeCards(recipe);
     const files = [];
     for (let i = 0; i < cvs.length; i++) {

@@ -13,7 +13,7 @@ export function normalizePhoneIL(raw) {
 // הודעה בעברית: סימן כיוון (RLM) בתחילת כל שורה, כדי ששורה שמתחילה במספר או באנגלית לא תתהפך (פסיקים, אחוזים, יחידות)
 export function rtlLines(text) {
     const t = String(text || "");
-    return /[\u0590-\u05FF]/.test(t) ? t.split("\n").map((l) => (l.trim() ? "\u200F" + l : l)).join("\n") : t;
+    return /[\u0590-\u05FF\u0600-\u06FF]/.test(t) ? t.split("\n").map((l) => (l.trim() ? "\u200F" + l : l)).join("\n") : t;
 }
 
 // קישור לוואטסאפ. עם טלפון: פותח צ'אט עם הספק; בלי טלפון: בוחרים איש קשר. הטקסט מוגבל כדי שהקישור לא יהיה ארוך מדי.
@@ -50,6 +50,19 @@ export function recipeShareText(recipe) {
     if (Number(recipe.final_weight) > 0) lines.push("", `משקל סופי: ${qtyText(recipe.final_weight)}`);
     if (recipe.method) lines.push("", "אופן ההכנה:", String(recipe.method).trim());
     return lines.join("\n");
+}
+
+// אותו מתכון בשפה אחרת (אחרי תרגום): אותו מבנה כמו recipeShareText. lines: [{ name, qty }], labels: { ingredients, method, final }
+export function recipeShareTextTranslated({ name, category, lines = [], finalWeightText = "", steps = [], labels = {} }) {
+    const out = [`*${name}*`];
+    if (category) out.push(category);
+    if (lines.length) {
+        out.push("", `${labels.ingredients || "Ingredients"}:`);
+        for (const l of lines) out.push(`• ${l.name}${l.qty ? " - " + l.qty : ""}`);
+    }
+    if (finalWeightText) out.push("", `${labels.final || "Final weight"}: ${finalWeightText}`);
+    if (steps.length) out.push("", `${labels.method || "Method"}:`, ...steps.map((s, i) => `${i + 1}. ${s}`));
+    return out.join("\n");
 }
 
 // כל המתכונים של קטגוריה בהודעה אחת
