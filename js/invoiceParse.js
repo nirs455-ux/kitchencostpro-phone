@@ -26,6 +26,7 @@ export const INVOICE_SCAN_PROMPT =
     "החזר אותה כשורה נפרדת עם is_discount=true ו-line_total=סכום ההנחה כפי שמודפס (שלילי). " +
     "אל תפחית את ההנחה בעצמך ממחיר המוצר, ואל תשנה את quantity/unit_price של המוצר עצמו. בכל שאר השורות is_discount=false.\n" +
     "אם בשורה עצמה יש עמודות מחיר מחירון, אחוז הנחה ומחיר אחרי הנחה: unit_price הוא המחיר אחרי ההנחה (מה ששולם ליחידה), ואל תחזיר שורת הנחה נפרדת עבורה.\n" +
+    "אם בשורה יש עמודת סכום הנחה ועמודת סה\"כ אחרי הנחה, בלי מחיר ליחידה אחרי הנחה: line_total הוא הסה\"כ אחרי ההנחה (העמודה האחרונה), unit_price הוא הסה\"כ הזה חלקי הכמות, ואל תחזיר שורת הנחה נפרדת.\n" +
     "החזרה או זיכוי של מוצר (מוצר שהוחזר, פיקדון שהוחזר): שורה עם שם המוצר, is_discount=false ו-line_total שלילי כפי שמודפס.\n" +
     "category_guess: הקטגוריה המתאימה ביותר למוצר, אחת מהבאות בלבד: מהים, קצביה, ירקניה, יבשים, מחלבה, בר, מחסן (ניקיון/חד-פעמי). " +
     "unit_guess: weight אם המוצר נמכר לפי משקל, liter אם נוזל לפי נפח, unit אם נמכר ביחידות/חבילות/גבעולים.\n" +
@@ -146,6 +147,26 @@ export function reconcileGap(sum, cmp, unplaced = [], tolerance = 1) {
     return { gap, status: gap > 0 ? "missing" : "extra", match, label: cmp.label, ref: cmp.ref };
 }
 
+// הנחה בעמודה (מחירון, סכום הנחה, סה"כ אחרי הנחה) בלי מחיר ליחידה אחרי הנחה: אם סכום השורות לפי הסה"כ של כל שורה שווה לסה"כ המודפס,
+// הוכח שאלה הסכומים ששולמו, והמחיר ליחידה הוא סה"כ חלקי כמות (המחיר ששולם נכנס לחומרי הגלם). בלי ההוכחה לא נוגעים בכלום.
+export function applyNetTotals(rows, cmp, unplaced = [], tolerance = 1) {
+    const list = rows || [];
+    if (!cmp || cmp.ref == null || !list.some((r) => r.net_total != null)) return list;
+    const sum = list.reduce((n, r) => n + (r.promo ? -1 : 1) * (r.net_total != null ? r.net_total : (r.quantity || 0) * (r.unit_price || 0)), 0);
+    const extra = unplaced.reduce((n, u) => n + (u.amount || 0), 0);
+    if (Math.abs(sum - cmp.ref) > tolerance && Math.abs(sum + extra - cmp.ref) > tolerance) return list;
+    for (const r of list) {
+        if (r.net_total == null) continue;
+        r.quantity = r.net_qty;
+        r.unit_price = round(r.net_total / r.net_qty, 4);
+        r.list_unit_price = r.net_list_price;
+        r.discount_applied = round(r.net_qty * r.net_list_price - r.net_total, 2);
+        delete r.line_mismatch;
+        delete r.qty_fixed;
+    }
+    return list;
+}
+
 // שורת פיקדון: חבית/מכל = חוזר לספק (keg), כל פיקדון אחר = בקבוקים שלא חוזרים (bottle). null = לא פיקדון
 export function detectDeposit(name) {
     const n = String(name ?? "");
@@ -198,6 +219,10 @@ export function mergeDiscountLines(items) {
         // כמות לא מתאימה לסכום השורה (למשל נקראה עמודת התכולה): אם הסכום חלקי המחיר הוא מספר שלם גדול מהכמות, הכמות מתוקנת
         let qtyFixed = false;
         let lineMismatch = false;
+        // סה"כ שורה נמוך מכמות x מחיר: אולי יש הנחה בעמודה. שומרים את הנתונים המקוריים להכרעה מול הסה"כ המודפס (applyNetTotals).
+        // פחות מ-55% מהמכפלה זו כנראה כמות שנקראה מעמודת התכולה ולא הנחה
+        const netColumn = price !== null && price > 0 && lineTotal !== null && qty > 0 && qty * price - lineTotal > 0.05 && lineTotal >= 0.55 * qty * price
+            ? { net_total: lineTotal, net_qty: qty, net_list_price: price } : null;
         if (price !== null && price > 0 && lineTotal !== null && lineTotal > 0 && qty > 0) {
             const ratio = lineTotal / price;
             const mismatch = Math.abs(qty * price - lineTotal) > Math.max(0.02 * lineTotal, 0.05);
@@ -215,6 +240,7 @@ export function mergeDiscountLines(items) {
             name, quantity: qty, unit_price: price, discount_applied: 0,
             ...(qtyFixed ? { qty_fixed: true } : {}),
             ...(lineMismatch ? { line_mismatch: true } : {}),
+            ...(netColumn || {}),
             category_guess: cat in CATEGORY_GROUPS ? cat : null,
             unit_guess: UNIT_TYPES.includes(unit) ? unit : null,
             ...(typeof it.pantry_match === "string" && it.pantry_match.trim() ? { pantry_match: it.pantry_match.trim() } : {}),

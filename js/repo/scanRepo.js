@@ -15,7 +15,7 @@ import { recipeScanPrompt, buildRecipeDraft } from "../recipeParse.js";
 import { readFileContent } from "../fileText.js";
 import { TITLES_PROMPT, batchPrompt, parseTitles, chunkTitles, parseBatch, BATCH_SIZE, MULTI_MIN_CHARS, MULTI_MIN_PDF_BYTES } from "../recipesBatch.js";
 import { getRecipeCategories } from "./recipeCategories.js";
-import { invoicePromptWithPantry, mergeDiscountLines, computeStockFactor, toFloat, cleanVatTotals, detectDeposit, depositFromKind, parseUnplaced, parsePageInfo } from "../invoiceParse.js";
+import { invoicePromptWithPantry, mergeDiscountLines, computeStockFactor, toFloat, cleanVatTotals, detectDeposit, depositFromKind, parseUnplaced, parsePageInfo, applyNetTotals, totalsReference } from "../invoiceParse.js";
 import { LABEL_SCAN_PROMPT, parseLabelAnswer } from "../labelParse.js";
 import { COUNT_SCAN_PROMPT } from "../countAssist.js";
 import { THAW_SCAN_PROMPT, parseThawAnswer } from "../thaw.js";
@@ -99,6 +99,7 @@ export async function scanInvoiceImage(apiKey, file, onRetry) {
 
     const pantryRows = (await dbGetAll("pantryItems")).filter((r) => !r.parent_id);
     const items = mergeDiscountLines(parsed.items || []);
+    applyNetTotals(items, totalsReference(cleanVatTotals(parsed.totals), toFloat(parsed.invoice_total)), parseUnplaced(parsed.unplaced_amounts));
     const skippedLines = items.skipped || 0;
     const enrichedItems = [];
     // כינויים שנלמדו מסריקות קודמות: שם בקבלה -> מוצר חומרי גלם שהמשתמש בחר
