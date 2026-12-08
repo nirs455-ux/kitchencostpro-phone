@@ -17,6 +17,7 @@ export function suggestedPrice(cost, multiplier, targetPct) {
 export function underpricedDishes(dishes, minPct = 3) {
     const out = [];
     for (const d of dishes || []) {
+        if (d.partial) continue; // עלות חלקית: אין על מה לבסס המלצת מחיר
         const suggested = suggestedPrice(Number(d.total_cost), d.multiplier, d.target_profit_pct);
         const current = Number(d.price_before_vat) || 0;
         if (suggested === null || !(current > 0)) continue;

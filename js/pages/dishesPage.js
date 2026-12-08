@@ -27,8 +27,9 @@ async function allSources() {
         }
     }
     const recipes = await dbGetAll("recipes");
-    for (const r of recipes.filter((x) => x.status !== "draft").sort((a, b) => a.name.localeCompare(b.name, "he"))) {
-        out.push({ source_type: "recipe", source_id: r.id, name: `📖 ${r.name}`, plainName: r.name, indent: false, ppgSource: null, recipeCostPerGram: r.cost_per_gram, category: r.category || "מתכונים", subcategory: "" });
+    for (const r of recipes.sort((a, b) => a.name.localeCompare(b.name, "he"))) {
+        const partial = r.status === "draft"; // טיוטה אפשר להוסיף למנה, מסומנת "חלקי"
+        out.push({ source_type: "recipe", source_id: r.id, partial, name: `📖 ${r.name}${partial ? " (חלקי)" : ""}`, plainName: r.name, indent: false, ppgSource: null, recipeCostPerGram: r.cost_per_gram, category: r.category || "מתכונים", subcategory: "" });
     }
     return out;
 }
@@ -73,8 +74,8 @@ export async function renderDishesPage(container) {
             const tint = tone === "danger" ? "var(--danger-soft)" : tone === "warn" ? "var(--warn-soft)" : "var(--ok-soft)";
             list.appendChild(listRow({
                 id: d.id, ic: "🍽️", tint, name: d.name,
-                meta: `מחיר ${money(d.selling_price)} · עלות ${money(d.total_cost)} · רווח ${Number(d.profit_pct).toFixed(0)}%`,
-                end: `<span class="tag ${tone === "danger" ? "tag-danger" : tone === "warn" ? "tag-warn" : ""}">${fc.toFixed(1)}%</span><small>עלות מזון</small>`,
+                meta: d.partial ? `מחיר ${money(d.selling_price)} · עלות חלקית ${money(d.total_cost)}` : `מחיר ${money(d.selling_price)} · עלות ${money(d.total_cost)} · רווח ${Number(d.profit_pct).toFixed(0)}%`,
+                end: d.partial ? `<span class="tag tag-warn">חלקי</span><small>חסרים רכיבים</small>` : `<span class="tag ${tone === "danger" ? "tag-danger" : tone === "warn" ? "tag-warn" : ""}">${fc.toFixed(1)}%</span><small>עלות מזון</small>`,
                 onClick: () => openDishModal(d, container),
             }));
         }
@@ -161,7 +162,7 @@ async function openDishModal(existing, container) {
             </div>
             <div class="error-msg"></div>
         </div>
-        <div class="pg-foot"><div class="pg-sum"><span>עלות המנה</span><b id="cost-display">${cur()}0.00</b></div>
+        <div class="pg-foot"><div class="hint-warn" id="dish-partial" style="display:none;">עלות חלקית, חסרים רכיבים במתכון. אל תסתמך על אחוז העלות והרווח.</div><div class="pg-sum"><span>עלות המנה</span><b id="cost-display">${cur()}0.00</b></div>
             <div class="pg-sum"><span>מחיר כולל מע"מ</span><b id="sell-display">—</b></div>
             <button type="button" class="btn btn-primary btn-block" id="btn-save">שמירת מנה</button></div>
     `, { page: true });
@@ -311,6 +312,7 @@ async function openDishModal(existing, container) {
             }
         });
         overlay.querySelector("#cost-display").textContent = money(total);
+        overlay.querySelector("#dish-partial").style.display = [...box.querySelectorAll('select[id^="dish-source-"]')].some((s) => s.value !== "" && sources[s.value] && sources[s.value].partial) ? "" : "none";
 
         // מחיר לפני מע"מ מהמכפיל או מהיעד (עדיפות למכפיל)
         const sug = suggestedPrice(total, overlay.querySelector("#f-multiplier").value, overlay.querySelector("#f-target").value);

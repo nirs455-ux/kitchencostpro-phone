@@ -7,9 +7,11 @@ import { dealPrices, withDeal } from "../deals.js";
 export async function listDishesWithItems() {
     const dishes = await dbGetAll("dishes");
     const out = [];
+    // מנה עם מתכון טיוטה: העלות חלקית (חסרים רכיבים). מחושב בכל הצגה, ולכן הסימון נעלם לבד כשהמתכון מושלם
+    const drafts = new Set((await dbGetAll("recipes")).filter((r) => r.status === "draft").map((r) => r.id));
     for (const d of dishes) {
         const items = await dbGetByIndex("dishItems", "dish_id", d.id);
-        out.push({ ...d, items });
+        out.push({ ...d, items, partial: items.some((i) => i.source_type === "recipe" && drafts.has(i.source_id)) });
     }
     return out;
 }
@@ -39,7 +41,6 @@ export async function resolveDishItems(items, { cache = null } = {}) {
         } else if (sourceType === "recipe") {
             const row = cache ? cache.recipes.get(sourceId) : await dbGet("recipes", sourceId);
             if (!row) throw new Error("מתכון לא נמצא");
-            if (row.status === "draft") throw new Error(`המתכון '${row.name}' עדיין טיוטה (חסרים רכיבים). השלם אותו בדף המתכונים לפני שימוש במנה.`);
             ppg = row.cost_per_gram;
             sourceName = row.name;
         } else {
