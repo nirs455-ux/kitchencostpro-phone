@@ -47,6 +47,8 @@ import { showImageFullscreen } from "../imageUtil.js";
 import { whatsappUrl, recipeShareText, recipeShareTextTranslated, categoryShareText, qtyText } from "../shareText.js";
 import { recipeImageFiles, methodSteps, qtyTextLang, unitsTextLang, SHARE_LANG_LIST, RTL_CODES } from "../recipeImage.js";
 import { translateRecipeTexts } from "../repo/translateRepo.js";
+import { openLinkModal } from "./linkModal.js";
+import { getLinks, applyLinks } from "../repo/linkRepo.js";
 
 let recipeFilter = "all"; // all | ready | draft
 
@@ -73,6 +75,9 @@ function gramsFromOriginal(um, item) {
     if (um.unit === "unit" && (!item || item.unit_type === "weight")) { const w = unitWeightG(um.name); if (w) return Math.round(um.quantity * w * 100) / 100; } // יחידות של מוצר שנמכר במשקל (שיני שום): הערכה לפי השם שנכתב
     return null;
 }
+
+// כמות לשורת מתכון בחיבור רכיב למוצר: מוצר ספירה (בלי משקל ליחידה) נשמר ביחידות
+const linkQty = (d, item) => (isCountItem(item) ? (d.unit === "unit" && Number(d.quantity) > 0 ? Number(d.quantity) : null) : gramsFromOriginal(d, item));
 
 // כמות + יחידה כ-HTML: היחידה בתוך span נפרד כדי שהתרגום (כולל מילים קצרות כמו "כף") יתפוס אותה
 const originalHtml = (d) => `${d.quantity != null ? escapeHtml(d.quantity) + " " : ""}${d.unit ? `<span>${escapeHtml(UNIT_HE[d.unit] || d.unit)}</span>` : ""}`.trim();
@@ -269,6 +274,17 @@ function printLabel(name, text) {
 }
 
 async function openRecipeDetails(r, container, startTab = "recipe") {
+    // חיבורים שכבר אושרו מופעלים לבד על טיוטה (למשל מתכון חדש עם אותו רכיב)
+    if (r.status === "draft") {
+        try {
+            const res = await applyLinks(await getLinks(), linkQty, { onlyId: r.id });
+            if (res.lines) {
+                const fresh = (await listRecipesWithItems()).find((x) => x.id === r.id);
+                toast(`שויכו ${res.lines} רכיבים לפי שיוכים קודמים`);
+                if (fresh) { await renderRecipesPage(container); return openRecipeDetails(fresh, container, startTab); }
+            }
+        } catch (e) { /* החיבור האוטומטי הוא עזר בלבד: המתכון נפתח כמו שהוא */ }
+    }
     if (!addonOn("nutrition") && (startTab === "label" || startTab === "nutri")) startTab = "recipe"; // תוספת כבויה
     const rows = await dbGetAll("pantryItems");
     const byId = new Map(rows.map((p) => [p.id, p]));
@@ -433,7 +449,7 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
                 ${[...r.direct_items].sort((a, b) => b.quantity_g - a.quantity_g).map((i) => `<tr${exists(i) ? "" : ' style="color:var(--danger);"'}><td>${exists(i) ? "" : "⚠ "}${i.sub_recipe_id != null ? "📖 " : ""}${escapeHtml(nameOf(i))}${i.technique ? " · " + escapeHtml(i.technique) : ""}${i.egg_part && i.egg_part !== "whole" ? " (" + EGG_PART_UI[i.egg_part] + ")" : ""}${exists(i) ? "" : i.sub_recipe_id != null ? " · המתכון נמחק" : " · נמחק מחומרי הגלם"}</td><td>${i.unit_count ? `${+Number(i.quantity_g).toFixed(2)} <span>יחידות</span>` : +Number(i.quantity_g).toFixed(1)}</td><td class="cost-only">${money(i.item_cost)}</td></tr>`).join("")}
                 ${missing.map((m) => `<tr style="color:var(--danger);"><td>⚠ ${escapeHtml(m.name)}</td><td colspan="2">${originalHtml(m) || "—"} · לא במערכת</td></tr>`).join("")}
             </tbody></table>
-            ${r.status === "draft" ? `<div class="hint-warn">העלות חלקית, מחושבת רק מהרכיבים שיש במערכת. לחץ "ערוך" כדי להוסיף את החסרים.</div>`
+            ${r.status === "draft" ? `<div class="hint-warn">העלות חלקית, מחושבת רק מהרכיבים שיש במערכת. לחץ "ערוך" כדי להוסיף את החסרים.</div>${missing.length ? '<div class="btn-row mgr-only"><button type="button" class="btn btn-accent btn-small" id="d-link">🔗 שיוך מוצרים</button></div>' : ""}`
                 : `<div class="card-row cost-only" style="font-weight:700;margin:8px 0;"><span>עלות מתכון ${(r.price_missing_names || []).length ? "חלקית " : ""}${money(r.total_cost)}</span></div>
                 ${(r.price_missing_names || []).length ? `<div class="hint-warn">ממתין למחיר: ${r.price_missing_names.map(escapeHtml).join(", ")}. הרכיבים האלה עדיין לא נספרים בעלות. מזינים מחיר בחומרי הגלם.</div>` : ""}
                 <div class="hint" style="margin:-4px 0 8px;">${r.final_weight > 0 && !r.is_auto_weight ? `משקל גולמי ${Math.round(r.direct_items.reduce((n, i) => n + (i.unit_count ? 0 : Number(i.quantity_g) || 0), 0))} גרם · <b>משקל סופי ${Math.round(r.final_weight)} גרם</b>. העלות לגרם מחושבת על המשקל הסופי.` : "המשקל הוא סכום הרכיבים הגולמיים. אם יש ירידה בבישול או בסינון, מזינים משקל סופי בעריכת המתכון."}</div>`}
@@ -553,6 +569,15 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
         if (keepTop) overlay.querySelector(".modal").scrollTop = keepTop;
         overlay.querySelector("#d-close").onclick = closeModal;
         overlay.querySelector("#d-edit").onclick = () => { closeModal(); openRecipeModal(r, container); };
+        const linkBtn = overlay.querySelector("#d-link");
+        if (linkBtn) linkBtn.onclick = () => openLinkModal({
+            recipe: r, gramsOf: linkQty, describe: originalHtml,
+            onDone: async () => {
+                await renderRecipesPage(container);
+                const fresh = (await listRecipesWithItems()).find((x) => x.id === r.id);
+                if (fresh) openRecipeDetails(fresh, container);
+            },
+        });
         overlay.querySelector("#d-del").onclick = async () => {
             closeModal();
             const used = await recipeDishCount(r.id);
