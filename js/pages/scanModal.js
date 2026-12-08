@@ -363,6 +363,12 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
         // שיוך שורות מבצע למוצר שמעליהן, לפי מה שמוקלד כרגע
         const links = linkPromos(scannedItems.map((si) => ({ name: si.name, quantity: si.quantity, unitPrice: si.unit_price, promo: !!si.promo, deposit: si.deposit || si.fee })));
         let attentionCount = 0, okCount = 0;
+        // כשסכום השורות מתאים לסה"כ המודפס, הכמויות מאומתות ואין מה להזהיר על כמות גדולה
+        const reconciled = (() => {
+            const sum = scannedItems.reduce((n, si) => n + (si.promo ? -1 : 1) * (parseFloat(si.quantity) || 0) * (parseFloat(si.unit_price) || 0), returnsSum);
+            const rec = reconcileGap(sum, totalsReference(scannedVat, printedTotal));
+            return !!rec && rec.status === "ok";
+        })();
         scannedItems.forEach((it, idx) => {
             const unitPriceNum = parseFloat(it.unit_price) || 0;
             const defFactor = it.default_factor > 0 && !it._pack && !it._case ? it.default_factor : 1;
@@ -380,7 +386,8 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
                 if (Math.abs(dev) >= 40) flags.push(`המחיר שונה ב-${Math.round(dev)}% מהמחיר בחומרי הגלם - ודא שזו לא טעות בקריאה או באריזה`);
             }
             const qn = parseFloat(it.quantity);
-            if (!(qn > 0) || qn >= 100) flags.push("כמות חריגה - ודא שהמספר נקרא נכון");
+            if (!(qn > 0)) flags.push("כמות חריגה - ודא שהמספר נקרא נכון");
+            else if (!reconciled && it.max_qty > 0 && qn > 3 * it.max_qty) flags.push("כמות גדולה בהרבה מהקניות הקודמות - ודא שהמספר נקרא נכון");
             const nameKey = String(it.name || "").trim().toLowerCase();
             if (nameKey && scannedItems.filter((x) => String(x.name || "").trim().toLowerCase() === nameKey).length > 1) {
                 flags.push("השם מופיע יותר מפעם אחת בקבלה - ייתכן שצריך לאחד שורות");

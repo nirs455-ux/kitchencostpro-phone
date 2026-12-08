@@ -107,6 +107,7 @@ export async function scanInvoiceImage(apiKey, file, onRetry) {
     // אריזה/ארגז אחרונים שנרשמו לכל מוצר - כדי שקנייה חוזרת לא תדרוש הזנה מחדש
     const lastFactor = new Map();
     const lastSupplier = new Map(); // הספק של החשבונית האחרונה לכל מוצר (לשאלת "ספק נוסף")
+    const maxQty = new Map(); // הכמות הגדולה ביותר שנקנתה בעבר מכל מוצר (לאזהרת כמות חריגה)
     {
         const invList = (await dbGetAll("invoices")).filter((i) => !i.deleted_at);
         const invDates = Object.fromEntries(invList.map((i) => [i.id, i.invoice_date || ""]));
@@ -115,6 +116,7 @@ export async function scanInvoiceImage(apiKey, file, onRetry) {
         for (const li of await dbGetAll("invoiceItems")) {
             if (!li.pantry_item_id) continue;
             if (!(li.invoice_id in invDates)) continue;
+            if (Number(li.quantity) > (maxQty.get(li.pantry_item_id) || 0)) maxQty.set(li.pantry_item_id, Number(li.quantity));
             const d = invDates[li.invoice_id] || "";
             if (d >= (lastDate.get(li.pantry_item_id) ?? "")) { lastDate.set(li.pantry_item_id, d); lastFactor.set(li.pantry_item_id, li.stock_factor || null); if (invSupplier[li.invoice_id] != null) lastSupplier.set(li.pantry_item_id, invSupplier[li.invoice_id]); }
         }
@@ -143,6 +145,7 @@ export async function scanInvoiceImage(apiKey, file, onRetry) {
             name, orig_name: name, quantity, unit_price: unitPrice, qty_fixed: !!it.qty_fixed, line_mismatch: !!it.line_mismatch, deposit: detectDeposit(name),
             guess_category: it.category_guess || null, guess_unit: it.unit_guess || null,
             default_factor: match ? lastFactor.get(match.id) || null : null,
+            max_qty: match ? maxQty.get(match.id) || null : null,
             discount_applied: it.discount_applied || 0, list_unit_price: it.list_unit_price ?? null,
             matched_pantry_item_id: match ? match.id : null,
             auto_matched: auto ? match.name : null,

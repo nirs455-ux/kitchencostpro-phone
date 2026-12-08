@@ -159,8 +159,9 @@ export function applyNetTotals(rows, cmp, unplaced = [], tolerance = 1) {
         if (r.net_total == null) continue;
         r.quantity = r.net_qty;
         r.unit_price = round(r.net_total / r.net_qty, 4);
-        r.list_unit_price = r.net_list_price;
-        r.discount_applied = round(r.net_qty * r.net_list_price - r.net_total, 2);
+        // הפרש זעיר (עד חצי אחוז) הוא עיגול של המחיר ליחידה ולא הנחה: המחיר מדויק לפי מה ששולם, בלי הודעת הנחה
+        const off = round(r.net_qty * r.net_list_price - r.net_total, 2);
+        if (off > 0.005 * r.net_qty * r.net_list_price) { r.list_unit_price = r.net_list_price; r.discount_applied = off; }
         delete r.line_mismatch;
         delete r.qty_fixed;
     }
