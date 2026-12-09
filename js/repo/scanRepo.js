@@ -142,7 +142,7 @@ export async function scanInvoiceImage(apiKey, file, onRetry) {
         const { match, auto } = matchPantryName(name, pantryRows, aliases, it.pantry_match);
 
         enrichedItems.push({
-            name, orig_name: name, quantity, unit_price: unitPrice, qty_fixed: !!it.qty_fixed, line_mismatch: !!it.line_mismatch, deposit: detectDeposit(name),
+            name, orig_name: name, quantity, unit_price: unitPrice, qty_fixed: !!it.qty_fixed, line_mismatch: !!it.line_mismatch, printed_total: it.printed_total ?? null, deposit: detectDeposit(name),
             guess_category: it.category_guess || null, guess_unit: it.unit_guess || null,
             default_factor: match ? lastFactor.get(match.id) || null : null,
             max_qty: match ? maxQty.get(match.id) || null : null,
@@ -229,7 +229,7 @@ export async function applyScannedInvoice({ items, supplierId, invoiceDate, imag
         // אימות מלא (שנה סבירה, סכומים) לפני שמחירי חומרי הגלם משתנים: טעות OCR בשנה לא משאירה מחירים מעודכנים בלי חשבונית
         await validateInvoicePayload({
             supplier_id: supplierId, invoice_date: invoiceDate, document_type: "invoice", petty_cash: pettyCash, purchaser,
-            items: plan.map((p) => ({ product_name: p.name, quantity: p.quantity, unit_price: p.noPrice ? "" : p.promo ? -p.unitPrice : p.unitPrice, stock_factor: p.stockFactor, ...(p.noPrice ? { no_price: true } : {}), ...(p.deposit ? { deposit: p.deposit } : {}), ...(p.fee ? { fee: true } : {}), ...(p.promo ? { promo: true } : {}) })),
+            items: plan.map((p) => ({ product_name: p.name, quantity: p.quantity, unit_price: p.noPrice ? "" : p.promo ? -p.unitPrice : p.unitPrice, stock_factor: p.stockFactor, ...(!p.promo && !p.fee && !p.deposit && p.it.printed_total > 0 ? { printed_total: p.it.printed_total } : {}), ...(p.noPrice ? { no_price: true } : {}), ...(p.deposit ? { deposit: p.deposit } : {}), ...(p.fee ? { fee: true } : {}), ...(p.promo ? { promo: true } : {}) })),
         });
     }
 

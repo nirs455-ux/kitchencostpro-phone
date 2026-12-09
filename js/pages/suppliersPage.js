@@ -189,7 +189,7 @@ export async function renderSuppliersPage(container) {
                 <span>${inv.document_type === "credit" ? '<span class="tag tag-danger">זיכוי</span>' : ""}${inv.petty_cash ? `<span class="petty-tag ${inv.reimbursed ? "paid" : "owed"}">קופה קטנה · ${inv.reimbursed ? "הוחזר" : "ממתין להחזר"}</span>` : ""}</span></div>
             <table class="simple">
                 <thead><tr><th>מוצר</th><th>כמות</th><th>סה"כ</th></tr></thead>
-                <tbody>${inv.items.map((it, i) => `<tr><td>${escapeHtml(it.product_name)}${links.has(i) ? ` ${promoBadge()}${promoDetails(links.get(i))}` : ""}</td><td>${+Number(it.quantity).toFixed(3)}</td><td>${it.no_price ? "בלי מחיר" : money(it.line_total ?? it.quantity * it.unit_price)}</td></tr>`).join("")}</tbody>
+                <tbody>${inv.items.map((it, i) => `<tr><td>${escapeHtml(it.product_name)}${links.has(i) ? ` ${promoBadge()}${promoDetails(links.get(i))}` : ""}</td><td>${+Number(it.quantity).toFixed(3)}</td><td>${it.no_price ? "בלי מחיר" : money(it.line_total ?? it.quantity * it.unit_price)}${it.printed_total > 0 && Math.abs(it.printed_total - (it.line_total ?? it.quantity * it.unit_price)) > 0.05 ? `<div class="hint">מודפס בחשבונית: ${money(it.printed_total)}</div>` : ""}</td></tr>`).join("")}</tbody>
             </table>
             ${vatLines(inv.vat).length ? `<div style="margin:10px 0;">${vatLines(inv.vat).map(([label, v]) => `<div class="card-row"><span>${escapeHtml(label)}</span><span>${money(v)}</span></div>`).join("")}</div>` : `<div class="card-row" style="font-weight:700;margin:10px 0;"><span>סה"כ</span><span>${money(inv.total_amount)}</span></div>`}
             <div class="modal-actions" style="flex-wrap:wrap;">

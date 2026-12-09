@@ -242,6 +242,7 @@ export function mergeDiscountLines(items) {
             ...(qtyFixed ? { qty_fixed: true } : {}),
             ...(lineMismatch ? { line_mismatch: true } : {}),
             ...(netColumn || {}),
+            ...(lineTotal !== null && lineTotal > 0 ? { printed_total: lineTotal } : {}),
             category_guess: cat in CATEGORY_GROUPS ? cat : null,
             unit_guess: UNIT_TYPES.includes(unit) ? unit : null,
             ...(typeof it.pantry_match === "string" && it.pantry_match.trim() ? { pantry_match: it.pantry_match.trim() } : {}),

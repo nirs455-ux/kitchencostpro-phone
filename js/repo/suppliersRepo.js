@@ -101,7 +101,7 @@ function parseInvoicePayload(data) {
         if (pantryItemId) pantryItemId = parseInt(pantryItemId, 10);
         const sf = parseFloat(it.stock_factor);
         const stockFactor = Number.isFinite(sf) && sf > 0 && sf !== 1 ? sf : null;
-        resolved.push({ product_name: name, quantity: qty, unit_price: unitPrice, line_total: lineTotal, pantry_item_id: pantryItemId, stock_factor: stockFactor, ...(noPrice ? { no_price: true } : {}), ...(it.deposit === "keg" || it.deposit === "bottle" || it.deposit === "crate" ? { deposit: it.deposit } : {}), ...(it.fee ? { fee: true } : {}), ...(it.promo ? { promo: true } : {}) });
+        resolved.push({ product_name: name, quantity: qty, unit_price: unitPrice, line_total: lineTotal, pantry_item_id: pantryItemId, stock_factor: stockFactor, ...(Number(it.printed_total) > 0 ? { printed_total: Math.round(Number(it.printed_total) * 100) / 100 } : {}), ...(noPrice ? { no_price: true } : {}), ...(it.deposit === "keg" || it.deposit === "bottle" || it.deposit === "crate" ? { deposit: it.deposit } : {}), ...(it.fee ? { fee: true } : {}), ...(it.promo ? { promo: true } : {}) });
     }
     return {
         supplier_id: supplierId, invoice_date: invoiceDate, document_type: documentType, items: resolved, total: Math.round(total * 100) / 100,

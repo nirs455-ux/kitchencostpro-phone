@@ -590,6 +590,7 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
             category: it.matched_pantry_item_id ? it.matched_category : overlay.querySelector(`#scan-cat-${idx}`).value,
             is_frozen: overlay.querySelector(`#scan-frozen-${idx}`).checked,
             pantry_item_id: it.matched_pantry_item_id,
+            printed_total: it.printed_total ?? null,
             deposit: it.deposit === "keg" || it.deposit === "bottle" || it.deposit === "crate" ? it.deposit : null,
             fee: !!it.fee,
             promo: !!it.promo,
