@@ -332,7 +332,7 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
             scannedItems.forEach((si, i) => {
                 const q = parseFloat(overlay.querySelector(`#scan-qty-${i}`)?.value) || 0;
                 const pr = parseFloat(overlay.querySelector(`#scan-price-${i}`)?.value) || 0;
-                t += (si.promo ? -1 : 1) * q * pr;
+                t += (si.promo || si.deposit_return ? -1 : 1) * q * pr;
             });
             overlay.querySelector("#scan-total").textContent = `${cur()}${t.toFixed(2)}`;
             overlay.querySelector("#scan-sum").textContent = `${cur()}${t.toFixed(2)}`;
@@ -364,7 +364,7 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
         let attentionCount = 0, okCount = 0;
         // כשסכום השורות מתאים לסה"כ המודפס, הכמויות מאומתות ואין מה להזהיר על כמות גדולה
         const reconciled = (() => {
-            const sum = scannedItems.reduce((n, si) => n + (si.promo ? -1 : 1) * (parseFloat(si.quantity) || 0) * (parseFloat(si.unit_price) || 0), returnsSum);
+            const sum = scannedItems.reduce((n, si) => n + (si.promo || si.deposit_return ? -1 : 1) * (parseFloat(si.quantity) || 0) * (parseFloat(si.unit_price) || 0), returnsSum);
             const rec = reconcileGap(sum, totalsReference(scannedVat, printedTotal));
             return !!rec && rec.status === "ok";
         })();
@@ -419,7 +419,7 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
                         <div class="btn-row" style="margin:4px 0;"><button type="button" class="btn ${it._sup === "add" ? "btn-primary" : "btn-secondary"} btn-small" data-sup="${idx}:add">כן, ספק נוסף</button><button type="button" class="btn ${it._sup === "add" ? "btn-secondary" : "btn-primary"} btn-small" data-sup="${idx}:replace">לא, במקום</button></div>
                         ${it._sup === "add" ? `<div class="hint">מחיר חדש לפריט: ממוצע של ${cur()}${Number(it.matched_price || 0).toFixed(2)} (${escapeHtml(supplierName(it.known_suppliers[0]))}) ו-${cur()}${cmpPrice.toFixed(2)} (${escapeHtml(supplierName(askSupplier(it).current))}) = ${cur()}${((Number(it.matched_price || 0) + cmpPrice) / 2).toFixed(2)}</div>` : ""}` : ""}
                     ${it._manual ? `<div class="hint">חובר ל-"${escapeHtml(it._manual)}" לפי בחירתך. השם יישמר לפעם הבאה. <button type="button" class="btn btn-secondary btn-small" data-unlink="${idx}">זה מוצר חדש</button></div>` : ""}
-                    ${it.promo ? '<div class="hint">מבצע / הנחה</div>' : it.fee ? '<div class="hint">חיוב נלווה: נשמר בחשבונית בלבד, לא בחומרי הגלם</div>' : it.deposit === "crate" ? '<div class="hint">פיקדון על אריזה שחוזרת לספק</div>' : it.deposit === "keg" ? '<div class="hint">פיקדון חבית</div>' : it.deposit === "bottle" ? '<div class="hint">פיקדון בקבוקים</div>' : ""}
+                    ${it.deposit_return ? '<div class="hint">החזרת פיקדון: הסכום יורד מהחשבונית, והכמות יורדת מהיתרה אצל הספק</div>' : it.promo ? '<div class="hint">מבצע / הנחה</div>' : it.fee ? '<div class="hint">חיוב נלווה: נשמר בחשבונית בלבד, לא בחומרי הגלם</div>' : it.deposit === "crate" ? '<div class="hint">פיקדון על אריזה שחוזרת לספק</div>' : it.deposit === "keg" ? '<div class="hint">פיקדון חבית</div>' : it.deposit === "bottle" ? '<div class="hint">פיקדון בקבוקים</div>' : ""}
                     ${!it.matched_pantry_item_id && !it.deposit && !it.promo && !it.fee && it.suggestions && it.suggestions.length ? `<div class="hint">אולי זה אחד מחומרי הגלם האלה? לחיצה מחברת אליו:</div><div class="pk-chips" style="flex-wrap:wrap;">${it.suggestions.map((s, k) => `<button type="button" class="chip" data-sug="${idx}:${k}">${escapeHtml(s.name)}${s.unpriced ? " (בלי מחיר)" : ` (${cur()}${Number(s.price).toFixed(2)})`}</button>`).join("")}</div>` : ""}
                     <div class="field"><label>כמות</label><input type="number" step="any" id="scan-qty-${idx}" value="${it.quantity}"></div>
                     <div class="field">
@@ -593,6 +593,7 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
             printed_total: it.printed_total ?? null,
             deposit: it.deposit === "keg" || it.deposit === "bottle" || it.deposit === "crate" ? it.deposit : null,
             fee: !!it.fee,
+            deposit_return: !!it.deposit_return,
             promo: !!it.promo,
             supplier_mode: askSupplier(it) && it._sup === "add" ? "add" : null,
             known_suppliers: it.known_suppliers || [],

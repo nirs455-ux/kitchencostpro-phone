@@ -1,4 +1,5 @@
 import { CATEGORY_GROUPS, UNIT_TYPES } from "./constants.js";
+import { DEPOSIT_NAME } from "./deposits.js";
 // פרסור סריקת חשבונית/קבלה - טהור (בלי רשת/DB). משקף את INVOICE_SCAN_PROMPT, merge_discount_lines ו-compute_stock_factor
 // ב-main.py, ונבדק מול אותם קלטים בדיוק (tests/invoice_parse.verify.*).
 
@@ -194,6 +195,13 @@ export function mergeDiscountLines(items) {
         const lineTotal = toFloat(it.line_total);
         const amount = lineTotal !== null ? lineTotal : (qty !== null && price !== null ? qty * price : null);
         const negative = (amount !== null && amount < 0) || (price !== null && price < 0);
+        if (negative && !truthy(it.is_discount) && name && !DISCOUNT_NAME.test(name) && (DEPOSIT_NAME.test(name) || String(it.line_kind ?? "").trim() === "deposit_returnable")) {
+            // החזרת פיקדון (ארגזים, חביות...): שורה עם כמות, שמורידה מהיתרה אצל הספק. הסכום בשורה חיובי והחשבונית מחסירה אותו
+            const q = qty !== null && qty !== 0 ? Math.abs(qty) : 1;
+            const unit = price !== null && price !== 0 ? Math.abs(price) : (amount !== null ? round(Math.abs(amount) / q, 4) : null);
+            merged.push({ name, quantity: q, unit_price: unit, line_kind: String(it.line_kind ?? "").trim() === "deposit_nonreturnable" ? "deposit_nonreturnable" : "deposit_returnable", deposit_return: true, discount_applied: 0, category_guess: null, unit_guess: null });
+            continue;
+        }
         if (negative && !truthy(it.is_discount) && name && !DISCOUNT_NAME.test(name)) {
             const back = amount !== null ? amount : price;
             returns.push({ name, amount: round(-Math.abs(back), 2) });

@@ -9,6 +9,7 @@ import { getSetting, setSetting } from "../repo/settingsRepo.js";
 import { renderProcessingPage, collapseAll, expandProduct } from "./processingPage.js";
 import { renderInventoryPage } from "./inventoryPage.js";
 import { renderWastePage } from "./wastePage.js";
+import { renderDepositsPage } from "./depositsPage.js";
 import { findDuplicatePairs, buildUsageCounts } from "../pantryDuplicates.js";
 import { mergePantryItems } from "../repo/pantryMerge.js";
 import { isStaffMode } from "../staff.js";
@@ -28,7 +29,7 @@ import { allergenLabels } from "../allergens.js";
 import { addonOn } from "../addons.js";
 
 // חומרי גלם = לשוניות: מוצרים | ספירת מלאי | ניצולת ופירוק (בתוספת הייעודית) | פחת. מצב עובד רואה רק ספירת מלאי.
-const TABS = [["products", "מוצרים"], ["inventory", "ספירת מלאי"], ["processing", "ניצולת ופירוק"], ["waste", "פחת"]];
+const TABS = [["products", "מוצרים"], ["inventory", "ספירת מלאי"], ["processing", "ניצולת ופירוק"], ["waste", "פחת"], ["deposits", "השכרה / פיקדון"]];
 const STAFF_TABS = ["inventory", "waste"]; // מצב עובד: ספירת מלאי ורישום פחת בלבד
 let currentTab = "products";
 export function setPantryTab(t) { collapseAll(); collapsePantryList(); currentTab = TABS.some((x) => x[0] === t) ? t : "products"; }
@@ -45,6 +46,7 @@ export async function renderPantryPage(container) {
     const sub = container.querySelector("#pantry-tab");
     container.querySelectorAll("#pantry-seg [data-tab]").forEach((b) => { b.onclick = () => { collapseAll(); collapsePantryList(); currentTab = b.dataset.tab; renderPantryPage(container); }; });
     if (currentTab === "waste") await renderWastePage(sub);
+    else if (currentTab === "deposits") await renderDepositsPage(sub);
     else if (currentTab === "inventory") await renderInventoryPage(sub);
     else if (currentTab === "processing") await renderProcessingPage(sub);
     else await renderPantryProducts(sub);

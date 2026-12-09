@@ -94,14 +94,14 @@ function parseInvoicePayload(data) {
         }
         if (unitPrice === null) unitPrice = Math.round((lineTotal / qty) * 10000) / 10000;
         if (lineTotal === null) lineTotal = Math.round(qty * unitPrice * 100) / 100;
-        if (!it.promo && (unitPrice < 0 || lineTotal < 0)) throw new Error("מחיר/סכום לא יכולים להיות שליליים");
+        if (!it.promo && !it.deposit_return && (unitPrice < 0 || lineTotal < 0)) throw new Error("מחיר/סכום לא יכולים להיות שליליים");
         if (unitPrice > 1000000 || lineTotal > 100000000) throw new Error("מחיר/סכום גבוהים מדי - בדוק שלא הוזן מספר שגוי");
         total += lineTotal;
         let pantryItemId = it.pantry_item_id || null;
         if (pantryItemId) pantryItemId = parseInt(pantryItemId, 10);
         const sf = parseFloat(it.stock_factor);
         const stockFactor = Number.isFinite(sf) && sf > 0 && sf !== 1 ? sf : null;
-        resolved.push({ product_name: name, quantity: qty, unit_price: unitPrice, line_total: lineTotal, pantry_item_id: pantryItemId, stock_factor: stockFactor, ...(Number(it.printed_total) > 0 ? { printed_total: Math.round(Number(it.printed_total) * 100) / 100 } : {}), ...(noPrice ? { no_price: true } : {}), ...(it.deposit === "keg" || it.deposit === "bottle" || it.deposit === "crate" ? { deposit: it.deposit } : {}), ...(it.fee ? { fee: true } : {}), ...(it.promo ? { promo: true } : {}) });
+        resolved.push({ product_name: name, quantity: qty, unit_price: unitPrice, line_total: lineTotal, pantry_item_id: pantryItemId, stock_factor: stockFactor, ...(Number(it.printed_total) > 0 ? { printed_total: Math.round(Number(it.printed_total) * 100) / 100 } : {}), ...(noPrice ? { no_price: true } : {}), ...(it.deposit === "keg" || it.deposit === "bottle" || it.deposit === "crate" ? { deposit: it.deposit } : {}), ...(it.deposit_return && it.deposit ? { deposit_return: true } : {}), ...(it.fee ? { fee: true } : {}), ...(it.promo ? { promo: true } : {}) });
     }
     return {
         supplier_id: supplierId, invoice_date: invoiceDate, document_type: documentType, items: resolved, total: Math.round(total * 100) / 100,
@@ -383,12 +383,12 @@ export async function findDuplicateInvoice({ supplierId, date, total, excludeId 
 export function kegBalances(invoices) {
     const by = new Map();
     for (const inv of invoices || []) {
-        const sign = inv.document_type === "credit" ? -1 : 1;
         for (const it of inv.items || []) {
             if (it.deposit !== "keg") continue;
+            const sign = inv.document_type === "credit" || it.deposit_return ? -1 : 1;
             const b = by.get(inv.supplier_id) || { count: 0, value: 0 };
             b.count += sign * (Number(it.quantity) || 0);
-            b.value += sign * (Number(it.line_total) || 0);
+            b.value += sign * Math.abs(Number(it.line_total) || 0);
             by.set(inv.supplier_id, b);
         }
     }

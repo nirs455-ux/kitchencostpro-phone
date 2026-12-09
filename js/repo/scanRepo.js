@@ -133,7 +133,7 @@ export async function scanInvoiceImage(apiKey, file, onRetry) {
         }
         if (it.line_kind) {
             // פיקדון / חיוב נלווה (אגרה, משלוח): שורה בחשבונית בלבד, לא מותאמת לחומרי גלם ולא נכנסת להזמנות
-            enrichedItems.push({ name, orig_name: name, quantity, unit_price: unitPrice, promo: false, fee: it.line_kind === "fee", qty_fixed: false, deposit: depositFromKind(it.line_kind, name), guess_category: null, guess_unit: null, default_factor: null, discount_applied: 0, list_unit_price: null, matched_pantry_item_id: null, auto_matched: null, matched_category: null, matched_price: null, matched_unit_type: null, known_suppliers: [], suggestions: [] });
+            enrichedItems.push({ name, orig_name: name, quantity, unit_price: unitPrice, promo: false, fee: it.line_kind === "fee", deposit_return: !!it.deposit_return, qty_fixed: false, deposit: depositFromKind(it.line_kind, name), guess_category: null, guess_unit: null, default_factor: null, discount_applied: 0, list_unit_price: null, matched_pantry_item_id: null, auto_matched: null, matched_category: null, matched_price: null, matched_unit_type: null, known_suppliers: [], suggestions: [] });
             continue;
         }
         // שורה בלי שם נשארת (המשתמש ימלא שם או יסיר אותה במסך הבדיקה)
@@ -176,7 +176,7 @@ export async function applyScannedInvoice({ items, supplierId, invoiceDate, imag
         if (quantity <= 0 || unitPrice < 0) throw new Error(`${where}: כמות חייבת להיות גדולה מ-0 ומחיר לא שלילי עבור '${name}'`);
 
         if (it.promo) { plan.push({ it, promo: true, noPrice, name, quantity, unitPrice, stockFactor: null }); continue; } // מבצע/הנחה: שורה נפרדת בחשבונית בלבד
-        if (it.deposit === "keg" || it.deposit === "bottle" || it.deposit === "crate") { plan.push({ it, deposit: it.deposit, noPrice, name, quantity, unitPrice, stockFactor: null }); continue; } // פיקדון: נשמר רק בחשבונית, לא בחומרי הגלם
+        if (it.deposit === "keg" || it.deposit === "bottle" || it.deposit === "crate") { plan.push({ it, deposit: it.deposit, depositReturn: !!it.deposit_return, noPrice, name, quantity, unitPrice, stockFactor: null }); continue; } // פיקדון: נשמר רק בחשבונית, לא בחומרי הגלם
         if (it.fee) { plan.push({ it, fee: true, noPrice, name, quantity, unitPrice, stockFactor: null }); continue; } // חיוב נלווה (אגרה, משלוח): בחשבונית בלבד
 
         const unitsPerCase = it.units_per_case === "" || it.units_per_case == null ? null : parseFloat(it.units_per_case);
@@ -229,7 +229,7 @@ export async function applyScannedInvoice({ items, supplierId, invoiceDate, imag
         // אימות מלא (שנה סבירה, סכומים) לפני שמחירי חומרי הגלם משתנים: טעות OCR בשנה לא משאירה מחירים מעודכנים בלי חשבונית
         await validateInvoicePayload({
             supplier_id: supplierId, invoice_date: invoiceDate, document_type: "invoice", petty_cash: pettyCash, purchaser,
-            items: plan.map((p) => ({ product_name: p.name, quantity: p.quantity, unit_price: p.noPrice ? "" : p.promo ? -p.unitPrice : p.unitPrice, stock_factor: p.stockFactor, ...(!p.promo && !p.fee && !p.deposit && p.it.printed_total > 0 ? { printed_total: p.it.printed_total } : {}), ...(p.noPrice ? { no_price: true } : {}), ...(p.deposit ? { deposit: p.deposit } : {}), ...(p.fee ? { fee: true } : {}), ...(p.promo ? { promo: true } : {}) })),
+            items: plan.map((p) => ({ product_name: p.name, quantity: p.quantity, unit_price: p.noPrice ? "" : p.promo || p.depositReturn ? -p.unitPrice : p.unitPrice, stock_factor: p.stockFactor, ...(p.depositReturn ? { deposit_return: true } : {}), ...(!p.promo && !p.fee && !p.deposit && p.it.printed_total > 0 ? { printed_total: p.it.printed_total } : {}), ...(p.noPrice ? { no_price: true } : {}), ...(p.deposit ? { deposit: p.deposit } : {}), ...(p.fee ? { fee: true } : {}), ...(p.promo ? { promo: true } : {}) })),
         });
     }
 
@@ -254,7 +254,7 @@ export async function applyScannedInvoice({ items, supplierId, invoiceDate, imag
             continue;
         }
         if (p.deposit) {
-            invoiceLineItems.push({ product_name: p.name, quantity: p.quantity, unit_price: p.noPrice ? "" : p.unitPrice, pantry_item_id: null, deposit: p.deposit, ...(p.noPrice ? { no_price: true } : {}) });
+            invoiceLineItems.push({ product_name: p.name, quantity: p.quantity, unit_price: p.noPrice ? "" : p.depositReturn ? -p.unitPrice : p.unitPrice, pantry_item_id: null, deposit: p.deposit, ...(p.depositReturn ? { deposit_return: true } : {}), ...(p.noPrice ? { no_price: true } : {}) });
             continue;
         }
         if (p.fee) {
