@@ -20,6 +20,7 @@ import { LABEL_SCAN_PROMPT, parseLabelAnswer } from "../labelParse.js";
 import { COUNT_SCAN_PROMPT } from "../countAssist.js";
 import { THAW_SCAN_PROMPT, parseThawAnswer } from "../thaw.js";
 import { nextSupplierPrice, knownSupplierIds } from "../supplierPrices.js";
+import { translateForeignNames } from "./nameTranslateRepo.js";
 
 function fileToBase64(file) {
     return new Promise((resolve, reject) => {
@@ -61,7 +62,7 @@ export async function scanInvoiceImage(apiKey, file, onRetry) {
     let response;
     try {
         const pantryAll = (await dbGetAll("pantryItems")).filter((r) => !r.parent_id);
-        response = await geminiFetch(apiKey, { contents: [{ parts: [{ text: invoicePromptWithPantry(pantryAll.map((r) => r.name)) }, ...prepared.parts] }] }, {
+        response = await geminiFetch(apiKey, { contents: [{ parts: [{ text: invoicePromptWithPantry(pantryAll.map((r) => r.name), (await dbGetAll("suppliers")).filter((s) => !s.deleted_at).map((s) => s.name)) }, ...prepared.parts] }] }, {
             fast: false, // חשבוניות: חשיבה מופעלת לדיוק בטבלאות (לא מצב מהיר)
             onRetry: (i) => { if (onRetry) onRetry(i.attempt, 3, i.model); },
         });
@@ -101,6 +102,7 @@ export async function scanInvoiceImage(apiKey, file, onRetry) {
     const items = mergeDiscountLines(parsed.items || []);
     applyNetTotals(items, totalsReference(cleanVatTotals(parsed.totals), toFloat(parsed.invoice_total)), parseUnplaced(parsed.unplaced_amounts));
     const skippedLines = items.skipped || 0;
+    await translateForeignNames(apiKey, items); // שם בשפה אחרת: מתורגם לשפת השימוש לפני ההתאמה למזווה
     const enrichedItems = [];
     // כינויים שנלמדו מסריקות קודמות: שם בקבלה -> מוצר חומרי גלם שהמשתמש בחר
     const aliases = (await getSetting("scan_aliases")) || {};
@@ -142,7 +144,7 @@ export async function scanInvoiceImage(apiKey, file, onRetry) {
         const { match, auto } = matchPantryName(name, pantryRows, aliases, it.pantry_match);
 
         enrichedItems.push({
-            name, orig_name: name, quantity, unit_price: unitPrice, qty_fixed: !!it.qty_fixed, line_mismatch: !!it.line_mismatch, printed_total: it.printed_total ?? null, deposit: detectDeposit(name),
+            name, orig_name: it.foreign_name || name, translated_from: it.foreign_name || null, quantity, unit_price: unitPrice, qty_fixed: !!it.qty_fixed, line_mismatch: !!it.line_mismatch, printed_total: it.printed_total ?? null, deposit: detectDeposit(name),
             guess_category: it.category_guess || null, guess_unit: it.unit_guess || null,
             default_factor: match ? lastFactor.get(match.id) || null : null,
             max_qty: match ? maxQty.get(match.id) || null : null,
@@ -157,7 +159,7 @@ export async function scanInvoiceImage(apiKey, file, onRetry) {
         });
     }
 
-    return { unplaced: parseUnplaced(parsed.unplaced_amounts), page_info: parsePageInfo(parsed), skipped_lines: skippedLines, returns: items.returns || [], supplier_name: sameName(parsed.supplier_name, parsed.customer_name) ? null : (parsed.supplier_name || null), invoice_date: parsed.invoice_date || null, invoice_total: toFloat(parsed.invoice_total), vat: cleanVatTotals(parsed.totals), items: enrichedItems, attachment: prepared.attachment, partial: !!prepared.partial };
+    return { unplaced: parseUnplaced(parsed.unplaced_amounts), page_info: parsePageInfo(parsed), skipped_lines: skippedLines, returns: items.returns || [], supplier_name: sameName(parsed.supplier_name, parsed.customer_name) ? null : (parsed.supplier_name || null), supplier_match: typeof parsed.supplier_match === "string" && parsed.supplier_match.trim() ? parsed.supplier_match.trim() : null, invoice_date: parsed.invoice_date || null, invoice_total: toFloat(parsed.invoice_total), vat: cleanVatTotals(parsed.totals), items: enrichedItems, attachment: prepared.attachment, partial: !!prepared.partial };
 }
 
 // מחיל את שורות הסריקה על חומרי הגלם (ואופציונלית שומר כחשבונית מקושרת לספק). מקביל ל-apply_scanned_invoice.

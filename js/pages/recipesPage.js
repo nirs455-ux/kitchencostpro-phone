@@ -1191,7 +1191,7 @@ async function openRecipeModal(existing, container, draft = null) {
                 const sel = row.querySelector(`#ing-source-${id}`);
                 if (um.manual) return;
                 const m = smartMatch(um.name, sources.map((x) => x.item));
-                if (m) { sel.value = String(m.item.id); refreshPickerButton(row.querySelector(`#ing-pick-${id}`), sel); sel.dispatchEvent(new Event("change")); }
+                if (m && !(m.candidates > 1 && !m.exact)) { sel.value = String(m.item.id); refreshPickerButton(row.querySelector(`#ing-pick-${id}`), sel); sel.dispatchEvent(new Event("change")); }
             });
         }
         // שם שנקרא מהמסמך ותוקן בשורה שכבר מקושרת: מחפשים שוב בחומרי הגלם ומחליפים את המוצר אם נמצא (בלי לצאת מהמסך)
@@ -1199,7 +1199,7 @@ async function openRecipeModal(existing, container, draft = null) {
         if (readInp) readInp.addEventListener("change", () => {
             const sel = row.querySelector(`#ing-source-${id}`);
             const m = smartMatch(readInp.value, sources.map((x) => x.item));
-            if (m && String(m.item.id) !== sel.value) { sel.value = String(m.item.id); refreshPickerButton(row.querySelector(`#ing-pick-${id}`), sel); sel.dispatchEvent(new Event("change")); }
+            if (m && !(m.candidates > 1 && !m.exact) && String(m.item.id) !== sel.value) { sel.value = String(m.item.id); refreshPickerButton(row.querySelector(`#ing-pick-${id}`), sel); sel.dispatchEvent(new Event("change")); }
         });
         // כמות/יחידה שנקראו מהמסמך ותוקנו: מעדכנים את הכמות בגרמים לפי המוצר שנבחר
         const oq = row.querySelector(`#ing-oq-${id}`), ou = row.querySelector(`#ing-ou-${id}`);

@@ -40,10 +40,14 @@ export const INVOICE_SCAN_PROMPT =
     "שים לב במיוחד לשנה בתאריך: העתק אותה בדיוק כפי שהיא כתובה בתמונה, ספרה ספרה - אל תנחש ואל תעגל אותה.";
 
 // הפרומפט הרגיל, ובנוסף רשימת המוצרים שבמזווה: ה-AI בוחר לכל שורה את המוצר הקיים לפי משמעותו (לא לפי דמיון אותיות)
-export function invoicePromptWithPantry(names) {
+export function invoicePromptWithPantry(names, suppliers = []) {
     const list = [...new Set((names || []).map((n) => String(n).trim()).filter(Boolean))].slice(0, 700);
-    if (!list.length) return INVOICE_SCAN_PROMPT;
-    return INVOICE_SCAN_PROMPT + "\n" +
+    const sups = [...new Set((suppliers || []).map((n) => String(n).trim()).filter(Boolean))].slice(0, 200);
+    const supPart = sups.length
+        ? "\nבנוסף, בשדה העליון הוסף supplier_match: השם המדויק, תו אחר תו, של הספק מהרשימה שלמטה אם זה אותו עסק שהוציא את המסמך, גם כשהכתיב או הקריאה שונים מעט (אות אחרת, קיצור, בע\"מ), או null אם אין ברשימה ספק כזה. supplier_name נשאר כפי שמודפס בחשבונית.\nרשימת הספקים:\n" + sups.join("\n")
+        : "";
+    if (!list.length) return INVOICE_SCAN_PROMPT + supPart;
+    return INVOICE_SCAN_PROMPT + supPart + "\n" +
         "בנוסף, בכל פריט הוסף שדה pantry_match: השם המדויק, תו אחר תו, של המוצר מהרשימה שלמטה שהשורה מתייחסת אליו, או null אם אין ברשימה מוצר כזה. הרשימה היא רק לצורך התאמה: אל תוסיף שורות בגללה, ואל תשנה את name לפיה - name נשאר כפי שמודפס בחשבונית. " +
         "התאם לפי משמעות המוצר ולא לפי דמיון אותיות: תפוז ותפוח הם מוצרים שונים. ריבוי או יחיד, מותג, מקור וגודל אריזה לא משנים את המוצר. אם יש ספק, החזר null.\n" +
         "רשימת המוצרים במזווה:\n" + list.join("\n");

@@ -78,20 +78,31 @@ export function matchPantryName(name, pantryRows, aliases = {}, aiName = null) {
 const SUGGEST_NOISE = new Set(["מס", "חלק", "ארגז", "אריזה", "יח", "קג", "ק", "ג", "גר", "של", "עם", "בלי"]);
 const coreStems = (s) => [...new Set(stemsOf(s).filter((w) => w.length > 1 && !SUGGEST_NOISE.has(w)))];
 
-// הצעות לשורה בחשבונית שלא הותאמה: חומרי גלם שחולקים איתה מילה מהותית. רק הצעה, לא התאמה. מוצר בלי מחיר קודם.
-// כל מילות המוצר מופיעות בשורה ("אסאדו" בתוך "אסאדו עגל מס' 9 חלק") = הצעה חזקה; חלק מהמילים = הצעה חלשה.
+// הצעות לשורה בחשבונית שלא הותאמה: שם גלם ואז תארים. שם הגלם הוא המילה הראשונה ("בצל" ב"בצל לבן מקולף").
+// מוצעים חומרי גלם עם אותו שם גלם (כל הסוגים והצבעים), או כאלה שכל מילותיהם מופיעות בשורה. תואר לבדו ("לבן") לא יוצר הצעה.
+// שם גלם דו-מילתי ("תפוח אדמה"): כשמילה שנייה משותפת לחלק מהמוצרים, רק הם מוצעים (תפוח אדמה ולא תפוח עץ).
+// בין ההצעות מי שהתארים שלו קרובים יותר ראשון. רק הצעה, לא התאמה.
 export function suggestPantry(name, pantryRows, limit = 4) {
     const q = coreStems(name);
     if (!q.length) return [];
-    const out = [];
+    const head = q[0];
+    const cands = [];
     for (const r of pantryRows) {
         if (r.parent_id) continue;
         const p = coreStems(r.name);
         if (!p.length) continue;
-        const shared = p.filter((w) => q.includes(w)).length;
-        if (!shared || shared / p.length < 0.5) continue;
         if (conflicts(name, r.name) || pctOf(name) !== pctOf(r.name)) continue;
-        out.push({ id: r.id, name: r.name, price: r.price, strong: shared === p.length, shared, unpriced: !(Number(r.price) > 0) });
+        const strong = p.every((w) => q.includes(w));
+        if (p[0] !== head && !strong) continue;
+        cands.push({ r, p, strong });
+    }
+    const second = q[1];
+    const compound = second && cands.some((c) => c.p[0] === head && c.p[1] === second);
+    const out = [];
+    for (const { r, p, strong } of cands) {
+        if (compound && !strong && !(p[0] === head && p[1] === second)) continue;
+        const shared = p.filter((w) => q.includes(w)).length;
+        out.push({ id: r.id, name: r.name, price: r.price, strong, shared, unpriced: !(Number(r.price) > 0) });
     }
     return out.sort((a, b) => (b.strong - a.strong) || (b.shared - a.shared) || (b.unpriced - a.unpriced) || a.name.length - b.name.length).slice(0, limit);
 }

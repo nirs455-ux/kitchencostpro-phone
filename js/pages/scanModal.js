@@ -1,5 +1,5 @@
 import { scanInvoiceImage, applyScannedInvoice } from "../repo/scanRepo.js";
-import { getSetting } from "../repo/settingsRepo.js";
+import { getSetting, setSetting } from "../repo/settingsRepo.js";
 import { getAgentKey } from "../agent.js";
 import { listSuppliers, addSupplier } from "../repo/suppliersRepo.js";
 import { CATEGORY_GROUPS, UNIT_TYPES, UNIT_TYPE_LABELS } from "../constants.js";
@@ -105,6 +105,7 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
     let scannedFile = null;
     let scannedAttachment = null; // הקובץ שיישמר עם החשבונית (תמונה מכווצת / PDF / המסמך המקורי)
     let printedTotal = null;
+    let printedSupplier = ""; // שם הספק כפי שנקרא מהחשבונית (לזכירת כתיב אחר של אותו ספק)
     let scannedVat = null; // סיכומי המע"מ כפי שמודפסים בחשבונית
     let scannedUnplaced = []; // חיובים שנמצאו בטקסט החשבונית ולא כשורה: מוצעים להוספה כשיש פער בסכום
     let scannedPageInfo = null;
@@ -207,7 +208,12 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
                     const sel = overlay.querySelector("#scan-supplier");
                     const want = supNorm(data.supplier_name);
                     const real = [...sel.options].filter((o) => o.value && o.value !== "__manual__" && o.value !== "__new__");
-                    const hit = real.find((o) => o.textContent.trim() === data.supplier_name.trim()) || real.find((o) => supNorm(o.textContent) === want)
+                    printedSupplier = data.supplier_name;
+                    const aliasMap = (await getSetting("supplier_aliases", {})) || {};
+                    const hit = real.find((o) => o.textContent.trim() === data.supplier_name.trim())
+                        || real.find((o) => String(aliasMap[want]) === o.value)
+                        || (data.supplier_match && real.find((o) => o.textContent.trim() === String(data.supplier_match).trim()))
+                        || real.find((o) => supNorm(o.textContent) === want)
                         || real.find((o) => { const n = supNorm(o.textContent); return n.length >= 4 && want.length >= 4 && (n.includes(want) || want.includes(n)); });
                     if (hit) sel.value = hit.value;
                     else {
@@ -412,6 +418,7 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
                     ${it.qty_fixed ? '<div class="hint-warn">הכמות תוקנה לפי סכום השורה. בדוק מול החשבונית.</div>' : ""}
                     ${it.line_mismatch ? '<div class="hint-warn">הכמות, המחיר והסכום בשורה לא מתאימים. בדוק מול החשבונית.</div>' : ""}
                     ${noPrice ? '<div class="hint-warn">אין מחיר בחשבונית. השורה תישמר בלי מחיר, ואפשר להשלים אותו אחר כך.</div>' : ""}
+                    ${it.translated_from ? `<div class="hint">תורגם מ: ${escapeHtml(it.translated_from)}</div>` : ""}
                     <div class="field"><label>שם מוצר</label><input type="text" id="scan-name-${idx}" value="${escapeHtml(it.name)}"></div>
                     <div class="field"><label>סוג שורה</label><select id="scan-kind-${idx}">${KIND_OPTIONS.map(([v, l]) => `<option value="${v}" ${kindOf(it) === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
                     ${it.auto_matched ? `<div class="hint">זוהה כ-"${escapeHtml(it.auto_matched)}" שבחומרי הגלם</div>` : ""}
@@ -608,6 +615,15 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
                 if (!name) throw new Error("יש להקליד שם ספק");
                 const existing = (await listSuppliers()).find((x) => x.name.trim().toLowerCase() === name.trim().toLowerCase());
                 supplierId = existing ? existing.id : await addSupplier(name);
+            }
+            // כתיב אחר של אותו ספק: זוכרים אותו, והסריקה הבאה תזהה את הספק לבד
+            if (supplierAware && supplierId && printedSupplier) {
+                const optText = overlay.querySelector("#scan-supplier").selectedOptions[0]?.textContent || overlay.querySelector("#scan-new-supplier")?.value || "";
+                if (supNorm(printedSupplier) && supNorm(printedSupplier) !== supNorm(optText)) {
+                    const al = (await getSetting("supplier_aliases", {})) || {};
+                    al[supNorm(printedSupplier)] = String(supplierId);
+                    await setSetting("supplier_aliases", al);
+                }
             }
             const image = supplierId && (scannedAttachment || scannedFile) ? (scannedAttachment || (await compressImage(scannedFile))) : undefined;
             const pettyCash = supplierAware && overlay.querySelector("#scan-petty").checked;

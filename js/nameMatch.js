@@ -74,11 +74,13 @@ export function smartMatch(name, items) {
 
 function matchParts(q, items) {
     let best = null;
+    let candidates = 0; // כמה מוצרים מתאימים לשם (שם גלם כללי כמו "פלפל" מתאים לכמה סוגים)
     for (const it of items) {
         const p = parseNameParts(it.name);
         if (!p.tokens.length) continue;
         if (formBlocks(q.tokens, p.tokens)) continue; // זרעי/אבקת/שמן/קמח... שלא כתובים במתכון: מוצר אחר
         if (!q.tokens.every((t) => p.tokens.some((u) => tokenMatch(t, u)))) continue;
+        candidates++;
         const mp = p.tokens.filter((u) => q.tokens.some((t) => tokenMatch(t, u))).length;
         let score = mp / p.tokens.length;
         if (q.pct != null && p.pct != null) score += q.pct === p.pct ? 0.5 : -0.3;
@@ -88,6 +90,7 @@ function matchParts(q, items) {
         if (identical) score += 0.1;
         if (!best || score > best.score) best = { item: it, score, exact: identical && p.tokens.length === q.tokens.length && (q.pct ?? null) === (p.pct ?? null) };
     }
+    if (best) best.candidates = candidates;
     return best;
 }
 
