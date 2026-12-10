@@ -16,6 +16,7 @@ import { addonOn } from "../addons.js";
 import { openOrderModal } from "./orderModal.js";
 import { ordersOverview } from "../repo/ordersRepo.js";
 import { attachBulk } from "../bulkSelect.js";
+import { mergeSuppliers } from "../repo/supplierMerge.js";
 import { listRow, groupsEl } from "./listKit.js";
 import { compressImage, showImageFullscreen } from "../imageUtil.js";
 import { localMonth } from "../dates.js";
@@ -287,6 +288,7 @@ export async function renderSuppliersPage(container) {
                     <div class="modal-actions" style="flex-wrap:wrap;">
                         <button type="button" class="btn btn-primary" id="s-order">📦 הזמנות</button>
                         <button type="button" class="btn btn-secondary" id="s-show">הצג חשבוניות</button>
+                        ${suppliers.length > 1 ? '<button type="button" class="btn btn-secondary" id="s-merge">אחד עם ספק אחר</button>' : ""}
                         <button type="button" class="btn btn-danger" id="s-del">מחק ספק</button>
                     </div>
                     <div class="modal-actions"><button type="button" class="btn btn-secondary" id="s-close">סגור</button></div>`);
@@ -295,6 +297,8 @@ export async function renderSuppliersPage(container) {
                 if (kegBtn) kegBtn.onclick = () => { closeModal(); openKegReturnModal(s, kegs.get(s.id), rerender); };
                 overlay.querySelector("#s-order").onclick = () => { closeModal(); openOrderModal(s, rerender); };
                 overlay.querySelector("#s-show").onclick = () => { closeModal(); uiFilter = { q: "", mode: "all", month: "", supplier: String(s.id) }; uiTab = "invoices"; rerender(); };
+                const mergeBtn = overlay.querySelector("#s-merge");
+                if (mergeBtn) mergeBtn.onclick = () => { closeModal(); openMergeModal(s, suppliers, rerender); };
                 overlay.querySelector("#s-del").onclick = async () => {
                     try {
                         const infoD = await getSupplierDeleteInfo(s.id);
@@ -314,6 +318,29 @@ export async function renderSuppliersPage(container) {
     }
 
     showTab(uiTab);
+}
+
+// איחוד ספק כפול: הספק שנבחר נעלם, וכל החשבוניות שלו עוברות לספק היעד
+function openMergeModal(s, suppliers, rerender) {
+    const others = suppliers.filter((x) => x.id !== s.id);
+    const overlay = openModal(`
+        <h2>איחוד ספקים - ${escapeHtml(s.name)}</h2>
+        <div class="hint">הספק הזה יימחק, וכל החשבוניות והנתונים שלו יעברו לספק שתבחר.</div>
+        <div class="field"><label>לאחד אל</label><select id="m-into">${others.map((x) => `<option value="${x.id}">${escapeHtml(x.name)}</option>`).join("")}</select></div>
+        <div class="hint-warn" id="m-err" style="display:none;"></div>
+        <div class="modal-actions"><button type="button" class="btn btn-primary" id="m-ok">אחד</button><button type="button" class="btn btn-secondary" id="m-cancel">ביטול</button></div>`);
+    overlay.querySelector("#m-cancel").onclick = closeModal;
+    overlay.querySelector("#m-ok").onclick = busy(async () => {
+        const intoId = Number(overlay.querySelector("#m-into").value);
+        const into = others.find((x) => x.id === intoId);
+        if (!(await confirmDialog(`לאחד את "${escapeHtml(s.name)}" אל "${escapeHtml(into.name)}"? אי אפשר לבטל.`))) return;
+        try {
+            await mergeSuppliers(s.id, intoId);
+            closeModal();
+            toast("אוחד");
+            rerender();
+        } catch (e) { const err = overlay.querySelector("#m-err"); err.textContent = e.message; err.style.display = "block"; }
+    });
 }
 
 // החזרת חביות לספק: נרשמת כזיכוי (פיקדון חבית), והכמות אצלנו יורדת

@@ -294,7 +294,8 @@ export async function applyScannedInvoice({ items, supplierId, invoiceDate, imag
         resolvedPantryIds.push(pantryItemId);
         const finalName = p.existing ? p.existing.name : p.name;
         if (p.orig && normName(p.orig) !== normName(finalName) && safePair(p.orig, finalName)) aliasPairs.push([p.orig.toLowerCase(), pantryItemId]);
-        invoiceLineItems.push({ product_name: p.name, quantity: p.quantity, unit_price: p.noPrice ? "" : p.unitPrice, pantry_item_id: pantryItemId, stock_factor: p.stockFactor, ...(p.noPrice ? { no_price: true } : {}) });
+        // חשבונית היא חשבונית: נשמרת עם השם כפי שהודפס; המזווה מקבל את השם המובן (המתורגם)
+        invoiceLineItems.push({ product_name: p.it.translated_from || p.name, quantity: p.quantity, unit_price: p.noPrice ? "" : p.unitPrice, pantry_item_id: pantryItemId, stock_factor: p.stockFactor, ...(p.noPrice ? { no_price: true } : {}) });
     }
 
     let invoiceId = null;

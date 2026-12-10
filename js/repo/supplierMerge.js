@@ -1,0 +1,79 @@
+// איחוד שני ספקים לאחד (בדרך כלל אותו ספק שנוצר פעמיים מקריאה שונה של השם).
+// ספק המקור נמחק, וכל מה שהצביע עליו עובר לספק היעד. החשבוניות עצמן לא משתנות, רק לאיזה ספק הן שייכות.
+import { dbGet, dbGetAll, dbPut, dbDelete, dbGetByIndex } from "../db.js";
+import { getSetting, setSetting } from "./settingsRepo.js";
+import { removeSupplier } from "../supplierPrices.js";
+
+// טהור: מאחד רשומות ספק (איש קשר, רשימת הזמנות, היסטוריה). ליעד יש עדיפות; חסר בו, משלימים מהמקור.
+export function mergeSupplierRows(target, source) {
+    const out = { ...target };
+    for (const k of ["phone", "email", "order_cutoff"]) if (!out[k] && source[k]) out[k] = source[k];
+    if ((!out.order_days || !out.order_days.length) && source.order_days && source.order_days.length) out.order_days = source.order_days;
+    const list = [...(target.order_list || [])];
+    const seen = new Set(list.map((l) => String(l.name || "").trim().toLowerCase()));
+    for (const l of source.order_list || []) {
+        const key = String(l.name || "").trim().toLowerCase();
+        if (key && !seen.has(key)) { seen.add(key); list.push(l); }
+    }
+    if (list.length) out.order_list = list;
+    const hist = [...(target.order_history || []), ...(source.order_history || [])];
+    if (hist.length) out.order_history = hist.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+    return out;
+}
+
+// טהור: מפתחות "מזהה|תווית" של תיקוני פיקדון עוברים לספק היעד, ותיקונים של אותה תווית מצטברים
+export function mergeDepositFixes(fixes, fromId, intoId) {
+    const out = {};
+    for (const [k, v] of Object.entries(fixes || {})) {
+        const [sid, ...rest] = k.split("|");
+        const key = Number(sid) === Number(fromId) ? `${intoId}|${rest.join("|")}` : k;
+        out[key] = typeof v === "number" ? +((out[key] || 0) + v).toFixed(3) : v;
+    }
+    return out;
+}
+
+// טהור: מחליף מזהה ספק בתוכניות הכנה (משימות הזמנה מותאמות)
+export function remapPlans(plans, fromId, intoId) {
+    return (Array.isArray(plans) ? plans : []).map((p) => (p && Array.isArray(p.custom) ? { ...p, custom: p.custom.map((c) => (c && Number(c.supplier_id) === Number(fromId) ? { ...c, supplier_id: intoId } : c)) } : p));
+}
+
+export async function mergeSuppliers(fromId, intoId) {
+    fromId = Number(fromId); intoId = Number(intoId);
+    if (!fromId || !intoId || fromId === intoId) throw new Error("יש לבחור שני ספקים שונים");
+    const from = await dbGet("suppliers", fromId);
+    const into = await dbGet("suppliers", intoId);
+    if (!from || !into) throw new Error("ספק לא נמצא");
+
+    // חשבוניות (כולל אלה שבפח)
+    for (const inv of await dbGetByIndex("invoices", "supplier_id", fromId)) await dbPut("invoices", { ...inv, supplier_id: intoId });
+
+    // מוצרים עם כמה ספקים: אותו ספק פעמיים הופך לאחד
+    for (const p of await dbGetAll("pantryItems")) {
+        if (!Array.isArray(p.suppliers) || !p.suppliers.some((s) => Number(s.supplier_id) === fromId)) continue;
+        if (p.suppliers.some((s) => Number(s.supplier_id) === intoId)) {
+            const r = removeSupplier(p, fromId);
+            p.price = r.price;
+            if (r.suppliers) p.suppliers = r.suppliers; else delete p.suppliers;
+        } else {
+            p.suppliers = p.suppliers.map((s) => (Number(s.supplier_id) === fromId ? { ...s, supplier_id: intoId } : s));
+        }
+        await dbPut("pantryItems", p);
+    }
+
+    // הגדרות שמצביעות על ספק
+    const aliases = (await getSetting("supplier_aliases", {})) || {};
+    let changed = false;
+    for (const k of Object.keys(aliases)) if (Number(aliases[k]) === fromId) { aliases[k] = intoId; changed = true; }
+    // השם של ספק המקור נזכר כאיות של היעד, כדי שסריקה הבאה תזהה אותו
+    const norm = (s) => String(s || "").replace(new RegExp(String.fromCharCode(0x5d1, 0x5e2) + "[\"" + String.fromCharCode(0x5f4) + "']*" + String.fromCharCode(0x5de), "g"), "").replace(new RegExp("[^" + String.fromCharCode(92) + "p{L}" + String.fromCharCode(92) + "p{N}]", "gu"), "").toLowerCase(); // same as supNorm in scanModal
+    if (norm(from.name)) { aliases[norm(from.name)] = intoId; changed = true; }
+    if (changed) await setSetting("supplier_aliases", aliases);
+    const fixes = (await getSetting("deposit_fixes", {})) || {};
+    if (Object.keys(fixes).some((k) => Number(k.split("|")[0]) === fromId)) await setSetting("deposit_fixes", mergeDepositFixes(fixes, fromId, intoId));
+    const plans = await getSetting("prep_plans", []);
+    if (Array.isArray(plans) && plans.some((p) => p && Array.isArray(p.custom) && p.custom.some((c) => c && Number(c.supplier_id) === fromId))) await setSetting("prep_plans", remapPlans(plans, fromId, intoId));
+
+    await dbPut("suppliers", mergeSupplierRows(into, from));
+    await dbDelete("suppliers", fromId);
+    return into.name;
+}
