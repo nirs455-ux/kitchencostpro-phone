@@ -6,6 +6,17 @@ const SINGULAR = { חביות: "חבית", ארגזים: "ארגז", בקבוק�
 const KIND_LABEL = { keg: "חבית", crate: "ארגז", bottle: "בקבוקים" };
 
 // שם הפריט לצורך איחוד שורות: בלי מילות פיקדון/החזרה וברבים->יחיד. בלי שם: לפי סוג הפיקדון.
+// כמה מסך החשבונית הוא פיקדון (חבית, ארגז, בקבוקים). החזרת פיקדון מופחתת. items: { deposit, deposit_return, quantity, unit_price }
+export function depositTotal(items) {
+    let t = 0;
+    for (const it of items || []) {
+        if (!it || !it.deposit || it.promo) continue;
+        const v = Math.abs((parseFloat(it.quantity) || 0) * (parseFloat(it.unit_price) || 0));
+        t += it.deposit_return ? -v : v;
+    }
+    return Math.round(t * 100) / 100;
+}
+
 export function depositLabel(name, kind) {
     let s = String(name ?? "").replace(/[‎‏"'״׳.,:;()]/g, " ").replace(/\s+/g, " ").trim();
     for (let i = 0; i < 2; i++) s = s.replace(NOISE, " ").replace(/\s+/g, " ").trim();

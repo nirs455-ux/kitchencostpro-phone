@@ -141,7 +141,9 @@ export async function scanInvoiceImage(apiKey, file, onRetry) {
         // שורה בלי שם נשארת (המשתמש ימלא שם או יסיר אותה במסך הבדיקה)
 
         // שם זהה (בלי הבדלי רווחים/סימנים נסתרים) או דומה מאוד = מותאם לבד; רק דמיון בינוני נשאל
-        const { match, auto } = matchPantryName(name, pantryRows, aliases, it.pantry_match);
+        // קודם לפי השם הפשוט; אם אין התאמה, לפי השם כפי שהודפס (גם כינויים שנלמדו נשמרו לפי השם המודפס)
+        let { match, auto } = matchPantryName(name, pantryRows, aliases, it.pantry_match);
+        if (!match && it.foreign_name) ({ match, auto } = matchPantryName(it.foreign_name, pantryRows, aliases, it.pantry_match));
 
         enrichedItems.push({
             name, orig_name: it.foreign_name || name, translated_from: it.foreign_name || null, quantity, unit_price: unitPrice, qty_fixed: !!it.qty_fixed, line_mismatch: !!it.line_mismatch, printed_total: it.printed_total ?? null, deposit: detectDeposit(name),

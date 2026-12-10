@@ -21,6 +21,18 @@ Names:
 ${JSON.stringify(names)}`;
 }
 
+// שם פשוט למזווה: שם הגלם והתארים שמשנים את המוצר, בלי קודים, מותג, דרגה, כשרות, אריזה ומשקל. בשפת השימוש. (המקור נשמר בחשבונית)
+export function buildSimpleNamePrompt(names, lang = "he") {
+    return `These are product names exactly as printed on a restaurant supplier invoice. For each, write the simple name a chef would use for the raw ingredient in a pantry list, in ${LANG_NAMES[lang] || "Hebrew"}.
+Keep the main ingredient and only the words that change what the food actually is (cut, color, type, fresh/frozen if stated). Remove brand names, supplier codes, grade or class codes, kosher marks, packaging, case counts and weights.
+Examples (Hebrew): "שומן בקר B חלק אנגוס FL" -> "שומן בקר"; "צוואר מס' 10 חלק" -> "צוואר"; "בצל לבן מקולף עם פיטום (רשת) ק"ג" -> "בצל לבן מקולף".
+If the name is already simple, return it unchanged. Do not invent words.
+Return only JSON: {"translations": [{"name": string (exactly as given), "translated": string}]}
+
+Names:
+${JSON.stringify(names)}`;
+}
+
 // מחזיר { שם-מקורי: תרגום } רק לשמות שנשלחו ועם תרגום לא ריק
 export function parseNameTranslations(parsed, names) {
     const asked = new Set(names);

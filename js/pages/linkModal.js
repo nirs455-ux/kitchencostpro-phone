@@ -3,6 +3,7 @@ import { openModal, closeModal, attemptClose, toast, busy, escapeHtml } from "..
 import { dbGetAll } from "../db.js";
 import { getAgentKey } from "../agent.js";
 import { linkKey, localSuggestion } from "../linkIngredients.js";
+import { suggestPantry } from "../scanMatch.js";
 import { getLinks, addLinks, applyLinks, aiLinkSuggestions } from "../repo/linkRepo.js";
 
 export async function openLinkModal({ recipe, gramsOf, describe, onDone }) {
@@ -11,12 +12,19 @@ export async function openLinkModal({ recipe, gramsOf, describe, onDone }) {
     const saved = await getLinks();
     const missing = recipe.draft_ingredients || [];
     const local = missing.map((m) => localSuggestion(m.name, rows, saved));
-    const options = (sel) => `<option value="">לא לשייך</option>${rows.map((r) => `<option value="${r.id}"${r.id === sel ? " selected" : ""}>${escapeHtml(r.name)}</option>`).join("")}`;
+    // לכל רכיב מוצגים רק מוצרים קשורים לשם שלו (אותו שם גלם). "הצג את כל המזווה" פותח את הרשימה המלאה. בלי קשורים: הרשימה המלאה
+    const related = missing.map((m) => new Set(suggestPantry(m.name, rows, 15).map((s) => s.id)));
+    const optionsFor = (i, sel, all) => {
+        const list = all || !related[i].size ? rows : rows.filter((r) => related[i].has(r.id) || r.id === sel);
+        const more = all || list === rows ? "" : '<option value="__all__">הצג את כל המזווה...</option>';
+        return `<option value="">לא לשייך</option>${list.map((r) => `<option value="${r.id}"${r.id === sel ? " selected" : ""}>${escapeHtml(r.name)}</option>`).join("")}${more}`;
+    };
+    const options = (sel, i) => optionsFor(i, sel, false);
     const ov = openModal(`
         <h2>🔗 שיוך מוצרים</h2>
         <div class="hint" id="lk-status"></div>
         ${missing.map((m, i) => `<div class="field"><label><b>${escapeHtml(m.name)}</b> ${describe(m)}</label>
-            <select id="lk-${i}">${options(local[i] ? local[i].id : null)}</select>
+            <select id="lk-${i}">${options(local[i] ? local[i].id : null, i)}</select>
             <div class="hint" id="lk-h-${i}">${local[i] ? "הצעה, בדוק לפני אישור" : ""}</div></div>`).join("")}
         <div class="modal-actions">
             <button type="button" class="btn btn-secondary" id="lk-cancel">ביטול</button>
@@ -24,7 +32,12 @@ export async function openLinkModal({ recipe, gramsOf, describe, onDone }) {
         </div>`);
     const q = (s) => ov.querySelector(s);
     const touched = new Set();
-    missing.forEach((_, i) => { q(`#lk-${i}`).addEventListener("change", () => { touched.add(i); q(`#lk-h-${i}`).textContent = ""; }); });
+    missing.forEach((_, i) => {
+        q(`#lk-${i}`).addEventListener("change", () => {
+            touched.add(i); q(`#lk-h-${i}`).textContent = "";
+            if (q(`#lk-${i}`).value === "__all__") q(`#lk-${i}`).innerHTML = optionsFor(i, null, true);
+        });
+    });
     q("#lk-cancel").onclick = () => attemptClose(ov);
     q("#lk-save").onclick = busy(async () => {
         const map = {};
@@ -50,6 +63,7 @@ export async function openLinkModal({ recipe, gramsOf, describe, onDone }) {
         for (const { m, i } of unknown) {
             const id = ai[linkKey(m.name)];
             if (!id || touched.has(i)) continue;
+            if (![...q(`#lk-${i}`).options].some((o) => o.value === String(id))) q(`#lk-${i}`).innerHTML = optionsFor(i, id, false);
             q(`#lk-${i}`).value = String(id);
             q(`#lk-h-${i}`).textContent = "הצעה, בדוק לפני אישור";
         }

@@ -17,6 +17,7 @@ import { openOrderModal } from "./orderModal.js";
 import { ordersOverview } from "../repo/ordersRepo.js";
 import { attachBulk } from "../bulkSelect.js";
 import { mergeSuppliers } from "../repo/supplierMerge.js";
+import { depositTotal } from "../deposits.js";
 import { listRow, groupsEl } from "./listKit.js";
 import { compressImage, showImageFullscreen } from "../imageUtil.js";
 import { localMonth } from "../dates.js";
@@ -149,16 +150,18 @@ export async function renderSuppliersPage(container) {
             box.innerHTML = `<div class="empty-state">${invoices.length ? "לא נמצאו חשבוניות תואמות." : "אין עדיין חשבוניות.<br>לחץ על \"סרוק חשבונית\" כדי להתחיל."}</div>`;
             return;
         }
+        // כל ספק הוא קבוצה אחת עם כל החשבוניות שלו (החדשה ראשונה); הקבוצות לפי שם הספק
         const groups = new Map();
-        for (const inv of list) {
-            const ym = (inv.invoice_date || "").slice(0, 7);
-            if (!groups.has(ym)) groups.set(ym, []);
-            groups.get(ym).push(inv);
+        for (const inv of [...list].sort((a, b) => String(b.invoice_date || "").localeCompare(String(a.invoice_date || "")))) {
+            const key = inv.supplier_id;
+            if (!groups.has(key)) groups.set(key, []);
+            groups.get(key).push(inv);
         }
+        const supName = (arr) => arr[0].supplier_name || "";
         box.innerHTML = "";
         const searching = !!(uiFilter.q.trim() || uiFilter.month || uiFilter.supplier || uiFilter.mode === "owed");
         const gs = [];
-        for (const [ym, arr] of groups) {
+        for (const [sid, arr] of [...groups].sort((a, b) => supName(a[1]).localeCompare(supName(b[1]), "he"))) {
             const total = arr.reduce((n, i) => n + (i.document_type === "credit" ? -i.total_amount : i.total_amount), 0);
             const rows = [];
             for (const inv of arr) {
@@ -176,7 +179,7 @@ export async function renderSuppliersPage(container) {
                 };
                 rows.push(row);
             }
-            gs.push({ key: "inv:" + ym, title: `${ym ? monthLabel(ym) : "ללא תאריך"} · ${money(total)}`, ic: "📅", tint: "var(--brand-soft)", rows });
+            gs.push({ key: "inv:s" + sid, title: `${supName(arr) || "ספק"} · ${money(total)}`, ic: "🚚", tint: "var(--brand-soft)", rows });
         }
         box.appendChild(groupsEl(gs, invOpen, searching, (k) => { if (invOpen.has(k)) invOpen.delete(k); else invOpen.add(k); drawGroups(); }));
     }
@@ -193,6 +196,7 @@ export async function renderSuppliersPage(container) {
                 <tbody>${inv.items.map((it, i) => `<tr><td>${escapeHtml(it.product_name)}${links.has(i) ? ` ${promoBadge()}${promoDetails(links.get(i))}` : ""}</td><td>${+Number(it.quantity).toFixed(3)}</td><td>${it.no_price ? "בלי מחיר" : money(it.line_total ?? it.quantity * it.unit_price)}${it.printed_total > 0 && Math.abs(it.printed_total - (it.line_total ?? it.quantity * it.unit_price)) > 0.05 ? `<div class="hint">מודפס בחשבונית: ${money(it.printed_total)}</div>` : ""}</td></tr>`).join("")}</tbody>
             </table>
             ${vatLines(inv.vat).length ? `<div style="margin:10px 0;">${vatLines(inv.vat).map(([label, v]) => `<div class="card-row"><span>${escapeHtml(label)}</span><span>${money(v)}</span></div>`).join("")}</div>` : `<div class="card-row" style="font-weight:700;margin:10px 0;"><span>סה"כ</span><span>${money(inv.total_amount)}</span></div>`}
+            ${depositTotal(inv.items) ? `<div class="card-row"><span>מזה פיקדון (חלק מעלות הקנייה)</span><span>${money(depositTotal(inv.items))}</span></div>` : ""}
             <div class="modal-actions" style="flex-wrap:wrap;">
                 ${inv.has_image ? '<button type="button" class="btn btn-accent" id="d-image">🖼 תמונה</button>' : ""}
                 <button type="button" class="btn btn-secondary" id="d-edit">עריכה</button>

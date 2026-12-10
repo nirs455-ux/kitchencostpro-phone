@@ -2,20 +2,21 @@
 import { geminiFetch } from "./gemini.js";
 import { getSetting, setSetting } from "./settingsRepo.js";
 import { getLang } from "../i18n.js";
-import { needsTranslation, translationKey, buildNameTranslatePrompt, parseNameTranslations } from "../nameTranslate.js";
+import { translationKey, buildSimpleNamePrompt, parseNameTranslations } from "../nameTranslate.js";
 
-const CACHE_KEY = "name_translations";
+const CACHE_KEY = "name_simple";
 
-// משנה את items במקום: name = התרגום, foreign_name = השם כפי שהודפס
+// שם פשוט למזווה (ובשפת השימוש) לכל שורת מוצר. משנה את items במקום: name = השם הפשוט, foreign_name = השם כפי שהודפס
+// החשבונית נשמרת עם השם המודפס; רק המזווה והמתכונים משתמשים בשם הפשוט
 export async function translateForeignNames(apiKey, items) {
     const lang = getLang();
-    const need = (items || []).filter((it) => it && !it.promo && !it.line_kind && needsTranslation(it.name, lang));
+    const need = (items || []).filter((it) => it && !it.promo && !it.line_kind && String(it.name || "").trim());
     if (!need.length) return;
     const cache = (await getSetting(CACHE_KEY, {})) || {};
     const missing = [...new Set(need.map((it) => it.name).filter((n) => !cache[translationKey(n, lang)]))];
     if (missing.length && apiKey) {
         try {
-            const res = await geminiFetch(apiKey, { contents: [{ parts: [{ text: buildNameTranslatePrompt(missing, lang) }] }] }, { fast: true });
+            const res = await geminiFetch(apiKey, { contents: [{ parts: [{ text: buildSimpleNamePrompt(missing, lang) }] }] }, { fast: true });
             if (res.ok) {
                 const j = await res.json();
                 let text = j.candidates[0].content.parts[0].text.trim();
@@ -28,6 +29,6 @@ export async function translateForeignNames(apiKey, items) {
     }
     for (const it of need) {
         const tr = cache[translationKey(it.name, lang)];
-        if (tr && tr !== it.name) { it.foreign_name = it.name; it.name = tr; }
+        if (tr && tr.trim() !== it.name.trim()) { it.foreign_name = it.name; it.name = tr; }
     }
 }

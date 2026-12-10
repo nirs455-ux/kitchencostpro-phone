@@ -10,6 +10,7 @@ import { FILE_ACCEPT, DOC_ACCEPT } from "../filePrep.js";
 import { driveButtonHtml, pickFromDrive, warmDrivePicker, ONEDRIVE_LOGO } from "../cloud/drivePicker.js";
 import { logError } from "../errorLog.js";
 import { priceChanges } from "../repo/suppliersRepo.js";
+import { depositTotal } from "../deposits.js";
 import { totalsReference, vatLines, reconcileGap, depositFromKind } from "../invoiceParse.js";
 import { showPriceChangesDialog } from "./priceAlerts.js";
 import { linkPromos } from "../deals.js";
@@ -227,6 +228,15 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
             if (overlay.__syncSupplierWarn) overlay.__syncSupplierWarn();
             if (detectedNew) overlay.querySelector("#scan-sup-detected").style.display = "block";
             if (supplierAware) overlay.querySelector("#scan-sup-unknown").style.display = overlay.querySelector("#scan-supplier").value ? "none" : "block";
+            // חיוב שנמצא בטקסט החשבונית והפער בסכום שווה לו בדיוק: מתווסף לבד, בלי אישור (רק בקריאה הראשונה, לא תוך כדי עריכה)
+            {
+                const sum0 = scannedItems.reduce((n, si) => n + (si.promo || si.deposit_return ? -1 : 1) * (parseFloat(si.quantity) || 0) * (parseFloat(si.unit_price) || 0), scannedReturns.reduce((n, r) => n + (Number(r.amount) || 0), 0));
+                const rec0 = reconcileGap(sum0, totalsReference(scannedVat, printedTotal), scannedUnplaced);
+                if (rec0 && rec0.status === "missing" && rec0.match) {
+                    for (const u of rec0.match) { u._added = true; u._auto = true; scannedItems.push(unplacedToItem(u)); }
+                    toast("נוספה לבד שורה שחסרה בחשבונית");
+                }
+            }
             renderResults();
         } catch (err) {
             logError("scan", err);
@@ -330,7 +340,7 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
         }
 
         // סיכומי המע"מ כמו בחשבונית (רק מה שנקרא ממנה)
-        overlay.querySelector("#scan-vat").innerHTML = vatLines(scannedVat).map(([label, v]) => `<div class="card-row"><span>${escapeHtml(label)}</span><span>${cur()}${Number(v).toFixed(2)}</span></div>`).join("");
+        overlay.querySelector("#scan-vat").innerHTML = vatLines(scannedVat).map(([label, v]) => `<div class="card-row"><span>${escapeHtml(label)}</span><span>${cur()}${Number(v).toFixed(2)}</span></div>`).join("") + (depositTotal(scannedItems) ? `<div class="card-row"><span>מזה פיקדון (חלק מעלות הקנייה)</span><span>${cur()}${depositTotal(scannedItems).toFixed(2)}</span></div>` : "");
 
         const updateTotal = () => {
             let t = returnsSum;
@@ -418,7 +428,7 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
                     ${it.qty_fixed ? '<div class="hint-warn">הכמות תוקנה לפי סכום השורה. בדוק מול החשבונית.</div>' : ""}
                     ${it.line_mismatch ? '<div class="hint-warn">הכמות, המחיר והסכום בשורה לא מתאימים. בדוק מול החשבונית.</div>' : ""}
                     ${noPrice ? '<div class="hint-warn">אין מחיר בחשבונית. השורה תישמר בלי מחיר, ואפשר להשלים אותו אחר כך.</div>' : ""}
-                    ${it.translated_from ? `<div class="hint">תורגם מ: ${escapeHtml(it.translated_from)}</div>` : ""}
+                    ${it.translated_from ? `<div class="hint">בחשבונית: ${escapeHtml(it.translated_from)}</div>` : ""}
                     <div class="field"><label>שם מוצר</label><input type="text" id="scan-name-${idx}" value="${escapeHtml(it.name)}"></div>
                     <div class="field"><label>סוג שורה</label><select id="scan-kind-${idx}">${KIND_OPTIONS.map(([v, l]) => `<option value="${v}" ${kindOf(it) === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
                     ${it.auto_matched ? `<div class="hint">זוהה כ-"${escapeHtml(it.auto_matched)}" שבחומרי הגלם</div>` : ""}
