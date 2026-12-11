@@ -77,3 +77,32 @@ export async function mergeSuppliers(fromId, intoId) {
     await dbDelete("suppliers", fromId);
     return into.name;
 }
+
+// טהור: ספקים כפולים. זוג נחשב כפול כשהשם המנורמל זהה או מוכל בשני (4 אותיות ומעלה), או כשהמילה הראשונה זהה
+// ויש לשניים חשבונית באותו תאריך וסכום שונה בפחות מאחוז. keep = מי שיש לו יותר חשבוניות.
+export function supplierDuplicatePairs(suppliers, invoices) {
+    const B = String.fromCharCode(92);
+    const strip = new RegExp("[^" + B + "p{L}" + B + "p{N}]", "gu");
+    const norm = (s) => String(s || "").replace(strip, "").toLowerCase();
+    const first = (s) => (String(s || "").trim().split(/\s+/)[0] || "").replace(strip, "").toLowerCase();
+    const live = (invoices || []).filter((i) => !i.deleted_at);
+    const count = new Map();
+    for (const i of live) count.set(i.supplier_id, (count.get(i.supplier_id) || 0) + 1);
+    const out = [];
+    for (let x = 0; x < suppliers.length; x++) {
+        for (let y = x + 1; y < suppliers.length; y++) {
+            const a = suppliers[x], b = suppliers[y];
+            const na = norm(a.name), nb = norm(b.name);
+            let reason = "";
+            if (na && nb && (na === nb || (na.length >= 4 && nb.length >= 4 && (na.includes(nb) || nb.includes(na))))) reason = "same-name";
+            else if (first(a.name).length >= 3 && first(a.name) === first(b.name)) {
+                const ia = live.filter((i) => i.supplier_id === a.id), ib = live.filter((i) => i.supplier_id === b.id);
+                if (ia.some((p) => ib.some((q) => p.invoice_date && p.invoice_date === q.invoice_date && Math.abs(p.total_amount - q.total_amount) <= 0.01 * Math.max(p.total_amount, q.total_amount, 1)))) reason = "same-invoice";
+            }
+            if (!reason) continue;
+            const [keep, drop] = (count.get(a.id) || 0) >= (count.get(b.id) || 0) ? [a, b] : [b, a];
+            out.push({ keep, drop, reason });
+        }
+    }
+    return out;
+}
