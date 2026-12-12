@@ -1,6 +1,7 @@
 // חלון התראות שינוי מחיר: מה השתנה, בכמה, ואילו מנות מושפעות.
 import { openModal, closeModal, escapeHtml, info, cur } from "../ui.js";
-import { dishesAffectedByPantryItem } from "../repo/suppliersRepo.js";
+import { loadSalesCtx } from "../repo/salesRepo.js";
+import { explodeSale } from "../salesCalc.js";
 
 const UNIT_PER = { weight: 'לק"ג', liter: "לליטר", unit: "ליחידה" };
 const dmy = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || "")); return m ? `${Number(m[3])}.${Number(m[2])}.${m[1].slice(2)}` : String(iso || ""); };
@@ -9,7 +10,6 @@ export async function renderPriceChangeRows(changes) {
     const rows = [];
     for (const c of changes) {
         const up = c.pct > 0;
-        const dishes = await dishesAffectedByPantryItem(c.pantry_item_id);
         rows.push(`
             <div class="card" style="border-color:${up ? "#c0392b" : "#2e7d32"};">
                 <div class="card-row"><span class="card-title">${escapeHtml(c.name)}</span>
@@ -18,10 +18,42 @@ export async function renderPriceChangeRows(changes) {
                 <div class="muted"><bdi dir="ltr">${cur()}${c.prev.toFixed(2)}</bdi> ← <bdi dir="ltr">${cur()}${c.cur.toFixed(2)}</bdi></div>
                 <div class="muted">${c.supplier ? `<span>ספק:</span> <span>${escapeHtml(c.supplier)}</span> · ` : ""}<bdi dir="ltr">${dmy(c.date)}</bdi></div>
                 ${c.prev_supplier && c.prev_supplier !== c.supplier ? `<div class="muted"><span>ספק קודם:</span> <span>${escapeHtml(c.prev_supplier)}</span></div>` : ""}
-                ${dishes.length ? `<div class="muted"><span>משפיע על:</span> <span>${dishes.map(escapeHtml).join(", ")}</span></div>` : ""}
             </div>`);
     }
     return rows.join("");
+}
+
+// מנות שהעלות שלהן עלתה בגלל שינויי המחיר: כמה מכל חומר גלם יש במנה אחת (כולל דרך מתכון) כפול ההפרש במחיר. הערכה לתצוגה, לא משנה תמחור
+export async function affectedDishes(changes) {
+    if (!changes.length) return [];
+    // שינוי כולל לכל מוצר בחלון: מהמחיר שלפני השינוי הראשון עד המחיר שאחרי האחרון
+    const net = new Map();
+    for (const c of [...changes].sort((a, b) => String(a.date).localeCompare(String(b.date)) || a.invoice_id - b.invoice_id)) {
+        const cur0 = net.get(c.pantry_item_id);
+        net.set(c.pantry_item_id, { name: c.name, prev: cur0 ? cur0.prev : c.prev, cur: c.cur });
+    }
+    const ctx = await loadSalesCtx();
+    const out = [];
+    for (const [id, dish] of ctx.dishes) {
+        const units = explodeSale({ source_type: "dish", source_id: id, quantity: 1 }, ctx).pantry;
+        const parts = [];
+        for (const [pid, n] of net) {
+            const delta = (units[pid] || 0) * (n.cur - n.prev);
+            if (Math.abs(delta) >= 0.005) parts.push({ name: n.name, delta });
+        }
+        const total = parts.reduce((t, p) => t + p.delta, 0);
+        if (total >= 0.005) out.push({ name: dish.name, total, parts });
+    }
+    return out.sort((a, b) => b.total - a.total);
+}
+
+export function showAffectedDishesDialog(dishes) {
+    const signed = (v) => `<bdi dir="ltr">${v > 0 ? "+" : "−"}${cur()}${Math.abs(v).toFixed(2)}</bdi>`;
+    const overlay = openModal(`
+        <h2>עליית מחיר מנה ${info("כמה עלתה העלות של מנה אחת בגלל שינויי המחיר ב-30 הימים האחרונים. מחיר המכירה לא משתנה.")}</h2>
+        ${dishes.map((d) => `<div class="card" style="border-color:#c0392b;"><div class="card-row"><span class="card-title">${escapeHtml(d.name)}</span><span style="font-weight:700;color:#c0392b;">${signed(d.total)}</span></div>${d.parts.map((p) => `<div class="card-row muted"><span>${escapeHtml(p.name)}</span><span>${signed(p.delta)}</span></div>`).join("")}</div>`).join("")}
+        <div class="modal-actions"><button type="button" class="btn btn-primary" id="ad-close">הבנתי</button></div>`);
+    overlay.querySelector("#ad-close").onclick = () => closeModal();
 }
 
 export async function showPriceChangesDialog(changes, title = "שינויי מחיר בחשבונית") {

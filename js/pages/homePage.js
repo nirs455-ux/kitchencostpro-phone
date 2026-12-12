@@ -6,7 +6,7 @@ import { dbGetAll } from "../db.js";
 import { listInvoicesWithItems, priceChanges, pettyCashOwed } from "../repo/suppliersRepo.js";
 import { openScanModal } from "./scanModal.js";
 import { addonOn } from "../addons.js";
-import { showPriceChangesDialog } from "./priceAlerts.js";
+import { showPriceChangesDialog, affectedDishes, showAffectedDishesDialog } from "./priceAlerts.js";
 import { downloadExport } from "../export.js";
 import { setSuppliersView } from "./suppliersPage.js";
 import { listQueue, addToQueue } from "../repo/scanQueue.js";
@@ -71,6 +71,7 @@ export async function renderHomePage(container) {
 
     const scan = () => openScanModal({ supplierAware: true, onDone: rerender });
     const wasteLogs = await dbGetAll("wasteLogs");
+    const hitDishes = await affectedDishes(alerts);
     const underpriced = underpricedDishes(await listDishesWithItems());
     if (stale()) return;
 
@@ -102,6 +103,7 @@ export async function renderHomePage(container) {
     const items = [];
     if (queue.length) items.push({ cls: "warn", icon: "⏳", text: `${queue.length} חשבוניות מחכות לעיבוד`, btn: "עבד", fn: () => processQueue(queue, rerender) });
     if (alerts.length) items.push({ cls: "danger", icon: "⚠", text: `${alerts.length} שינויי מחיר ב-30 הימים האחרונים`, btn: "הצג", fn: () => showPriceChangesDialog(alerts, "שינויי מחיר (30 יום אחרונים)") });
+    if (hitDishes.length) items.push({ cls: "warn", icon: "🍽️", text: hitDishes.length === 1 ? "עליית מחיר מנה אחת" : `עליית מחיר ב-${hitDishes.length} מנות`, btn: "הצג", fn: () => showAffectedDishesDialog(hitDishes) });
     if (underpriced.length) items.push({ cls: "warn", icon: "🍽️", text: underpriced.length === 1 ? `המחיר של "${underpriced[0].dish.name}" נמוך מהמומלץ` : `${underpriced.length} מנות שהמחיר שלהן נמוך מהמומלץ`, btn: "הצג", fn: () => showUnderpricedDialog(underpriced, rerender) });
     const cloudNow = getCloudStatus();
     const cloudFresh = cloudNow.enabled && cloudNow.lastBackup && daysSince(cloudNow.lastBackup) < 3; // גיבוי טרי בענן מחליף תזכורת לגיבוי ידני
