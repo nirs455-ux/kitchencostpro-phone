@@ -2,7 +2,8 @@
 import { openModal, closeModal, escapeHtml, info, cur } from "../ui.js";
 import { dishesAffectedByPantryItem } from "../repo/suppliersRepo.js";
 
-const UNIT_LABEL = { weight: 'ק"ג', liter: "ליטר", unit: "יחידה" };
+const UNIT_PER = { weight: 'לק"ג', liter: "לליטר", unit: "ליחידה" };
+const dmy = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || "")); return m ? `${Number(m[3])}.${Number(m[2])}.${m[1].slice(2)}` : String(iso || ""); };
 
 export async function renderPriceChangeRows(changes) {
     const rows = [];
@@ -11,10 +12,13 @@ export async function renderPriceChangeRows(changes) {
         const dishes = await dishesAffectedByPantryItem(c.pantry_item_id);
         rows.push(`
             <div class="card" style="border-color:${up ? "#c0392b" : "#2e7d32"};">
-                <div class="card-title">${escapeHtml(c.name)}</div>
-                <div class="card-row"><span>${cur()}${c.prev.toFixed(2)} ← ${cur()}${c.cur.toFixed(2)} ל${UNIT_LABEL[c.unit_type] || "יחידה"}</span>
+                <div class="card-row"><span class="card-title">${escapeHtml(c.name)}</span>
                     <span style="font-weight:700;color:${up ? "#c0392b" : "#2e7d32"};">${up ? "▲" : "▼"} ${Math.abs(c.pct)}%</span></div>
-                <div class="muted">${c.date}${dishes.length ? ` · משפיע על: ${dishes.map(escapeHtml).join(", ")}` : ""}</div>
+                <div style="font-weight:700;"><span>${up ? "עלייה במחיר:" : "ירידה במחיר:"}</span> <bdi dir="ltr">${up ? "+" : "−"}${cur()}${Math.abs(c.cur - c.prev).toFixed(2)}</bdi> <span>${UNIT_PER[c.unit_type] || UNIT_PER.unit}</span></div>
+                <div class="muted"><bdi dir="ltr">${cur()}${c.prev.toFixed(2)}</bdi> ← <bdi dir="ltr">${cur()}${c.cur.toFixed(2)}</bdi></div>
+                <div class="muted">${c.supplier ? `<span>ספק:</span> <span>${escapeHtml(c.supplier)}</span> · ` : ""}<bdi dir="ltr">${dmy(c.date)}</bdi></div>
+                ${c.prev_supplier && c.prev_supplier !== c.supplier ? `<div class="muted"><span>ספק קודם:</span> <span>${escapeHtml(c.prev_supplier)}</span></div>` : ""}
+                ${dishes.length ? `<div class="muted"><span>משפיע על:</span> <span>${dishes.map(escapeHtml).join(", ")}</span></div>` : ""}
             </div>`);
     }
     return rows.join("");

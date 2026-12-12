@@ -305,6 +305,8 @@ export async function dishesAffectedByPantryItem(pantryItemId) {
 export async function priceChanges({ thresholdPct = 10, invoiceId = null, sinceDays = null } = {}) {
     const series = await priceSeries();
     const pantry = Object.fromEntries((await dbGetAll("pantryItems")).map((p) => [p.id, p]));
+    const supplierNames = Object.fromEntries((await dbGetAll("suppliers")).map((s) => [s.id, s.name]));
+    const invoiceSupplier = Object.fromEntries((await dbGetAll("invoices")).map((i) => [i.id, supplierNames[i.supplier_id] || ""]));
     const out = [];
     const cutoff = sinceDays ? localDate(new Date(Date.now() - sinceDays * 86400000)) : null;
     for (const [pid, list] of series) {
@@ -318,7 +320,7 @@ export async function priceChanges({ thresholdPct = 10, invoiceId = null, sinceD
             const pct = ((cur.price - prev.price) / prev.price) * 100;
             if (Math.abs(pct) < thresholdPct) continue;
             if (cutoff && cur.date < cutoff) continue;
-            out.push({ pantry_item_id: pid, name: p.name, unit_type: p.unit_type, prev: prev.price, cur: cur.price, pct: Math.round(pct * 10) / 10, date: cur.date, invoice_id: cur.invoice_id });
+            out.push({ pantry_item_id: pid, name: p.name, unit_type: p.unit_type, prev: prev.price, cur: cur.price, pct: Math.round(pct * 10) / 10, date: cur.date, invoice_id: cur.invoice_id, supplier: invoiceSupplier[cur.invoice_id] || "", prev_supplier: invoiceSupplier[prev.invoice_id] || "" });
         }
     }
     out.sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct));
