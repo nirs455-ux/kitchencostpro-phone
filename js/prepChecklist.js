@@ -5,7 +5,7 @@ const dateText = (iso) => String(iso || "").split("-").reverse().join("/");
 // lines: [{ label, qty, done }] ; head: { title, date, guests }
 export function checklistText({ title = "", date = "", guests = "" } = {}, lines = []) {
     const out = [`*${title || "הכנות"}*${date ? ` - ${dateText(date)}` : ""}${guests ? ` (${guests} סועדים)` : ""}`, ""];
-    for (const l of lines) out.push(`${l.done ? "☑" : "☐"} ${l.label} - ${l.qty}`);
+    for (const l of lines) out.push(`${l.done ? "✔ " : ""}${l.label}${l.qty ? " - " + l.qty : ""}`);
     return out.join("\n");
 }
 
@@ -15,7 +15,7 @@ export function checklistSource({ title = "", guests = "" } = {}, lines = []) {
 }
 
 export function translatedChecklistText(tr, date, lines = []) {
-    return [`*${tr.name}*${date ? ` - ${dateText(date)}` : ""}`, "", ...lines.map((l, i) => `${l.done ? "☑" : "☐"} ${tr.items[i]}`)].join("\n");
+    return [`*${tr.name}*${date ? ` - ${dateText(date)}` : ""}`, "", ...lines.map((l, i) => `${l.done ? "✔ " : ""}${tr.items[i]}`)].join("\n");
 }
 
 // דף A4 להדפסה: תיבת סימון, משימה, כמות, ועמודה לשם הטבח. משימות שכבר בוצעו מוצגות מסומנות.
