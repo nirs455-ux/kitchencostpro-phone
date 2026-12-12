@@ -297,7 +297,7 @@ export async function applyScannedInvoice({ items, supplierId, invoiceDate, imag
         const finalName = p.existing ? p.existing.name : p.name;
         if (p.orig && normName(p.orig) !== normName(finalName) && safePair(p.orig, finalName)) aliasPairs.push([p.orig.toLowerCase(), pantryItemId]);
         // חשבונית היא חשבונית: נשמרת עם השם כפי שהודפס; המזווה מקבל את השם המובן (המתורגם)
-        invoiceLineItems.push({ product_name: p.it.translated_from || p.name, quantity: p.quantity, unit_price: p.noPrice ? "" : p.unitPrice, pantry_item_id: pantryItemId, stock_factor: p.stockFactor, ...(p.noPrice ? { no_price: true } : {}) });
+        invoiceLineItems.push({ product_name: p.it.translated_from || p.name, quantity: p.quantity, unit_price: p.noPrice ? "" : p.unitPrice, pantry_item_id: pantryItemId, stock_factor: p.stockFactor, ...(p.it.printed_total > 0 ? { printed_total: p.it.printed_total } : {}), ...(p.noPrice ? { no_price: true } : {}) });
     }
 
     let invoiceId = null;

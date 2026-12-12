@@ -3,6 +3,7 @@
 import { dbGet, dbGetAll, dbPut, dbDelete, dbGetByIndex } from "../db.js";
 import { getSetting, setSetting } from "./settingsRepo.js";
 import { removeSupplier } from "../supplierPrices.js";
+import { lineIdentity } from "./ordersRepo.js";
 
 // טהור: מאחד רשומות ספק (איש קשר, רשימת הזמנות, היסטוריה). ליעד יש עדיפות; חסר בו, משלימים מהמקור.
 export function mergeSupplierRows(target, source) {
@@ -10,10 +11,10 @@ export function mergeSupplierRows(target, source) {
     for (const k of ["phone", "email", "order_cutoff"]) if (!out[k] && source[k]) out[k] = source[k];
     if ((!out.order_days || !out.order_days.length) && source.order_days && source.order_days.length) out.order_days = source.order_days;
     const list = [...(target.order_list || [])];
-    const seen = new Set(list.map((l) => String(l.name || "").trim().toLowerCase()));
+    const seen = new Set(list.map(lineIdentity)); // אותו מוצר באריזה אחרת הוא שורה נפרדת
     for (const l of source.order_list || []) {
-        const key = String(l.name || "").trim().toLowerCase();
-        if (key && !seen.has(key)) { seen.add(key); list.push(l); }
+        const key = lineIdentity(l);
+        if (!seen.has(key)) { seen.add(key); list.push(l); }
     }
     if (list.length) out.order_list = list;
     const hist = [...(target.order_history || []), ...(source.order_history || [])];
@@ -27,7 +28,8 @@ export function mergeDepositFixes(fixes, fromId, intoId) {
     for (const [k, v] of Object.entries(fixes || {})) {
         const [sid, ...rest] = k.split("|");
         const key = Number(sid) === Number(fromId) ? `${intoId}|${rest.join("|")}` : k;
-        out[key] = typeof v === "number" ? +((out[key] || 0) + v).toFixed(3) : v;
+        const prev = out[key];
+        out[key] = prev ? { count: +((prev.count || 0) + (v.count || 0)).toFixed(3), value: +((prev.value || 0) + (v.value || 0)).toFixed(2) } : v;
     }
     return out;
 }

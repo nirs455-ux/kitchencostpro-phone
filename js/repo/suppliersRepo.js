@@ -2,6 +2,8 @@
 import { dbGetAll, dbGet, dbPut, dbDelete, dbGetByIndex, dbDeleteWhere } from "../db.js";
 import { expandToParents } from "./subRecipes.js";
 import { localDate } from "../dates.js";
+import { getSetting, setSetting } from "./settingsRepo.js";
+import { removeSupplier } from "../supplierPrices.js";
 import { cleanVatTotals } from "../invoiceParse.js";
 
 export async function listSuppliers() {
@@ -52,6 +54,29 @@ export async function deleteSupplier(id) {
         await dbDelete("invoices", inv.id);
     }
     await dbDelete("suppliers", id);
+    await forgetSupplier(id);
+}
+
+// אחרי מחיקת ספק: לא נשארות אליו הפניות במחיר ממוצע של מוצרים, בתיקוני פיקדון, בכתיבים שנלמדו ובתוכניות הכנה
+async function forgetSupplier(id) {
+    for (const p of await dbGetAll("pantryItems")) {
+        if (!Array.isArray(p.suppliers) || !p.suppliers.some((s) => Number(s.supplier_id) === Number(id))) continue;
+        const r = removeSupplier(p, id);
+        p.price = r.price;
+        if (r.suppliers) p.suppliers = r.suppliers; else delete p.suppliers;
+        await dbPut("pantryItems", p);
+    }
+    const fixes = (await getSetting("deposit_fixes", {})) || {};
+    const mine = Object.keys(fixes).filter((k) => Number(k.split("|")[0]) === Number(id));
+    if (mine.length) { for (const k of mine) delete fixes[k]; await setSetting("deposit_fixes", fixes); }
+    const aliases = (await getSetting("supplier_aliases", {})) || {};
+    const known = Object.keys(aliases).filter((k) => Number(aliases[k]) === Number(id));
+    if (known.length) { for (const k of known) delete aliases[k]; await setSetting("supplier_aliases", aliases); }
+    const plans = await getSetting("prep_plans", []);
+    const uses = (c) => c && Number(c.supplier_id) === Number(id);
+    if (Array.isArray(plans) && plans.some((p) => p && Array.isArray(p.custom) && p.custom.some(uses))) {
+        await setSetting("prep_plans", plans.map((p) => (p && Array.isArray(p.custom) ? { ...p, custom: p.custom.map((c) => (uses(c) ? { ...c, supplier_id: null } : c)) } : p)));
+    }
 }
 
 function parseInvoicePayload(data) {

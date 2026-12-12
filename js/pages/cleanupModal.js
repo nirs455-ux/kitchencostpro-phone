@@ -15,7 +15,7 @@ export async function openCleanupModal(onDone) {
         <div class="modal-actions" style="flex-wrap:wrap;">
             <button type="button" class="btn btn-primary" id="cl-check">בדוק</button>
             <button type="button" class="btn btn-primary" id="cl-apply" style="display:none;">החל את המסומנים</button>
-            ${logCount ? '<button type="button" class="btn btn-secondary" id="cl-undo">בטל את כל השינויים</button>' : ""}
+            ${logCount ? '<button type="button" class="btn btn-secondary" id="cl-undo">בטל את שינויי השמות</button>' : ""}
             <button type="button" class="btn btn-secondary" id="cl-close">סגור</button>
         </div>`);
     const q = (s) => ov.querySelector(s);
@@ -24,7 +24,7 @@ export async function openCleanupModal(onDone) {
 
     const draw = () => {
         q("#cl-body").innerHTML = `
-            ${pairs.length ? `<h3>ספקים כפולים</h3>${pairs.map((p, i) => `<label class="card-row" style="gap:8px;align-items:center;"><input type="checkbox" data-pair="${i}" checked><span>${escapeHtml(p.drop.name)} ← ${escapeHtml(p.keep.name)}</span></label>`).join("")}` : ""}
+            ${pairs.length ? `<h3>ספקים כפולים</h3><div class="hint-warn">סמן רק אם זה אותו ספק. איחוד ספקים לא ניתן לביטול.</div>${pairs.map((p, i) => `<label class="card-row" style="gap:8px;align-items:center;"><input type="checkbox" data-pair="${i}"><span>${escapeHtml(p.drop.name)} ← ${escapeHtml(p.keep.name)}</span></label>`).join("")}` : ""}
             ${names.ok.length ? `<h3>שמות פשוטים</h3>${names.ok.map((p, i) => `<label class="card-row" style="gap:8px;align-items:center;"><input type="checkbox" data-name="${i}" checked><span>${escapeHtml(p.old)} ← <b>${escapeHtml(p.new)}</b></span></label>`).join("")}` : ""}
             ${names.conflicts.length ? `<div class="hint">${names.conflicts.length} <span>מוצרים נשארו בשמם כי השם הפשוט כבר קיים. אפשר לאחד אותם בכפתור כפילויות.</span></div>` : ""}
             ${!pairs.length && !names.ok.length ? '<div class="empty-state">אין מה לנקות.</div>' : ""}`;

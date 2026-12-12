@@ -598,6 +598,7 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
         const items = scannedItems.map((it, idx) => ({
             name: overlay.querySelector(`#scan-name-${idx}`).value,
             orig_name: it.orig_name || "",
+            translated_from: it.translated_from || null, // השם כפי שהודפס: נשמר בחשבונית
             default_factor: it.default_factor || null,
             quantity: overlay.querySelector(`#scan-qty-${idx}`).value,
             unit_price: overlay.querySelector(`#scan-price-${idx}`).value,
