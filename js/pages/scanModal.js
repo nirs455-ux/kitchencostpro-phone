@@ -9,7 +9,8 @@ import { addToQueue } from "../repo/scanQueue.js";
 import { FILE_ACCEPT, DOC_ACCEPT } from "../filePrep.js";
 import { driveButtonHtml, pickFromDrive, warmDrivePicker, ONEDRIVE_LOGO } from "../cloud/drivePicker.js";
 import { logError } from "../errorLog.js";
-import { priceChanges } from "../repo/suppliersRepo.js";
+import { priceChanges, findDuplicateInvoice } from "../repo/suppliersRepo.js";
+import { duplicateHtml } from "./duplicateWarn.js";
 import { depositTotal } from "../deposits.js";
 import { totalsReference, vatLines, reconcileGap, depositFromKind } from "../invoiceParse.js";
 import { showPriceChangesDialog } from "./priceAlerts.js";
@@ -107,6 +108,8 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
     let scannedAttachment = null; // הקובץ שיישמר עם החשבונית (תמונה מכווצת / PDF / המסמך המקורי)
     let printedTotal = null;
     let printedSupplier = ""; // שם הספק כפי שנקרא מהחשבונית (לזכירת כתיב אחר של אותו ספק)
+    let scannedNumber = null;
+    let dupShown = ""; // אזהרת כפילות שכבר הוצגה: לחיצה שנייה שומרת
     let scannedVat = null; // סיכומי המע"מ כפי שמודפסים בחשבונית
     let scannedUnplaced = []; // חיובים שנמצאו בטקסט החשבונית ולא כשורה: מוצעים להוספה כשיש פער בסכום
     let scannedPageInfo = null;
@@ -201,6 +204,7 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
             let detectedNew = false;
             printedTotal = data.invoice_total;
             scannedVat = data.vat || null;
+            scannedNumber = data.invoice_number || null;
             scannedAttachment = data.attachment || null;
             if (data.partial) toast("הקובץ ישן - הקריאה עשויה להיות חלקית, בדוק את השורות");
             if (supplierAware) {
@@ -621,6 +625,18 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
         let supplierId = supplierAware ? overlay.querySelector("#scan-supplier").value || null : null;
         const invoiceDate = supplierAware ? overlay.querySelector("#scan-date").value : null;
         try {
+            if (supplierAware && supplierId && invoiceDate) {
+                const sum = items.reduce((n, it) => n + (it.promo || it.deposit_return ? -1 : 1) * (parseFloat(it.quantity) || 0) * (parseFloat(it.unit_price) || 0), 0);
+                const dup = await findDuplicateInvoice({ supplierId, date: invoiceDate, total: sum, number: scannedNumber });
+                if (dup && dupShown !== `${dup.id}|${invoiceDate}`) {
+                    dupShown = `${dup.id}|${invoiceDate}`;
+                    const el = overlay.querySelector("#scan-apply-error");
+                    el.innerHTML = duplicateHtml(dup);
+                    el.style.display = "block";
+                    el.scrollIntoView({ block: "center" });
+                    return;
+                }
+            }
             if (supplierId === "__new__" || supplierId === "__manual__") {
                 const name = supplierId === "__manual__" ? overlay.querySelector("#scan-new-supplier").value.trim() : overlay.querySelector("#scan-supplier").selectedOptions[0].textContent.replace(/^➕ צור ספק חדש:\s*/, "");
                 if (!name) throw new Error("יש להקליד שם ספק");
@@ -639,7 +655,7 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
             const image = supplierId && (scannedAttachment || scannedFile) ? (scannedAttachment || (await compressImage(scannedFile))) : undefined;
             const pettyCash = supplierAware && overlay.querySelector("#scan-petty").checked;
             const purchaser = supplierAware ? overlay.querySelector("#scan-purchaser").value : "";
-            const result = await applyScannedInvoice({ items, supplierId, invoiceDate, image, pettyCash, purchaser, vat: scannedVat });
+            const result = await applyScannedInvoice({ items, supplierId, invoiceDate, image, pettyCash, purchaser, vat: scannedVat, invoiceNumber: scannedNumber });
             closeModal();
             const kept = result.kept_price || [];
             const keptNote = kept.length ? ` · חשבונית ישנה - יש חשבונית חדשה יותר, המחיר הנוכחי נשאר עבור: ${kept.join(", ")}` : "";

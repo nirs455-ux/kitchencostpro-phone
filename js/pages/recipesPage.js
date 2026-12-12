@@ -240,7 +240,7 @@ function pickRecipeCategory(cats) {
 function renderRecipeRow(r, container) {
     const missing = (r.draft_ingredients || []).length;
     const isDraft = r.status === "draft";
-    const meta = `${r.direct_items.length} מרכיבים${missing ? ` · <span class="tag tag-warn">טיוטה, חסרים ${missing}</span>` : ""}${(r.price_missing_names || []).length ? ' · <span class="tag tag-warn">ממתין למחיר</span>' : ""}${r.source_file ? " · 📎" : ""}${r.final_weight > 0 ? " · " + r.final_weight.toFixed(0) + " גרם" : ""}`;
+    const meta = `${r.direct_items.length} מרכיבים${missing ? ` · <span class="tag tag-warn">טיוטה, חסרים ${missing}</span>` : ""}${(r.price_missing_names || []).length ? ' · <span class="tag tag-warn">ממתין למחיר</span>' : ""}${!(r.final_weight > 0) && r.total_cost > 0 ? ' · <span class="tag tag-warn">חסר משקל סופי</span>' : ""}${r.source_file ? " · 📎" : ""}${r.final_weight > 0 ? " · " + r.final_weight.toFixed(0) + " גרם" : ""}`;
     const end = `<span class="cost-only">${isDraft || (r.price_missing_names || []).length ? "חלקי " : ""}${money(r.total_cost)}<small>עלות מתכון</small></span>`;
     return listRow({ id: r.id, ic: isDraft ? "📝" : "📖", tint: isDraft ? "var(--warn-soft)" : "var(--brand-soft)", name: r.name, meta, end, onClick: () => openRecipeDetails(r, container) });
 }
@@ -1629,7 +1629,9 @@ async function openRecipeModal(existing, container, draft = null) {
             for (const [eggId, size] of eggSizeChanges) await setEggSize(eggId, size);
             const savedId = await saveRecipe(existing ? existing.id : null, data);
             closeModal();
-            toast(draftIngredients.length ? "נשמר כטיוטה - אפשר להשלים בכל שלב" : "נשמר");
+            const saved = await dbGet("recipes", savedId);
+            const noWeight = saved && !(saved.final_weight > 0) && saved.total_cost > 0;
+            toast(noWeight ? "נשמר. חסר משקל סופי, ולכן במנה העלות תהיה 0" : draftIngredients.length ? "נשמר כטיוטה - אפשר להשלים בכל שלב" : "נשמר");
             if (draft && draft.onSaved) { try { await draft.onSaved(savedId); } catch (e2) { /* ההחלפה היא רק עזר */ } }
             renderRecipesPage(container);
         } catch (e) {

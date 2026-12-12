@@ -5,7 +5,7 @@ import { geminiFetch } from "./gemini.js";
 import { estimateYield } from "../yieldKb.js";
 import { matchPantryName, sameWords, conflicts, safePair, findSameNew, normName, suggestPantry } from "../scanMatch.js";
 import { CATEGORY_GROUPS, UNIT_TYPES } from "../constants.js";
-import { saveInvoice, validateInvoicePayload } from "./suppliersRepo.js";
+import { saveInvoice, validateInvoicePayload, invoiceNo } from "./suppliersRepo.js";
 import { getSetting, setSetting } from "./settingsRepo.js";
 import { compressImage } from "../imageUtil.js";
 import { prepareParts } from "../filePrep.js";
@@ -161,11 +161,11 @@ export async function scanInvoiceImage(apiKey, file, onRetry) {
         });
     }
 
-    return { unplaced: parseUnplaced(parsed.unplaced_amounts), page_info: parsePageInfo(parsed), skipped_lines: skippedLines, returns: items.returns || [], supplier_name: sameName(parsed.supplier_name, parsed.customer_name) ? null : (parsed.supplier_name || null), supplier_match: typeof parsed.supplier_match === "string" && parsed.supplier_match.trim() ? parsed.supplier_match.trim() : null, invoice_date: parsed.invoice_date || null, invoice_total: toFloat(parsed.invoice_total), vat: cleanVatTotals(parsed.totals), items: enrichedItems, attachment: prepared.attachment, partial: !!prepared.partial };
+    return { unplaced: parseUnplaced(parsed.unplaced_amounts), page_info: parsePageInfo(parsed), skipped_lines: skippedLines, returns: items.returns || [], supplier_name: sameName(parsed.supplier_name, parsed.customer_name) ? null : (parsed.supplier_name || null), supplier_match: typeof parsed.supplier_match === "string" && parsed.supplier_match.trim() ? parsed.supplier_match.trim() : null, invoice_date: parsed.invoice_date || null, invoice_total: toFloat(parsed.invoice_total), invoice_number: invoiceNo(parsed.invoice_number), vat: cleanVatTotals(parsed.totals), items: enrichedItems, attachment: prepared.attachment, partial: !!prepared.partial };
 }
 
 // מחיל את שורות הסריקה על חומרי הגלם (ואופציונלית שומר כחשבונית מקושרת לספק). מקביל ל-apply_scanned_invoice.
-export async function applyScannedInvoice({ items, supplierId, invoiceDate, image, pettyCash = false, purchaser = "", vat = null }) {
+export async function applyScannedInvoice({ items, supplierId, invoiceDate, image, pettyCash = false, purchaser = "", vat = null, invoiceNumber = null }) {
     // שלב 1: אימות מלא ובניית תוכנית - שום כתיבה עד שכל השורות תקינות (אין שמירה חלקית)
     const plan = [];
     for (let i = 0; i < items.length; i++) {
@@ -306,7 +306,7 @@ export async function applyScannedInvoice({ items, supplierId, invoiceDate, imag
         invoiceId = await saveInvoice(null, {
             supplier_id: supplierId, invoice_date: invoiceDate, document_type: "invoice", items: invoiceLineItems,
             image: image instanceof Blob ? image : undefined,
-            petty_cash: pettyCash, purchaser, vat,
+            petty_cash: pettyCash, purchaser, vat, invoice_number: invoiceNumber,
         });
     }
     if (aliasPairs.length) {

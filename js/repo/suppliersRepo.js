@@ -132,6 +132,7 @@ function parseInvoicePayload(data) {
         supplier_id: supplierId, invoice_date: invoiceDate, document_type: documentType, items: resolved, total: Math.round(total * 100) / 100,
         petty_cash: !!data.petty_cash, purchaser: (data.purchaser || "").trim(), reimbursed: !!data.petty_cash && !!data.reimbursed,
         vat: data.vat === undefined ? undefined : cleanVatTotals(data.vat),
+        invoice_number: data.invoice_number === undefined ? undefined : invoiceNo(data.invoice_number),
     };
 }
 
@@ -166,7 +167,12 @@ export async function saveInvoice(existingId, data) {
     // תמונה: Blob חדש = החלפה; null = הסרה; לא הועבר = נשארת התמונה הקיימת
     if (data.image instanceof Blob) invoiceRow.image = data.image;
     if (clean.vat) invoiceRow.vat = clean.vat;
+    if (clean.invoice_number) invoiceRow.invoice_number = clean.invoice_number;
     if (existingId) {
+        if (data.invoice_number === undefined) {
+            const prevNo = await dbGet("invoices", existingId);
+            if (prevNo && prevNo.invoice_number) invoiceRow.invoice_number = prevNo.invoice_number;
+        }
         // תמונה וסיכומי מע"מ שלא הועברו (עריכה ידנית) נשארים כמו שהיו
         if (data.image === undefined || (data.vat === undefined && !invoiceRow.vat)) {
             const prev = await dbGet("invoices", existingId);
@@ -400,9 +406,24 @@ export async function markAllPettyCashReimbursed() {
 }
 
 // חשבונית שנראית כמו כפולה: אותו ספק, אותו תאריך ואותו סכום
-export async function findDuplicateInvoice({ supplierId, date, total, excludeId = null }) {
-    const list = await dbGetByIndex("invoices", "supplier_id", parseInt(supplierId, 10));
-    return list.find((i) => !i.deleted_at && i.id !== excludeId && i.invoice_date === date && Math.abs(i.total_amount - total) < 0.01) || null;
+// אותה חשבונית פעמיים, גם כשהספק נשמר בשם אחר: אותו מספר, או אותו תאריך וכמעט אותו סכום. שני מספרים שונים = שתי חשבוניות שונות
+export async function findDuplicateInvoice({ supplierId, date, total, number = null, excludeId = null }) {
+    const sid = parseInt(supplierId, 10), no = invoiceNo(number);
+    const hit = (await dbGetAll("invoices")).find((i) => {
+        if (i.deleted_at || i.id === excludeId || i.document_type === "credit") return false;
+        const other = invoiceNo(i.invoice_number);
+        if (no && other && no !== other) return false;
+        const diff = Math.abs(i.total_amount - total);
+        if (no && other) return i.supplier_id === sid || i.invoice_date === date || diff < 1;
+        return i.invoice_date === date && diff < (i.supplier_id === sid ? 0.01 : 1);
+    });
+    if (!hit) return null;
+    return { ...hit, supplier_name: ((await dbGet("suppliers", hit.supplier_id)) || {}).name || "?" };
+}
+
+// מספר חשבונית להשוואה ולשמירה: בלי רווחים ואפסים מובילים
+export function invoiceNo(v) {
+    return String(v ?? "").replace(/\s+/g, "").replace(/^0+/, "").slice(0, 30) || null;
 }
 
 // חביות חוזרות אצלנו לכל ספק: שורות פיקדון חבית בחשבוניות פחות החזרות (זיכוי). מקבל את הפלט של listInvoicesWithItems.

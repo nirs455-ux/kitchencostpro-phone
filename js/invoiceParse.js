@@ -11,6 +11,7 @@ export const INVOICE_SCAN_PROMPT =
     '  "customer_name": "שם הלקוח (מי שמקבל את המסמך) אם מופיע, אחרת null",\n' +
     '  "invoice_date": "תאריך בפורמט YYYY-MM-DD אם מופיע, אחרת null",\n' +
     '  "invoice_total": 123.45,\n' +
+    '  "invoice_number": "מספר החשבונית או תעודת המשלוח כפי שמודפס (ספרות), אחרת null",\n' +
     '  "totals": {"taxable": 75.75, "exempt": 77.6, "subtotal": 153.35, "vat": 13.64, "total": 166.99},\n' +
     '  "page": 1,\n' +
     '  "pages": 2,\n' +

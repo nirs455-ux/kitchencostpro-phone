@@ -21,6 +21,7 @@ import { depositTotal } from "../deposits.js";
 import { listRow, groupsEl } from "./listKit.js";
 import { compressImage, showImageFullscreen } from "../imageUtil.js";
 import { localMonth } from "../dates.js";
+import { duplicateHtml } from "./duplicateWarn.js";
 
 function todayLocal() {
     const d = new Date();
@@ -767,6 +768,7 @@ function openInvoiceModal(existing, suppliers, pantryItems, container) {
     overlay.querySelector("#btn-img-remove").onclick = () => { imageChange = null; fileInput.value = ""; syncImageUi(); };
 
     overlay.querySelector("#btn-cancel").onclick = () => attemptClose(overlay);
+    let dupShown = ""; // אזהרת כפילות שכבר הוצגה: לחיצה שנייה שומרת
     overlay.querySelector("#btn-save").onclick = busy(async () => {
         const items = [];
         const newProducts = []; // שורות עם "מוצר חדש בחומרי הגלם" - נוצרות רק אחרי שכל האימותים עברו
@@ -855,7 +857,12 @@ function openInvoiceModal(existing, suppliers, pantryItems, container) {
             if (!existing && data.supplier_id && data.invoice_date) {
                 const sum = Math.round(items.reduce((n, it) => n + (parseFloat(it.line_total) || (parseFloat(it.quantity) * parseFloat(it.unit_price)) || 0), 0) * 100) / 100;
                 const dup = await findDuplicateInvoice({ supplierId: data.supplier_id, date: data.invoice_date, total: sum });
-                if (dup && !(await confirmDialog(`כבר קיימת חשבונית מאותו ספק, באותו תאריך ובאותו סכום (${money(sum)}). לשמור בכל זאת?`))) return;
+                if (dup && dupShown !== `${dup.id}|${data.invoice_date}`) {
+                    dupShown = `${dup.id}|${data.invoice_date}`;
+                    showErr("");
+                    overlay.querySelector(".error-msg").innerHTML = duplicateHtml(dup);
+                    return;
+                }
             }
             // מוצרים חדשים נוצרים רק אחרי שהחשבונית עצמה עברה אימות
             const createdIds = [];
