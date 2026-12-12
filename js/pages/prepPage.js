@@ -19,7 +19,11 @@ import { renderThaw } from "./thawPage.js";
 import { syncServiceLog, serviceHistoryPlans } from "../repo/serviceRepo.js";
 import { deviation, recentAverage, LEVEL_COLOR } from "../menuDeviation.js";
 import { qtyText, orderText, whatsappUrl, mailtoUrl } from "../shareText.js";
-import { checklistText, checklistHtml } from "../prepChecklist.js";
+import { checklistText, checklistHtml, checklistSource, translatedChecklistText } from "../prepChecklist.js";
+import { SHARE_LANG_LIST } from "../recipeImage.js";
+import { translateRecipeTexts } from "../repo/translateRepo.js";
+import { getSetting, setSetting } from "../repo/settingsRepo.js";
+import { getAgentKey } from "../agent.js";
 import { buildEventDoc, eventDocHtml } from "../eventDoc.js";
 import { makeTranslator } from "../i18nCore.js";
 import { listPlans, savePlans, upsertPlan, removePlan, normalizePlan, progress, todayIso, getServiceMenu, saveServiceMenu } from "../repo/prepPlansRepo.js";
@@ -379,7 +383,7 @@ async function renderEvent(container, mode = "all") {
                 ${result.dishes.map((d) => check(`d${d.id}`, `🍽️ ${escapeHtml(d.name)}`, cell(`d${d.id}`, `${d.portions} מנות`), { name: d.name, cur: `${d.portions} מנות` })).join("")}
                 ${prepRecipes.map((r) => check(`r${r.id}`, `📖 ${escapeHtml(r.name)}`, cell(`r${r.id}`, qtyText(r.g)), { name: r.name, cur: qtyText(r.g) })).join("")}
                 ${customPrep.map(customRow).join("")}
-                <div class="btn-row" style="margin-top:8px;"><button type="button" class="btn btn-secondary btn-small" id="pp-print">🖨️ הדפס צ'ק ליסט</button><button type="button" class="btn btn-secondary btn-small" id="pp-wa">📤 שלח בוואטסאפ</button></div>
+                <div class="btn-row" style="margin-top:8px;"><button type="button" class="btn btn-secondary btn-small" id="pp-print">🖨️ הדפס צ'ק ליסט</button><button type="button" class="btn btn-secondary btn-small" id="pp-wa">📤 שלח בוואטסאפ</button><select id="pp-lang" class="btn-small" aria-label="שפה">${SHARE_LANG_LIST.map(([c, , n]) => `<option value="${c}">${n}</option>`).join("")}<option value="__other__">אחר...</option></select><input type="text" id="pp-lang-other" class="btn-small" style="display:none;width:9em;" placeholder="שפה" aria-label="שפה"></div>
             </div>` : ""}
             ${orderKeys.length ? `<div class="card-title" style="margin:14px 4px 4px;">מה להזמין <span class="muted">· הוזמנו ${po.finished} מתוך ${po.total}</span> ${info("מחולק לפי רשימת ההזמנה הקבועה של כל ספק, ופריטים ידניים שנבחר להם ספק מצטרפים אליו. כמויות מעוגלות כלפי מעלה, ואריזות שלמות כשהספק מוכר בארגז. ✎ משנה כמות.")}</div>` : ""}
             ${groups.map((g, gi) => `<div class="card">
@@ -417,7 +421,30 @@ async function renderEvent(container, mode = "all") {
             if (!window.open(url, "_blank")) toast("הדפדפן חסם את פתיחת הדף. אפשר חלונות קופצים לאתר ונסה שוב.");
             setTimeout(() => URL.revokeObjectURL(url), 120000);
         };
-        if (waBtn) waBtn.onclick = () => { if (!window.open(whatsappUrl(checklistText(head, taskLines)), "_blank")) toast("הדפדפן חסם את פתיחת הדף. אפשר חלונות קופצים לאתר ונסה שוב."); };
+        // שפת השליחה: אותה בחירה (ונשמרת) כמו בשליחת מתכון
+        const langSel = resEl.querySelector("#pp-lang"), langOther = resEl.querySelector("#pp-lang-other");
+        if (langSel) {
+            const showOther = () => { langOther.style.display = langSel.value === "__other__" ? "" : "none"; };
+            getSetting("share_lang", "he").then((v) => { if (v === "__other__" || SHARE_LANG_LIST.some((l) => l[0] === v)) langSel.value = v; showOther(); });
+            getSetting("share_lang_other", "").then((v) => { if (v) langOther.value = v; });
+            langSel.onchange = () => { setSetting("share_lang", langSel.value); showOther(); };
+            langOther.onchange = () => setSetting("share_lang_other", langOther.value.trim());
+        }
+        if (waBtn) waBtn.onclick = async () => {
+            const sel = langSel ? langSel.value : "he";
+            let text = checklistText(head, taskLines);
+            if (sel !== "he") {
+                const entry = SHARE_LANG_LIST.find((l) => l[0] === sel);
+                const langName = entry ? entry[1] : langOther.value.trim();
+                if (!langName) { toast("כתוב את שם השפה"); return; }
+                waBtn.disabled = true;
+                toast("Translating...");
+                try { text = translatedChecklistText(await translateRecipeTexts(await getAgentKey(), langName, "prep", checklistSource(head, taskLines)), head.date, taskLines); }
+                catch (e) { toast(e.message || "התרגום נכשל"); return; }
+                finally { waBtn.disabled = false; }
+            }
+            if (!window.open(whatsappUrl(text), "_blank")) toast("הדפדפן חסם את פתיחת הדף. אפשר חלונות קופצים לאתר ונסה שוב.");
+        };
         resEl.querySelectorAll("[data-copy]").forEach((b) => {
             b.onclick = async () => {
                 const g = groups[Number(b.dataset.copy)];

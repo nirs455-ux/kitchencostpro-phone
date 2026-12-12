@@ -9,6 +9,15 @@ export function checklistText({ title = "", date = "", guests = "" } = {}, lines
     return out.join("\n");
 }
 
+// לשליחה בשפה אחרת: מה שנשלח לתרגום (כותרת ושורות, בלי סימון הביצוע)
+export function checklistSource({ title = "", guests = "" } = {}, lines = []) {
+    return { name: `${title || "הכנות"}${guests ? ` (${guests} סועדים)` : ""}`, category: "", items: lines.map((l) => `${l.label} - ${l.qty}`), steps: [] };
+}
+
+export function translatedChecklistText(tr, date, lines = []) {
+    return [`*${tr.name}*${date ? ` - ${dateText(date)}` : ""}`, "", ...lines.map((l, i) => `${l.done ? "☑" : "☐"} ${tr.items[i]}`)].join("\n");
+}
+
 // דף A4 להדפסה: תיבת סימון, משימה, כמות, ועמודה לשם הטבח. משימות שכבר בוצעו מוצגות מסומנות.
 export function checklistHtml({ title = "", date = "", guests = "" } = {}, lines = []) {
     const rows = lines.map((l, i) => `<tr><td class="n">${i + 1}</td><td class="bx">${l.done ? "✔" : ""}</td><td class="nm">${esc(l.label)}</td><td class="q">${esc(l.qty)}</td><td class="who"></td></tr>`).join("");
