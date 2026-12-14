@@ -1,6 +1,7 @@
 // דוח מכירות: שמירה, רשימה, מחיקה, ייבוא CSV, ודוח סטיות (עלות בפועל מול תיאורטית). הלוגיקה עצמה ב-salesCalc.js (טהור).
 import { dbGetAll, dbGet, dbPut, dbDelete } from "../db.js";
-import { SALES_LINE_TYPES, SALES_LINE_LABELS, consumptionEvents, gapReport, parseSalesCsv } from "../salesCalc.js";
+import { SALES_LINE_TYPES, SALES_LINE_LABELS, consumptionEvents, gapReport, parseSalesCsv, freezeAffected, saleKey } from "../salesCalc.js";
+import { lacksWeight, noWeightMessage } from "../formulas.js";
 import { serviceConsumptionEvents } from "./serviceRepo.js";
 
 const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
@@ -29,10 +30,24 @@ export async function addSalesReport(date, lines) {
         if (!SALES_LINE_TYPES.includes(l.line_type)) throw new Error(`${where}: סוג שורה לא תקין`);
         const src = await dbGet(l.source_type === "dish" ? "dishes" : "recipes", id);
         if (!src) throw new Error(`${where}: המנה/המתכון לא נמצאו`);
+        if (l.source_type === "recipe" && lacksWeight(src)) throw new Error(noWeightMessage(src.name));
         rows.push({ report_date: date, source_type: l.source_type, source_id: id, source_name: src.name, quantity: qty, line_type: l.line_type });
     }
     for (const r of rows) await dbPut("salesLines", r);
     return rows.length;
+}
+
+// לפני מחיקת מנה או מתכון: שומרים בכל שורת מכירה ופחת שמושפעת את מה שהיא צרכה
+export async function freezeBeforeDelete(without) {
+    const out = freezeAffected(await dbGetAll("salesLines"), await dbGetAll("wasteLogs"), await loadSalesCtx(), without);
+    for (const l of out.sales) await dbPut("salesLines", l);
+    for (const w of out.waste) await dbPut("wasteLogs", w);
+}
+
+// כמה מהשורות החדשות כבר שמורות (אותו תאריך, פריט וסוג)
+export async function countAlreadySaved(lines) {
+    const have = new Set((await dbGetAll("salesLines")).map(saleKey));
+    return lines.filter((l) => have.has(saleKey(l))).length;
 }
 
 // ייבוא שורות מוכנות (מ-CSV שכבר נותח). אימות מלא לפני כתיבה.
@@ -82,7 +97,8 @@ export async function buildGapReport(from, to) {
     const products = [...ctx.pantry.values()].filter((p) => !p.parent_id);
     const counts = await dbGetAll("inventoryCounts");
     const report = gapReport({ from, to, products, counts, purchases: await purchasesList(), events, salesLines, dishes: ctx.dishes });
-    return { ...report, salesCount: salesLines.filter((l) => l.report_date > from && l.report_date <= to).length };
+    const { from: a, to: b } = report.period;
+    return { ...report, salesCount: salesLines.filter((l) => l.report_date > a && l.report_date <= b).length };
 }
 
 export { SALES_LINE_TYPES, SALES_LINE_LABELS };

@@ -2,7 +2,7 @@
 import { openModal, closeModal, confirmDialog, toast, escapeHtml, money, info, busy } from "../ui.js";
 import { dbGetAll } from "../db.js";
 import { dayLines } from "../salesCalc.js";
-import { addSalesReport, listSalesLines, deleteSalesLine, parseCsvForDishes, importSalesLines, buildGapReport, todayIso, SALES_LINE_TYPES, SALES_LINE_LABELS } from "../repo/salesRepo.js";
+import { addSalesReport, listSalesLines, deleteSalesLine, parseCsvForDishes, importSalesLines, countAlreadySaved, buildGapReport, todayIso, SALES_LINE_TYPES, SALES_LINE_LABELS } from "../repo/salesRepo.js";
 import { listRow, groupsEl } from "./listKit.js";
 
 const shortDate = (d) => { const [y, m, day] = String(d || "").split("-"); return day ? `${parseInt(day, 10)}.${parseInt(m, 10)}.${y}` : String(d || ""); };
@@ -70,8 +70,10 @@ export async function renderSalesTab(container) {
         };
         saveBtn.onclick = busy(async () => {
             const err2 = container.querySelector("#sl-err");
+            const date = container.querySelector("#sl-date").value;
+            if (await countAlreadySaved(pending.map((l) => ({ ...l, report_date: date }))) && !(await confirmDialog("חלק מהמכירות האלה כבר שמורות. לשמור בכל זאת?"))) return;
             try {
-                const n = await addSalesReport(container.querySelector("#sl-date").value, pending);
+                const n = await addSalesReport(date, pending);
                 toast(`נשמרו ${n} שורות`);
                 renderSalesTab(container);
             } catch (e) { err2.textContent = e.message; err2.style.display = "block"; }
@@ -139,8 +141,16 @@ function openCsvModal(onDone) {
             ${parsed.unmatched.length ? `<div class="hint-warn">מנות שלא נמצאו (לא ייובאו): ${parsed.unmatched.map(escapeHtml).join(", ")}</div>` : ""}
             ${parsed.bad.length ? `<div class="hint-warn">${parsed.bad.slice(0, 5).map(escapeHtml).join("<br>")}${parsed.bad.length > 5 ? `<br>ועוד ${parsed.bad.length - 5}` : ""}</div>` : ""}`;
         imp.disabled = !parsed.lines.length;
+        delete imp.dataset.warned;
     });
     imp.onclick = busy(async () => {
+        const box0 = ov.querySelector("#csv-result");
+        const dup = await countAlreadySaved(parsed.lines);
+        if (dup && imp.dataset.warned !== String(dup)) { // לחיצה שנייה מייבאת (דיאלוג אישור היה סוגר את החלון הזה)
+            imp.dataset.warned = String(dup);
+            box0.insertAdjacentHTML("beforeend", `<div class="hint-warn">${dup} שורות כבר שמורות. לחיצה נוספת על ייבוא תוסיף אותן שוב.</div>`);
+            return;
+        }
         try { const n = await importSalesLines(parsed.lines); closeModal(); toast(`יובאו ${n} שורות`); onDone(); }
         catch (e) { const box = ov.querySelector("#csv-result"); box.innerHTML = `<div class="error-msg" style="display:block;">${escapeHtml(e.message)}</div>`; }
     });
@@ -171,11 +181,13 @@ export async function renderGapTab(container) {
             const r = await buildGapReport(container.querySelector("#gp-from").value, container.querySelector("#gp-to").value);
             const t = r.totals;
             const pct = (v) => (v == null ? "—" : `${v}%`);
+            const cost = (v) => (r.rows.length ? money(v) : "—");
             out.innerHTML = `
                 <div class="card">
+                    ${r.rows.length ? `<div class="card-row"><span>התקופה לפי הספירות</span><b>${shortDate(r.period.from)} - ${shortDate(r.period.to)}</b></div>` : ""}
                     <div class="card-row"><span>הכנסה ממכירות (לפני מע"מ)</span><b>${money(t.revenue)}</b></div>
-                    <div class="card-row"><span>עלות מזון תיאורטית</span><b>${money(t.theoreticalCost)} · ${pct(t.theoreticalPct)}</b></div>
-                    <div class="card-row"><span>עלות מזון בפועל</span><b>${money(t.actualCost)} · ${pct(t.actualPct)}</b></div>
+                    <div class="card-row"><span>עלות מזון תיאורטית</span><b>${cost(t.theoreticalCost)} · ${pct(r.rows.length ? t.theoreticalPct : null)}</b></div>
+                    <div class="card-row"><span>עלות מזון בפועל</span><b>${cost(t.actualCost)} · ${pct(r.rows.length ? t.actualPct : null)}</b></div>
                     <div class="card-row"><span>סטייה (בפועל פחות תיאורטי)</span><b style="color:${t.gapValue > 0.5 ? "var(--danger)" : t.gapValue < -0.5 ? "var(--ok)" : "inherit"};">${t.gapValue > 0 ? "+" : ""}${money(t.gapValue)}</b></div>
                 </div>
                 ${!r.salesCount ? '<div class="hint-warn">לא דווחו מכירות בתקופה הזאת, ולכן העלות התיאורטית היא אפס. הזן מכירות בלשונית "מכירות".</div>' : ""}

@@ -245,7 +245,7 @@ export async function applyScannedInvoice({ items, supplierId, invoiceDate, imag
     // חשבונית ישנה (תאריך לפני חשבונית קיימת של אותו מוצר): נשמרת, אבל לא מחזירה את המחיר העדכני אחורה
     const latestDate = new Map();
     if (invoiceDate) {
-        const invDates = Object.fromEntries((await dbGetAll("invoices")).filter((i) => !i.deleted_at).map((i) => [i.id, i.invoice_date || ""]));
+        const invDates = Object.fromEntries((await dbGetAll("invoices")).filter((i) => !i.deleted_at && i.document_type !== "credit").map((i) => [i.id, i.invoice_date || ""]));
         for (const li of await dbGetAll("invoiceItems")) {
             const d = invDates[li.invoice_id];
             if (li.pantry_item_id && d && d > (latestDate.get(li.pantry_item_id) || "")) latestDate.set(li.pantry_item_id, d);

@@ -76,6 +76,7 @@ function explodeRecipe(ctx, recipeId, grams, pantryOut) {
 // מפרק שורת מכירה: מחזיר { pantry: {מזהה ראשי: יחידות קנייה}, recipes: {מזהה: גרם} }
 // מנה: quantity = מספר מנות. מתכון שנמכר ישירות: quantity = גרם.
 export function explodeSale(line, ctx) {
+    if (line.frozen) return { pantry: { ...line.frozen.pantry }, recipes: { ...line.frozen.recipes } };
     const pantry = {}, recipes = {};
     const qty = Number(line.quantity) || 0;
     if (!(qty > 0)) return { pantry, recipes };
@@ -102,6 +103,7 @@ export function explodeSale(line, ctx) {
 
 // פחת כצריכה: מוצר חומרי גלם לפי כמות (יחידות הקנייה), מתכון שהוכן נפרש לחומרי הגלם שלו
 export function explodeWaste(log, ctx) {
+    if (log.frozen) return { pantry: { ...log.frozen.pantry }, recipes: { ...log.frozen.recipes } };
     const pantry = {}, recipes = {};
     const qty = Number(log.qty) || 0;
     if (!(qty > 0)) return { pantry, recipes };
@@ -119,6 +121,31 @@ export function explodeWaste(log, ctx) {
     } else if (row.unit_type === "unit") addUnits(pantry, row.id, qty);
     else addUnits(pantry, row.id, log.unit === "g" || log.unit === "ml" ? qty / 1000 : qty);
     return { pantry, recipes };
+}
+
+export const saleKey = (l) => `${l.report_date}|${l.source_type}|${l.source_id}|${l.line_type}`;
+
+// אילו שורות משתנות אם מוחקים מנה (dishId) או מתכון (recipeId). מחזיר אותן עם הצריכה "קפואה" כמו שהיא לפני המחיקה
+export function freezeAffected(salesLines, wasteLogs, ctx, { dishId = null, recipeId = null } = {}) {
+    const after = { ...ctx, dishes: new Map(ctx.dishes), dishItems: new Map(ctx.dishItems), recipes: new Map(ctx.recipes), recipeItems: new Map(ctx.recipeItems) };
+    if (dishId != null) { after.dishes.delete(dishId); after.dishItems.delete(dishId); }
+    if (recipeId != null) { after.recipes.delete(recipeId); after.recipeItems.delete(recipeId); }
+    const same = (a, b) => JSON.stringify(a.pantry) === JSON.stringify(b.pantry);
+    const sales = [], waste = [];
+    for (const l of salesLines || []) {
+        if (l.frozen) continue;
+        const before = explodeSale(l, ctx);
+        const deletedDish = dishId != null && l.source_type === "dish" && l.source_id === dishId;
+        if (!deletedDish && same(before, explodeSale(l, after))) continue;
+        const price = deletedDish ? Number((ctx.dishes.get(dishId) || {}).price_before_vat) : 0;
+        sales.push({ ...l, frozen: before, ...(price > 0 ? { unit_revenue: price } : {}) });
+    }
+    for (const w of wasteLogs || []) {
+        if (w.frozen) continue;
+        const before = explodeWaste(w, ctx);
+        if (!same(before, explodeWaste(w, after))) waste.push({ ...w, frozen: before });
+    }
+    return { sales, waste };
 }
 
 // כל אירועי הצריכה: [{ date, kind: "sale"|"waste", type, pantry, recipes, line }] ממוינים לפי תאריך
@@ -175,11 +202,20 @@ export function gapReport({ from, to, products, counts, purchases, events, sales
         const price = Number(p.price) || 0;
         rows.push({ id: p.id, name: p.name, unit_type: p.unit_type, start: start.count_date, end: end.count_date, actual, sales, waste, theoretical, gap: round3(actual - theoretical), actualCost: round2(actual * price), theoreticalCost: round2(theoretical * price), gapValue: round2((actual - theoretical) * price) });
     }
+    // ההכנסה נספרת באותה תקופה כמו העלות: לפי תאריכי הספירות ששימשו ברוב המוצרים, ולא לפי מה שהוקלד
+    const common = (key, fallback) => {
+        const n = new Map();
+        for (const r of rows) n.set(r[key], (n.get(r[key]) || 0) + 1);
+        const best = [...n].sort((a, b) => b[1] - a[1] || String(b[0]).localeCompare(String(a[0])))[0];
+        return best ? best[0] : fallback;
+    };
+    const period = { from: common("start", from), to: common("end", to) };
     let revenue = 0, unpricedUnits = 0;
     for (const l of salesLines) {
-        if (l.line_type !== "sold" || l.report_date <= from || l.report_date > to) continue;
+        if (l.line_type !== "sold" || l.report_date <= period.from || l.report_date > period.to) continue;
         const d = l.source_type === "dish" ? dishes.get(l.source_id) : null;
-        if (d && Number(d.price_before_vat) > 0) revenue += (Number(l.quantity) || 0) * Number(d.price_before_vat);
+        const price = d ? Number(d.price_before_vat) : Number(l.unit_revenue);
+        if (price > 0) revenue += (Number(l.quantity) || 0) * price;
         else unpricedUnits += 1;
     }
     const totals = {
@@ -191,7 +227,7 @@ export function gapReport({ from, to, products, counts, purchases, events, sales
     totals.actualPct = revenue > 0 ? round2((totals.actualCost / revenue) * 100) : null;
     totals.theoreticalPct = revenue > 0 ? round2((totals.theoreticalCost / revenue) * 100) : null;
     rows.sort((a, b) => Math.abs(b.gapValue) - Math.abs(a.gapValue));
-    return { rows, missing, totals };
+    return { rows, missing, totals, period };
 }
 
 // ---- CSV: תאריך,שם מנה,כמות[,סוג] ----

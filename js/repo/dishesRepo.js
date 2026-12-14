@@ -1,6 +1,7 @@
 // לוגיקת מנות - תרגום מדויק של _resolve_dish_items / _parse_dish_payload / add_dish / update_dish / delete_dish.
 import { dbGetAll, dbGet, dbPut, dbDelete, dbGetByIndex, dbDeleteWhere, dbAtomic, txReplaceChildren } from "../db.js";
-import { pricePerGram, itemCost as calcItemCost, computeDishPricing, isCountItem } from "../formulas.js";
+import { pricePerGram, itemCost as calcItemCost, computeDishPricing, isCountItem, lacksWeight, noWeightMessage } from "../formulas.js";
+import { freezeBeforeDelete } from "./salesRepo.js";
 import { dishLineRow, dishLineEligible } from "../yieldKb.js";
 import { dealPrices, withDeal } from "../deals.js";
 
@@ -8,7 +9,7 @@ export async function listDishesWithItems() {
     const dishes = await dbGetAll("dishes");
     const out = [];
     // מנה עם מתכון טיוטה: העלות חלקית (חסרים רכיבים). מחושב בכל הצגה, ולכן הסימון נעלם לבד כשהמתכון מושלם
-    const drafts = new Set((await dbGetAll("recipes")).filter((r) => r.status === "draft").map((r) => r.id));
+    const drafts = new Set((await dbGetAll("recipes")).filter((r) => r.status === "draft" || lacksWeight(r)).map((r) => r.id));
     for (const d of dishes) {
         const items = await dbGetByIndex("dishItems", "dish_id", d.id);
         out.push({ ...d, items, partial: items.some((i) => i.source_type === "recipe" && drafts.has(i.source_id)) });
@@ -78,6 +79,11 @@ export async function saveDish(existingId, data) {
         const clash = prevName === key ? null : (await dbGetAll("dishes")).find((d) => d.id !== existingId && String(d.name || "").trim().toLowerCase() === key);
         if (clash) throw new Error("כבר קיימת מנה בשם הזה. שנה את השם או ערוך את הקיימת.");
     }
+    for (const it of clean.items) {
+        if (it.source_type !== "recipe") continue;
+        const r = await dbGet("recipes", parseInt(it.source_id, 10));
+        if (lacksWeight(r)) throw new Error(noWeightMessage(r.name));
+    }
     const { resolved, totalCost } = await resolveDishItems(clean.items);
     const pricing = computeDishPricing(totalCost, clean.selling_price, clean.vat_pct);
 
@@ -101,6 +107,7 @@ export async function saveDish(existingId, data) {
 }
 
 export async function deleteDish(id) {
+    await freezeBeforeDelete({ dishId: id }); // מכירות שכבר דווחו ממשיכות להוריד מלאי ולהיספר בהכנסה
     await dbDeleteWhere("dishItems", "dish_id", id);
     await dbDelete("dishes", id);
 }

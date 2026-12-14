@@ -784,6 +784,7 @@ function openInvoiceModal(existing, suppliers, pantryItems, container) {
         const latestInv = new Map();
         for (const inv of await listInvoicesWithItems()) {
             if (existing && inv.id === existing.id) continue;
+            if (inv.document_type === "credit") continue; // זיכוי לא קובע מחיר, ולכן לא חוסם עדכון מחשבונית
             for (const li of inv.items) if (li.pantry_item_id && (inv.invoice_date || "") > (latestInv.get(li.pantry_item_id) || "")) latestInv.set(li.pantry_item_id, inv.invoice_date || "");
         }
         for (const row of box.querySelectorAll(".item-row-inputs")) {

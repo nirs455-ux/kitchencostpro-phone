@@ -198,6 +198,7 @@ export async function deleteInvoice(id) {
     const inv = await dbGet("invoices", id);
     if (!inv) return;
     await dbPut("invoices", { ...inv, deleted_at: new Date().toISOString() });
+    if (!inv.deleted_at) await repriceAfter(inv, false);
 }
 
 export async function restoreInvoice(id) {
@@ -205,6 +206,38 @@ export async function restoreInvoice(id) {
     if (!inv) return;
     const { deleted_at, ...rest } = inv;
     await dbPut("invoices", rest);
+    if (deleted_at) await repriceAfter(rest, true);
+}
+
+// חשבונית שנמחקה: מחיר שהגיע ממנה חוזר לקנייה האחרונה שנשארה. שוחזרה: אם היא שוב האחרונה, המחיר שלה חוזר.
+// מחיר שנקבע ביד (שונה מזה של החשבונית) לא נוגעים בו, ואם לא נשארה קנייה אחרת המחיר נשאר
+async function repriceAfter(inv, restored) {
+    if (inv.document_type === "credit") return;
+    const series = await priceSeries();
+    const near = (a, b) => Math.abs(a - b) <= Math.max(0.005, b * 0.0001);
+    for (const it of await dbGetByIndex("invoiceItems", "invoice_id", inv.id)) {
+        if (!it.pantry_item_id || !(it.unit_price > 0)) continue;
+        const own = it.unit_price / (it.stock_factor || 1);
+        const p = await dbGet("pantryItems", it.pantry_item_id);
+        if (!p) continue;
+        const all = series.get(it.pantry_item_id) || [];
+        const sid = Number(inv.supplier_id);
+        const entry = (p.suppliers || []).find((s) => Number(s.supplier_id) === sid);
+        const list = entry ? all.filter((x) => x.supplier_id === sid) : all;
+        const current = entry ? Number(entry.price) : Number(p.price);
+        let next = null;
+        if (!restored) {
+            if (!near(current, own) || !list.length) continue;
+            next = list[list.length - 1].price;
+        } else {
+            const last = list[list.length - 1], prev = list[list.length - 2];
+            if (!last || last.invoice_id !== inv.id || (prev && !near(current, prev.price))) continue;
+            next = last.price;
+        }
+        if (entry) { entry.price = next; p.price = p.suppliers.reduce((n, s) => n + Number(s.price), 0) / p.suppliers.length; }
+        else { p.price = next; delete p.suppliers; }
+        await dbPut("pantryItems", p);
+    }
 }
 
 // מחיקה סופית (מהפח)
@@ -252,7 +285,7 @@ async function priceSeries() {
         const inv = invById[it.invoice_id];
         if (!inv) continue;
         const list = series.get(it.pantry_item_id) || [];
-        list.push({ date: inv.invoice_date || "", invoice_id: inv.id, price: it.unit_price / (it.stock_factor || 1) });
+        list.push({ date: inv.invoice_date || "", invoice_id: inv.id, supplier_id: Number(inv.supplier_id), price: it.unit_price / (it.stock_factor || 1) });
         series.set(it.pantry_item_id, list);
     }
     for (const list of series.values()) list.sort((a, b) => a.date.localeCompare(b.date) || a.invoice_id - b.invoice_id);

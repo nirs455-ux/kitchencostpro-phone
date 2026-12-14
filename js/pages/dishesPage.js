@@ -5,7 +5,7 @@ import { listAllPantryItems } from "../repo/pantryRepo.js";
 import { dbGetAll } from "../db.js";
 import { dealPrices, withDeal } from "../deals.js";
 import { NON_FOOD_CATEGORIES } from "../constants.js";
-import { pricePerGram, itemCost as calcItemCost, computeDishPricing, isCountItem } from "../formulas.js";
+import { pricePerGram, itemCost as calcItemCost, computeDishPricing, isCountItem, lacksWeight } from "../formulas.js";
 import { textToGrams, gramsToKgText, describeQty, qtyWarning, textToCount, countToText, describeCount, countWarning, isGramMode } from "../qty.js";
 import { bindPickerButton, refreshPickerButton, resetPickerMemory } from "./ingredientPicker.js";
 import { attachBulk } from "../bulkSelect.js";
@@ -28,7 +28,7 @@ async function allSources() {
     }
     const recipes = await dbGetAll("recipes");
     for (const r of recipes.sort((a, b) => a.name.localeCompare(b.name, "he"))) {
-        const partial = r.status === "draft"; // טיוטה אפשר להוסיף למנה, מסומנת "חלקי"
+        const partial = r.status === "draft" || lacksWeight(r); // טיוטה אפשר להוסיף למנה, מסומנת "חלקי"
         out.push({ source_type: "recipe", source_id: r.id, partial, name: `📖 ${r.name}${partial ? " (חלקי)" : ""}`, plainName: r.name, indent: false, ppgSource: null, recipeCostPerGram: r.cost_per_gram, category: r.category || "מתכונים", subcategory: "" });
     }
     return out;
@@ -162,7 +162,7 @@ async function openDishModal(existing, container) {
             </div>
             <div class="error-msg"></div>
         </div>
-        <div class="pg-foot"><div class="hint-warn" id="dish-partial" style="display:none;">עלות חלקית, חסרים רכיבים במתכון. אל תסתמך על אחוז העלות והרווח.</div><div class="pg-sum"><span>עלות המנה</span><b id="cost-display">${cur()}0.00</b></div>
+        <div class="pg-foot"><div class="hint-warn" id="dish-partial" style="display:none;">עלות חלקית, במתכון חסרים רכיבים או משקל סופי. אל תסתמך על אחוז העלות והרווח.</div><div class="pg-sum"><span>עלות המנה</span><b id="cost-display">${cur()}0.00</b></div>
             <div class="pg-sum"><span>מחיר כולל מע"מ</span><b id="sell-display">—</b></div>
             <button type="button" class="btn btn-primary btn-block" id="btn-save">שמירת מנה</button></div>
     `, { page: true });

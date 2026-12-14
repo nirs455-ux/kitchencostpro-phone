@@ -1,5 +1,6 @@
 // רישום פחת. כל רישום שומר תמונת מצב של השם והעלות בזמן הרישום (כך שינוי מחיר אחר כך לא משנה היסטוריה).
 import { dbGetAll, dbGet, dbPut, dbDelete } from "../db.js";
+import { lacksWeight, noWeightMessage } from "../formulas.js";
 import { pantryWasteCost, recipeWasteCost, REASON_LABEL, WASTE_UNITS } from "../waste.js";
 
 const todayIso = () => {
@@ -19,6 +20,7 @@ export async function addWaste(data) {
     if (data.source_type === "recipe") {
         const r = await dbGet("recipes", id);
         if (!r) throw new Error("המתכון לא נמצא");
+        if (lacksWeight(r)) throw new Error(noWeightMessage(r.name));
         name = r.name; cost = recipeWasteCost(r, qty, data.unit); unitType = "recipe";
     } else {
         const p = await dbGet("pantryItems", id);

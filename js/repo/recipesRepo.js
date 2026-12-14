@@ -1,7 +1,8 @@
 // לוגיקת מתכונים - תרגום מדויק של _resolve_recipe_items / add_recipe / update_recipe / delete_recipe.
 import { dbGetAll, dbGet, dbPut, dbDelete, dbGetByIndex, dbDeleteWhere, dbAtomic, txReplaceChildren } from "../db.js";
 import { ensureRecipeCategory } from "./recipeCategories.js";
-import { pricePerGram, itemCost as calcItemCost, recipeCostPerGram, effectivePrice, isCountItem } from "../formulas.js";
+import { pricePerGram, itemCost as calcItemCost, recipeCostPerGram, effectivePrice, isCountItem, lacksWeight, noWeightMessage } from "../formulas.js";
+import { freezeBeforeDelete } from "./salesRepo.js";
 import { ensureEggDefaults } from "./pantryRepo.js";
 import { rowForLine } from "../yieldKb.js";
 import { dealPrices, withDeal } from "../deals.js";
@@ -148,6 +149,11 @@ export async function saveRecipe(existingId, data) {
         if (clash) throw new Error("כבר קיים מתכון בשם הזה. שנה את השם או ערוך את הקיים.");
     }
 
+    for (const it of items) {
+        if (it.sub_recipe_id == null || it.sub_recipe_id === "") continue;
+        const sub = await dbGet("recipes", parseInt(it.sub_recipe_id, 10));
+        if (lacksWeight(sub)) throw new Error(noWeightMessage(sub.name));
+    }
     const { resolved, totalCost, rawWeight } = await resolveRecipeItems(items, { selfId: existingId });
     const { finalWeight, isAutoWeight } = computeWeight(data.final_weight, rawWeight);
     const costPerGram = recipeCostPerGram(totalCost, finalWeight);
@@ -213,6 +219,7 @@ export async function recipeDishCount(id) {
 
 export async function deleteRecipe(id) {
     // מתכון שנמחק ומשמש כתת-מתכון: השורה אצל המתכון המשתמש נשארת כ"נמחק" (אדום) עם העלות האחרונה
+    await freezeBeforeDelete({ recipeId: id });
     await dbDeleteWhere("recipeItems", "recipe_id", id);
     await dbDelete("recipes", id);
 }

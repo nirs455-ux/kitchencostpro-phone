@@ -81,7 +81,20 @@ export function planPantryMerge(keepId, dropId, data) {
         } else addPut("inventoryCounts", { ...c, pantry_item_id: keepId });
     }
 
-    for (const w of data.wasteLogs || []) if (w.source_type !== "recipe" && sameId(w.source_id, dropId)) addPut("wasteLogs", { ...w, source_id: keepId, name: keep.name });
+    // צריכה שנשמרה לפני מחיקת מנה או מתכון (frozen) מפנה למזהה המוצר, ולכן עוברת גם היא
+    const remap = (row) => {
+        const f = row.frozen;
+        if (!f || !f.pantry || !(dropId in f.pantry)) return null;
+        const pantry = { ...f.pantry, [keepId]: (f.pantry[keepId] || 0) + f.pantry[dropId] };
+        delete pantry[dropId];
+        return { ...row, frozen: { ...f, pantry } };
+    };
+    for (const l of data.salesLines || []) { const r = remap(l); if (r) addPut("salesLines", r); }
+    for (const w of data.wasteLogs || []) {
+        const moved = w.source_type !== "recipe" && sameId(w.source_id, dropId) ? { ...w, source_id: keepId, name: keep.name } : w;
+        const next = remap(moved) || moved;
+        if (next !== w) addPut("wasteLogs", next);
+    }
 
     // סרוויסים: שורות של הנמחק עוברות לנשאר, ואם יש לנשאר שורה באותו סרוויס, הכמויות מתחברות
     for (const log of data.serviceLogs || []) {
@@ -156,9 +169,10 @@ export async function mergePantryItems(keepId, dropId) {
     const [pantryItems, recipeItems, dishItems, invoiceItems, inventoryCounts, wasteLogs, suppliers] = await Promise.all(
         ["pantryItems", "recipeItems", "dishItems", "invoiceItems", "inventoryCounts", "wasteLogs", "suppliers"].map((s) => dbGetAll(s)));
     const serviceLogs = await dbGetAll("serviceLogs");
+    const salesLines = await dbGetAll("salesLines");
     const settings = {};
     for (const k of SETTING_KEYS) { const r = await dbGet("settings", k); if (r && r.value != null) settings[k] = r.value; }
-    const plan = planPantryMerge(keepId, dropId, { pantryItems, recipeItems, dishItems, invoiceItems, inventoryCounts, wasteLogs, suppliers, serviceLogs, settings });
+    const plan = planPantryMerge(keepId, dropId, { pantryItems, recipeItems, dishItems, invoiceItems, inventoryCounts, wasteLogs, suppliers, serviceLogs, salesLines, settings });
     const stores = [...new Set([...Object.keys(plan.put), ...Object.keys(plan.del), "settings"])];
     await dbAtomic(stores, (t) => {
         for (const [s, rows] of Object.entries(plan.put)) for (const r of rows) t.objectStore(s).put(r);
