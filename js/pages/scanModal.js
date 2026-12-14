@@ -5,6 +5,7 @@ import { listSuppliers, addSupplier } from "../repo/suppliersRepo.js";
 import { CATEGORY_GROUPS, UNIT_TYPES, UNIT_TYPE_LABELS } from "../constants.js";
 import { h, openModal, closeModal, toast, escapeHtml, info, busy, attemptClose, cur } from "../ui.js";
 import { compressImage } from "../imageUtil.js";
+import { openBoxesTrial } from "./invoiceBoxesModal.js";
 import { addToQueue } from "../repo/scanQueue.js";
 import { FILE_ACCEPT, DOC_ACCEPT } from "../filePrep.js";
 import { driveButtonHtml, pickFromDrive, warmDrivePicker, ONEDRIVE_LOGO } from "../cloud/drivePicker.js";
@@ -52,6 +53,8 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
             <input type="file" id="scan-file-camera" accept="image/*" capture="environment" style="display:none">
             <input type="file" id="scan-file-gallery" accept="image/*" style="display:none">
             <input type="file" id="scan-file-any" accept="${DOC_ACCEPT}" style="display:none">
+            <button type="button" class="btn btn-secondary btn-small" id="btn-boxes" style="margin-top:8px;">🧪 ניסוי: עריכה על החשבונית</button>
+            <input type="file" id="scan-file-boxes" accept="image/*" style="display:none">
             <div class="error-msg"></div>
         </div>
         <div id="scan-loading" style="display:none;text-align:center;padding:24px;color:#666;">קורא את החשבונית...</div>
@@ -136,6 +139,9 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
 
     overlay.querySelector("#btn-pick-camera").onclick = () => openInAppCamera();
     overlay.querySelector("#btn-pick-gallery").onclick = () => overlay.querySelector("#scan-file-gallery").click();
+    const boxesInput = overlay.querySelector("#scan-file-boxes");
+    overlay.querySelector("#btn-boxes").onclick = () => boxesInput.click();
+    boxesInput.addEventListener("change", (e) => { e.stopPropagation(); if (boxesInput.files[0]) openBoxesTrial(boxesInput.files[0]); });
     overlay.querySelector("#btn-pick-any").onclick = () => overlay.querySelector("#scan-file-any").click();
 
     // מצלמה בתוך האפליקציה (מבקשת הרשאה בעצמה). אם היא לא זמינה/נדחתה - חוזרים לשיטת הקלט הרגילה.
