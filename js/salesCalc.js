@@ -9,6 +9,19 @@ import { rowForLine, dishLineRow } from "./yieldKb.js";
 export const SALES_LINE_TYPES = ["sold", "staff_meal", "cancelled_returned", "cancelled_consumed"];
 export const SALES_LINE_LABELS = { sold: "נמכר", staff_meal: "ארוחת צוות", cancelled_returned: "בוטל - חזר למלאי", cancelled_consumed: "בוטל - נצרך/נזרק" };
 // שורות שצורכות חומר גלם. "בוטל - חזר למלאי" לא צורך כלום.
+// דף המכירות היומי: מנה וליד כל אחת כמות. ריק או 0 מדולגים, ערך לא תקין מוחזר ב-bad
+export function dayLines(dishes, values) {
+    const lines = [], bad = [];
+    for (const d of dishes) {
+        const raw = String(values[d.id] ?? "").trim().replace(",", ".");
+        if (!raw) continue;
+        const q = Number(raw);
+        if (!Number.isFinite(q) || q < 0) { bad.push(d.name); continue; }
+        if (q > 0) lines.push({ source_type: "dish", source_id: d.id, name: d.name, quantity: q, line_type: "sold" });
+    }
+    return { lines, bad };
+}
+
 export const CONSUMING_TYPES = new Set(["sold", "staff_meal", "cancelled_consumed"]);
 
 const round3 = (n) => Math.round((Number(n) || 0) * 1000) / 1000;

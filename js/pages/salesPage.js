@@ -1,6 +1,7 @@
 // מכירות ודוח סטיות (בתוך דף המנות): מזינים מה נמכר, והאפליקציה מפרקת לחומרי גלם ומשווה לספירת המלאי: עלות מזון בפועל מול תיאורטית.
 import { openModal, closeModal, confirmDialog, toast, escapeHtml, money, info, busy } from "../ui.js";
 import { dbGetAll } from "../db.js";
+import { dayLines } from "../salesCalc.js";
 import { addSalesReport, listSalesLines, deleteSalesLine, parseCsvForDishes, importSalesLines, buildGapReport, todayIso, SALES_LINE_TYPES, SALES_LINE_LABELS } from "../repo/salesRepo.js";
 import { listRow, groupsEl } from "./listKit.js";
 
@@ -19,7 +20,13 @@ export async function renderSalesTab(container) {
         ${dishes.length || recipes.length ? `
         <div class="card">
             <div class="field"><label>תאריך</label><input type="date" id="sl-date" value="${todayIso()}"></div>
-            <div class="field"><label>מנה</label><select id="sl-item"><option value="">בחר מנה...</option>
+            ${dishes.map((d) => `<label class="card-row" style="padding:6px 0;gap:8px;align-items:center;border-bottom:1px solid var(--border,#0001);"><span style="flex:1;min-width:0;">${escapeHtml(d.name)}</span><input type="text" inputmode="decimal" data-day="${d.id}" placeholder="0" style="width:80px;text-align:center;"></label>`).join("")}
+            ${dishes.length ? `<div class="error-msg" id="sl-day-err"></div>
+            <button type="button" class="btn btn-primary btn-block" id="sl-day-save" style="margin-top:10px;">שמירה</button>` : ""}
+        </div>
+        <details class="card">
+            <summary>הזנה אחרת: צוות, ביטול או מתכון</summary>
+            <div class="field" style="margin-top:8px;"><label>מנה</label><select id="sl-item"><option value="">בחר מנה...</option>
                 ${dishes.length ? `<optgroup label="מנות">${dishes.map((d) => `<option value="dish:${d.id}">${escapeHtml(d.name)}</option>`).join("")}</optgroup>` : ""}
                 ${recipes.length ? `<optgroup label="מתכון שנמכר ישירות (בגרם)">${recipes.map((r) => `<option value="recipe:${r.id}">${escapeHtml(r.name)}</option>`).join("")}</optgroup>` : ""}</select></div>
             <div class="form-row">
@@ -28,9 +35,10 @@ export async function renderSalesTab(container) {
             </div>
             <button type="button" class="btn btn-secondary btn-block" id="sl-add">＋ הוסף שורה</button>
             <div class="error-msg" id="sl-err"></div>
-        </div>
-        <div id="sl-pending"></div>
-        <div class="btn-row"><button type="button" class="btn btn-primary" id="sl-save" disabled>שמירת דוח מכירות</button><button type="button" class="btn btn-secondary" id="sl-csv">ייבוא מקובץ CSV</button></div>
+            <div id="sl-pending"></div>
+            <button type="button" class="btn btn-primary btn-block" id="sl-save" disabled style="margin-top:8px;">שמירת דוח מכירות</button>
+        </details>
+        <div class="btn-row"><button type="button" class="btn btn-secondary" id="sl-csv">ייבוא מקובץ CSV</button></div>
         ` : '<div class="empty-state">כדי לדווח מכירות צריך קודם להוסיף מנות בלשונית "מנות".</div>'}
         <div class="card-title" style="margin:14px 4px 6px;">היסטוריה ${info("שורות שדווחו. מחיקה של שורה מחזירה את הצריכה שלה למלאי התיאורטי. 'בוטל - חזר למלאי' לא צורך חומר גלם.")}</div>
         <div id="sl-history"></div>`;
@@ -67,6 +75,24 @@ export async function renderSalesTab(container) {
                 toast(`נשמרו ${n} שורות`);
                 renderSalesTab(container);
             } catch (e) { err2.textContent = e.message; err2.style.display = "block"; }
+        });
+        const daySave = container.querySelector("#sl-day-save");
+        if (daySave) daySave.onclick = busy(async () => {
+            const box = container.querySelector("#sl-day-err");
+            const fail = (msg) => { box.textContent = msg; box.style.display = "block"; };
+            box.style.display = "none";
+            const date = container.querySelector("#sl-date").value;
+            const values = Object.fromEntries([...container.querySelectorAll("[data-day]")].map((i) => [i.dataset.day, i.value]));
+            const { lines: day, bad } = dayLines(dishes, values);
+            if (bad.length) return fail(`כמות לא תקינה: ${bad.join(", ")}`);
+            if (!day.length) return fail("הקלד כמות ליד מנה אחת לפחות.");
+            const has = (await listSalesLines()).some((l) => l.report_date === date && l.line_type === "sold");
+            if (has && !(await confirmDialog("כבר נשמרו מכירות לתאריך הזה. להוסיף עליהן?"))) return;
+            try {
+                const n = await addSalesReport(date, day);
+                toast(`נשמרו ${n} שורות`);
+                renderSalesTab(container);
+            } catch (e) { fail(e.message); }
         });
         container.querySelector("#sl-csv").onclick = () => openCsvModal(() => renderSalesTab(container));
     }
