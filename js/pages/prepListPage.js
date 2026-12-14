@@ -2,7 +2,7 @@
 import { toast, escapeHtml, info, confirmDialog, openModal, closeModal } from "../ui.js";
 import { parseLines, rollDay, linesToSend } from "../prepList.js";
 import { getPrepLists, savePrepLists, readPrepFile } from "../repo/prepListRepo.js";
-import { checklistText, checklistHtml, checklistSource, translatedChecklistText } from "../prepChecklist.js";
+import { checklistText, checklistHtml, checklistSource, translatedChecklistText, allListsHtml, listsCsv } from "../prepChecklist.js";
 import { SHARE_LANG_LIST } from "../recipeImage.js";
 import { translateRecipeTexts } from "../repo/translateRepo.js";
 import { getSetting, setSetting } from "../repo/settingsRepo.js";
@@ -47,6 +47,10 @@ export async function renderPrepLists(container, onBack) {
         </div>
         <div class="card">
             <div class="btn-row"><button type="button" class="btn btn-primary btn-small" id="pl-wa">📤 שלח בוואטסאפ</button><select id="pl-lang" class="btn-small" aria-label="שפה">${SHARE_LANG_LIST.map(([c, , n]) => `<option value="${c}">${n}</option>`).join("")}<option value="__other__">אחר...</option></select><input type="text" id="pl-lang-other" class="btn-small" style="display:none;width:9em;" placeholder="שפה" aria-label="שפה"><button type="button" class="btn btn-secondary btn-small" id="pl-print">🖨️ הדפס צ'ק ליסט</button></div>
+        </div>
+        <div class="card">
+            <div class="card-title" style="margin:0 0 6px;">כל הרשימות יחד</div>
+            <div class="btn-row"><button type="button" class="btn btn-secondary btn-small" id="pl-csv">📊 ייצוא לאקסל</button><button type="button" class="btn btn-secondary btn-small" id="pl-print-all">🖨️ הדפסת הכל</button></div>
         </div>` : `<div class="card"><button type="button" class="btn btn-primary btn-block" id="pl-new">＋ רשימה חדשה</button></div>`}`;
 
     const $ = (s) => container.querySelector(s);
@@ -107,10 +111,30 @@ export async function renderPrepLists(container, onBack) {
         }
         if (!window.open(whatsappUrl(text), "_blank")) toast("הדפדפן חסם את פתיחת הדף. אפשר חלונות קופצים לאתר ונסה שוב.");
     };
-    $("#pl-print").onclick = () => {
-        const url = URL.createObjectURL(new Blob([checklistHtml({ title: list.name, date: today }, linesToSend(list))], { type: "text/html;charset=utf-8" }));
+    const openPrint = (html) => {
+        const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
         if (!window.open(url, "_blank")) toast("הדפדפן חסם את פתיחת הדף. אפשר חלונות קופצים לאתר ונסה שוב.");
         setTimeout(() => URL.revokeObjectURL(url), 120000);
+    };
+    $("#pl-print").onclick = () => openPrint(checklistHtml({ title: list.name, date: today }, linesToSend(list)));
+    // רשימה בלי שורות לשליחה לא נכנסת לקובץ המרוכז
+    const groups = () => lists.map((l) => ({ title: l.name, lines: linesToSend(l) })).filter((g) => g.lines.length);
+    $("#pl-print-all").onclick = () => {
+        const g = groups();
+        if (!g.length) { toast("הרשימה ריקה"); return; }
+        openPrint(allListsHtml(g, today));
+    };
+    $("#pl-csv").onclick = () => {
+        const g = groups();
+        if (!g.length) { toast("הרשימה ריקה"); return; }
+        const url = URL.createObjectURL(new Blob([listsCsv(g)], { type: "text/csv;charset=utf-8" }));
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `הכנות-${today}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
     };
 }
 
