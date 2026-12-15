@@ -1,4 +1,4 @@
-const CACHE_NAME = "kcp-v221";
+const CACHE_NAME = "kcp-v222";
 const NET_TIMEOUT_MS = 4000;
 const ASSETS = [
     "./",
@@ -142,6 +142,8 @@ const ASSETS = [
     "./js/pages/upcomingOrderPage.js",
     "./js/pages/invoiceBoxesModal.js",
     "./js/invoiceBoxes.js",
+    "./js/imageOrient.js",
+    "./js/imageRotate.js",
     "./js/restaurants.js",
     "./js/restaurantDb.js",
     "./js/pages/restaurantPicker.js",

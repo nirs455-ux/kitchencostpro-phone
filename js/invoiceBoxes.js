@@ -3,7 +3,7 @@ export const BOXES_PROMPT = `This is a photo of a supplier invoice. Return JSON 
 {"fields":[{"row":0,"field":"supplier","value":"...","box_2d":[ymin,xmin,ymax,xmax]}]}
 "field" is one of: supplier, date, number, total (header fields, row 0), or name, quantity, unit_price, line_total (product lines, row 1,2,3... from top to bottom).
 "value" is the exact printed text. "box_2d" is the tight box around that printed value, normalized 0-1000 relative to the image.
-Include every product line. If a line has a discount, line_total is the final amount of that line.`;
+Include every product line. "quantity" is the number that is multiplied by the price to get the line total: when a line is billed by weight, it is the weight, not the count of pieces or boxes. If a line has a discount, line_total is the final amount of that line, and unit_price is the price after the discount when it is printed.`;
 
 const FIELDS = ["supplier", "date", "number", "total", "name", "quantity", "unit_price", "line_total"];
 const clamp = (n) => Math.max(0, Math.min(1000, n));

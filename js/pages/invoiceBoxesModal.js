@@ -3,13 +3,11 @@ import { openModal, closeModal, escapeHtml } from "../ui.js";
 import { getAgentKey } from "../agent.js";
 import { geminiFetch } from "../repo/gemini.js";
 import { prepareParts } from "../filePrep.js";
-import { compressImage } from "../imageUtil.js";
 import { BOXES_PROMPT, parseBoxes } from "../invoiceBoxes.js";
 
 const LABEL = { supplier: "ספק", date: "תאריך", number: "מספר חשבונית", total: "סה\"כ", name: "שם", quantity: "כמות", unit_price: "מחיר", line_total: "סה\"כ שורה" };
 
-async function readBoxes(file) {
-    const prepared = await prepareParts(file, "החשבונית");
+async function readBoxes(prepared) {
     const res = await geminiFetch(await getAgentKey(), { contents: [{ parts: [{ text: BOXES_PROMPT }, ...prepared.parts] }] });
     if (!res || !res.ok) throw new Error(res && res.status === 402 ? "נגמרה המכסה היומית של עוזר ה-AI" : "עוזר ה-AI לא ענה. נסה שוב.");
     const json = await res.json();
@@ -18,8 +16,8 @@ async function readBoxes(file) {
 }
 
 export async function openBoxesTrial(file) {
-    const image = await compressImage(file, { maxSide: 2200 });
-    const url = URL.createObjectURL(image);
+    const prepared = await prepareParts(file, "החשבונית", { maxSide: 2200 });
+    const url = URL.createObjectURL(prepared.attachment); // אותה תמונה (מיושרת) שנשלחה לקריאה
     const overlay = openModal(`
         <h2>ניסוי: עריכה על החשבונית</h2>
         <div class="hint" id="bx-status">קורא את החשבונית...</div>
@@ -36,7 +34,7 @@ export async function openBoxesTrial(file) {
     $("#bx-close").onclick = () => closeModal();
     $("#bx-zoom").onclick = () => { page.style.width = page.style.width === "100%" ? "260%" : "100%"; };
     try {
-        const boxes = await readBoxes(image);
+        const boxes = await readBoxes(prepared);
         if (!overlay.isConnected) return;
         const rows = new Set(boxes.filter((b) => b.row > 0).map((b) => b.row)).size;
         $("#bx-status").textContent = boxes.length ? `זוהו ${rows} שורות. לחץ על מסגרת כדי לראות ולתקן.` : "לא זוהו מיקומים בתמונה הזאת.";

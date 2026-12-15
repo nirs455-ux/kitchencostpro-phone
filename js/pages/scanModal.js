@@ -5,6 +5,7 @@ import { listSuppliers, addSupplier } from "../repo/suppliersRepo.js";
 import { CATEGORY_GROUPS, UNIT_TYPES, UNIT_TYPE_LABELS } from "../constants.js";
 import { h, openModal, closeModal, toast, escapeHtml, info, busy, attemptClose, cur } from "../ui.js";
 import { compressImage } from "../imageUtil.js";
+import { rotateImage } from "../imageRotate.js";
 import { openBoxesTrial } from "./invoiceBoxesModal.js";
 import { addToQueue } from "../repo/scanQueue.js";
 import { FILE_ACCEPT, DOC_ACCEPT } from "../filePrep.js";
@@ -59,6 +60,10 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
         </div>
         <div id="scan-loading" style="display:none;text-align:center;padding:24px;color:#666;">קורא את החשבונית...</div>
         <div id="scan-results" style="display:none;">
+            <div id="scan-rotate" style="display:none;gap:8px;align-items:center;margin-bottom:8px;">
+                <img id="scan-thumb" alt="תמונת החשבונית" style="max-width:96px;max-height:72px;border:1px solid #ddd;border-radius:6px;">
+                <button type="button" class="btn btn-secondary btn-small" id="btn-rotate">🔄 התמונה לא ישרה? סובב וקרא שוב</button>
+            </div>
             <div class="hint-warn" id="scan-skipped" style="display:none;"></div>
             <div class="hint-warn" id="scan-returns" style="display:none;"></div>
             <div class="hint-warn" id="scan-pages" style="display:none;"></div>
@@ -182,9 +187,28 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
 
     const onFileChosen = (e) => processFile(e.target.files[0]);
 
+    const isImage = (f) => !!f && String(f.type || "").startsWith("image/");
+    let thumbUrl = null;
+    const showThumb = () => {
+        const bar = overlay.querySelector("#scan-rotate");
+        if (thumbUrl) URL.revokeObjectURL(thumbUrl);
+        thumbUrl = isImage(scannedAttachment) ? URL.createObjectURL(scannedAttachment) : null;
+        bar.style.display = thumbUrl ? "flex" : "none";
+        if (thumbUrl) overlay.querySelector("#scan-thumb").src = thumbUrl;
+    };
+    // סיבוב ידני: 90 מעלות בכל לחיצה, ואז קריאה מחדש בלי בדיקת כיוון אוטומטית
+    const rotateAndRead = async (source) => {
+        const turned = await rotateImage(source, 90);
+        turned.keepRotation = true;
+        processFile(turned);
+    };
+    overlay.querySelector("#btn-rotate").onclick = () => rotateAndRead(scannedAttachment);
+
     const processFile = async (file) => {
         if (!file) return;
         scannedFile = file;
+        scannedAttachment = null;
+        overlay.querySelector("#scan-results").style.display = "none";
         overlay.querySelector("#scan-upload-area").style.display = "none";
         overlay.querySelector("#scan-loading").style.display = "block";
         overlay.querySelector("#scan-cancel-only").style.display = "none";
@@ -212,6 +236,7 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
             scannedVat = data.vat || null;
             scannedNumber = data.invoice_number || null;
             scannedAttachment = data.attachment || null;
+            showThumb();
             if (data.partial) toast("הקובץ ישן - הקריאה עשויה להיות חלקית, בדוק את השורות");
             if (supplierAware) {
                 if (data.invoice_date) overlay.querySelector("#scan-date").value = data.invoice_date;
@@ -271,6 +296,12 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
                 const rb = h(`<button type="button" class="btn btn-primary btn-block" id="btn-scan-retry" style="margin-top:8px;">🔄 נסה שוב עם אותה תמונה</button>`);
                 el.after(rb);
                 rb.onclick = () => { rb.remove(); processFile(scannedFile); };
+            }
+            // תמונה שלא נקראה: אפשר לסובב ביד ולנסות שוב
+            if (isImage(scannedFile) && !overlay.querySelector("#btn-scan-turn")) {
+                const tb = h(`<button type="button" class="btn btn-secondary btn-block" id="btn-scan-turn" style="margin-top:8px;">🔄 התמונה לא ישרה? סובב וקרא שוב</button>`);
+                el.after(tb);
+                tb.onclick = () => { tb.remove(); overlay.querySelector("#btn-scan-retry")?.remove(); rotateAndRead(scannedFile); };
             }
         }
     };

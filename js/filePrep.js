@@ -36,7 +36,9 @@ export async function prepareParts(file, textLabel = "תוכן המסמך", imag
 
     if (info.kind === "image") {
         const typed = new File([buffer], file.name || "image", { type: info.mime });
-        const small = await compressImage(typed, imageOpts); // אם הדפדפן לא מפענח (למשל HEIC) - נשלח כמו שהוא
+        let small = await compressImage(typed, imageOpts); // אם הדפדפן לא מפענח (למשל HEIC) - נשלח כמו שהוא
+        // תמונה על הצד מיושרת לפני הקריאה (בדפדפן בלבד). קובץ שהמשתמש סובב ביד לא נבדק שוב
+        if (typeof document !== "undefined" && !file.keepRotation) small = await (await import("./imageRotate.js")).uprightImage(small, imageOpts.quality);
         const outBuffer = small === typed ? buffer : await small.arrayBuffer();
         const mime = small === typed ? info.mime : (small.type || "image/jpeg");
         if (outBuffer.byteLength > MAX_INLINE_BYTES) throw new Error("התמונה גדולה מדי. צלם שוב באיכות נמוכה יותר.");
