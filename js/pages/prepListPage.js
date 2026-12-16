@@ -4,6 +4,7 @@ import { parseLines, rollDay, linesToSend } from "../prepList.js";
 import { getPrepLists, savePrepLists, readPrepFile } from "../repo/prepListRepo.js";
 import { checklistText, checklistHtml, checklistSource, translatedChecklistText, allListsHtml, listsCsv } from "../prepChecklist.js";
 import { SHARE_LANG_LIST } from "../recipeImage.js";
+import { hasForeignText } from "../shareLang.js";
 import { translateRecipeTexts } from "../repo/translateRepo.js";
 import { getSetting, setSetting } from "../repo/settingsRepo.js";
 import { getAgentKey } from "../agent.js";
@@ -49,8 +50,8 @@ export async function renderPrepLists(container, onBack) {
             <div class="btn-row"><button type="button" class="btn btn-primary btn-small" id="pl-wa">📤 שלח בוואטסאפ</button><select id="pl-lang" class="btn-small" aria-label="שפה">${SHARE_LANG_LIST.map(([c, , n]) => `<option value="${c}">${n}</option>`).join("")}<option value="__other__">אחר...</option></select><input type="text" id="pl-lang-other" class="btn-small" style="display:none;width:9em;" placeholder="שפה" aria-label="שפה"><button type="button" class="btn btn-secondary btn-small" id="pl-print">🖨️ הדפס צ'ק ליסט</button></div>
         </div>
         <div class="card">
-            <div class="card-title" style="margin:0 0 6px;">כל הרשימות יחד</div>
-            <div class="btn-row"><button type="button" class="btn btn-secondary btn-small" id="pl-csv">📊 ייצוא לאקסל</button><button type="button" class="btn btn-secondary btn-small" id="pl-print-all">🖨️ הדפסת הכל</button></div>
+            <div class="card-title" style="margin:0 0 6px;">לאחד רשימות?</div>
+            <div class="btn-row"><button type="button" class="btn btn-secondary btn-small" id="pl-csv">📊 ייצוא ל-Excel</button><button type="button" class="btn btn-secondary btn-small" id="pl-print-all">🖨️ הדפס הכל</button></div>
         </div>` : `<div class="card"><button type="button" class="btn btn-primary btn-block" id="pl-new">＋ רשימה חדשה</button></div>`}`;
 
     const $ = (s) => container.querySelector(s);
@@ -99,7 +100,7 @@ export async function renderPrepLists(container, onBack) {
         if (!lines.length) { toast("הרשימה ריקה"); return; }
         const head = { title: list.name, date: today };
         let text = checklistText(head, lines);
-        if (langSel.value !== "he") {
+        if (langSel.value !== "he" || hasForeignText([list.name, ...lines.map((l) => l.label)])) {
             const entry = SHARE_LANG_LIST.find((l) => l[0] === langSel.value);
             const langName = entry ? entry[1] : langOther.value.trim();
             if (!langName) { toast("כתוב את שם השפה"); return; }

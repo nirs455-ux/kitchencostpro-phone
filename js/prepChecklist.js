@@ -19,7 +19,7 @@ export function translatedChecklistText(tr, date, lines = []) {
 }
 
 // דף A4 להדפסה: תיבת סימון, משימה, כמות, ועמודה לשם הטבח. משימות שכבר בוצעו מוצגות מסומנות.
-const tableHtml = (lines) => `<table><thead><tr><th>#</th><th>בוצע</th><th>משימה</th><th>כמות</th><th>מי מכין</th></tr></thead><tbody>${lines.map((l, i) => `<tr><td class="n">${i + 1}</td><td class="bx">${l.done ? "✔" : ""}</td><td class="nm">${esc(l.label)}</td><td class="q">${esc(l.qty)}</td><td class="who"></td></tr>`).join("")}</tbody></table>`;
+const tableHtml = (lines) => `<table><thead><tr><th>#</th><th>בוצע</th><th>משימה</th><th>כמות</th><th>אחראי</th></tr></thead><tbody>${lines.map((l, i) => `<tr><td class="n">${i + 1}</td><td class="bx">${l.done ? "✔" : ""}</td><td class="nm">${esc(l.label)}</td><td class="q">${esc(l.qty)}</td><td class="who"></td></tr>`).join("")}</tbody></table>`;
 
 const pageHtml = (title, body) => `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><title>${esc(title)}</title><style>
 @page{size:A4;margin:10mm}
@@ -39,7 +39,7 @@ ${body}
 <script>window.onload=function(){setTimeout(function(){window.print()},300)}</script>
 </body></html>`;
 
-const subHtml = (date, guests) => `<div class="sub">תאריך: ${esc(dateText(date)) || "____________"}${guests ? ` &nbsp; סועדים: ${esc(guests)}` : ""} &nbsp; מסמנים ✔ כשהמשימה הושלמה</div>`;
+const subHtml = (date, guests) => `<div class="sub">תאריך: ${esc(dateText(date)) || "____________"}${guests ? ` &nbsp; סועדים: ${esc(guests)}` : ""} &nbsp; יש לסמן ✔ עם סיום המשימה</div>`;
 
 export function checklistHtml({ title = "", date = "", guests = "" } = {}, lines = []) {
     return pageHtml(title || "הכנות", `<h1>${esc(title || "הכנות")}</h1>${subHtml(date, guests)}\n${tableHtml(lines)}`);

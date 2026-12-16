@@ -25,7 +25,7 @@ export async function renderSalesTab(container) {
             <button type="button" class="btn btn-primary btn-block" id="sl-day-save" style="margin-top:10px;">שמירה</button>` : ""}
         </div>
         <details class="card">
-            <summary>הזנה אחרת: צוות, ביטול או מתכון</summary>
+            <summary>הזנה נוספת: ארוחת צוות, ביטול או מתכון</summary>
             <div class="field" style="margin-top:8px;"><label>מנה</label><select id="sl-item"><option value="">בחר מנה...</option>
                 ${dishes.length ? `<optgroup label="מנות">${dishes.map((d) => `<option value="dish:${d.id}">${escapeHtml(d.name)}</option>`).join("")}</optgroup>` : ""}
                 ${recipes.length ? `<optgroup label="מתכון שנמכר ישירות (בגרם)">${recipes.map((r) => `<option value="recipe:${r.id}">${escapeHtml(r.name)}</option>`).join("")}</optgroup>` : ""}</select></div>
@@ -71,7 +71,7 @@ export async function renderSalesTab(container) {
         saveBtn.onclick = busy(async () => {
             const err2 = container.querySelector("#sl-err");
             const date = container.querySelector("#sl-date").value;
-            if (await countAlreadySaved(pending.map((l) => ({ ...l, report_date: date }))) && !(await confirmDialog("חלק מהמכירות האלה כבר שמורות. לשמור בכל זאת?"))) return;
+            if (await countAlreadySaved(pending.map((l) => ({ ...l, report_date: date }))) && !(await confirmDialog("ערך זה כבר קיים. האם להוסיף?"))) return;
             try {
                 const n = await addSalesReport(date, pending);
                 toast(`נשמרו ${n} שורות`);
@@ -87,9 +87,9 @@ export async function renderSalesTab(container) {
             const values = Object.fromEntries([...container.querySelectorAll("[data-day]")].map((i) => [i.dataset.day, i.value]));
             const { lines: day, bad } = dayLines(dishes, values);
             if (bad.length) return fail(`כמות לא תקינה: ${bad.join(", ")}`);
-            if (!day.length) return fail("הקלד כמות ליד מנה אחת לפחות.");
+            if (!day.length) return fail("יש להזין כמות לפחות למנה אחת.");
             const has = (await listSalesLines()).some((l) => l.report_date === date && l.line_type === "sold");
-            if (has && !(await confirmDialog("כבר נשמרו מכירות לתאריך הזה. להוסיף עליהן?"))) return;
+            if (has && !(await confirmDialog("קיים ערך. האם להוסיף?"))) return;
             try {
                 const n = await addSalesReport(date, day);
                 toast(`נשמרו ${n} שורות`);

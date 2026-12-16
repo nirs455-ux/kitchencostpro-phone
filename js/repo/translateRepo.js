@@ -15,7 +15,7 @@ export function sourceHash(src) {
 }
 
 export function buildTranslatePrompt(langName, src) {
-    return `Translate this restaurant recipe from Hebrew to ${langName}.
+    return `Translate this restaurant recipe to ${langName}. The source text is usually Hebrew but may be in any other language, or mixed.
 Rules: use normal professional kitchen terms (ingredient names as a chef would write them, not literal word-by-word). Keep every number, quantity and temperature exactly as is. Do not add, remove, merge or reorder anything: the output arrays must have exactly the same length and order as the input. Keep a leading "📖" symbol if present. If a text is already in ${langName} or a brand name, keep it. Write in the normal script of ${langName}.
 Also return the headings of the recipe card in ${langName}: "ingredients", "method" (preparation steps), "final" (final weight), "recipe", "pcs" (short word for pieces/units), and "rtl": true only if ${langName} is written right to left.
 Return only JSON: {"name": string, "category": string, "items": [string], "steps": [string], "labels": {"ingredients": string, "method": string, "final": string, "recipe": string, "pcs": string}, "rtl": boolean}

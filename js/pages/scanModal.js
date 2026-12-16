@@ -54,7 +54,7 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
             <input type="file" id="scan-file-camera" accept="image/*" capture="environment" style="display:none">
             <input type="file" id="scan-file-gallery" accept="image/*" style="display:none">
             <input type="file" id="scan-file-any" accept="${DOC_ACCEPT}" style="display:none">
-            <button type="button" class="btn btn-secondary btn-small" id="btn-boxes" style="margin-top:8px;">🧪 ניסוי: עריכה על החשבונית</button>
+            <button type="button" class="btn btn-secondary btn-small" id="btn-boxes" style="margin-top:8px;">🧪 עריכת חשבונית</button>
             <input type="file" id="scan-file-boxes" accept="image/*" style="display:none">
             <div class="error-msg"></div>
         </div>
@@ -62,7 +62,7 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
         <div id="scan-results" style="display:none;">
             <div id="scan-rotate" style="display:none;gap:8px;align-items:center;margin-bottom:8px;">
                 <img id="scan-thumb" alt="תמונת החשבונית" style="max-width:96px;max-height:72px;border:1px solid #ddd;border-radius:6px;">
-                <button type="button" class="btn btn-secondary btn-small" id="btn-rotate">🔄 התמונה לא ישרה? סובב וקרא שוב</button>
+                <button type="button" class="btn btn-secondary btn-small" id="btn-rotate">🔄 סיבוב התמונה וקריאה מחדש</button>
             </div>
             <div class="hint-warn" id="scan-skipped" style="display:none;"></div>
             <div class="hint-warn" id="scan-returns" style="display:none;"></div>
@@ -299,7 +299,7 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
             }
             // תמונה שלא נקראה: אפשר לסובב ביד ולנסות שוב
             if (isImage(scannedFile) && !overlay.querySelector("#btn-scan-turn")) {
-                const tb = h(`<button type="button" class="btn btn-secondary btn-block" id="btn-scan-turn" style="margin-top:8px;">🔄 התמונה לא ישרה? סובב וקרא שוב</button>`);
+                const tb = h(`<button type="button" class="btn btn-secondary btn-block" id="btn-scan-turn" style="margin-top:8px;">🔄 סיבוב התמונה וקריאה מחדש</button>`);
                 el.after(tb);
                 tb.onclick = () => { tb.remove(); overlay.querySelector("#btn-scan-retry")?.remove(); rotateAndRead(scannedFile); };
             }

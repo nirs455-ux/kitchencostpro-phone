@@ -22,6 +22,7 @@ import { deviation, recentAverage, LEVEL_COLOR } from "../menuDeviation.js";
 import { qtyText, orderText, whatsappUrl, mailtoUrl } from "../shareText.js";
 import { checklistText, checklistHtml, checklistSource, translatedChecklistText } from "../prepChecklist.js";
 import { SHARE_LANG_LIST } from "../recipeImage.js";
+import { hasForeignText } from "../shareLang.js";
 import { translateRecipeTexts } from "../repo/translateRepo.js";
 import { getSetting, setSetting } from "../repo/settingsRepo.js";
 import { getAgentKey } from "../agent.js";
@@ -441,7 +442,7 @@ async function renderEvent(container, mode = "all") {
         if (waBtn) waBtn.onclick = async () => {
             const sel = langSel ? langSel.value : "he";
             let text = checklistText(head, taskLines);
-            if (sel !== "he") {
+            if (sel !== "he" || hasForeignText([head.title, ...taskLines.map((l) => l.label)])) {
                 const entry = SHARE_LANG_LIST.find((l) => l[0] === sel);
                 const langName = entry ? entry[1] : langOther.value.trim();
                 if (!langName) { toast("כתוב את שם השפה"); return; }

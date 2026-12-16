@@ -9,7 +9,7 @@ const LABEL = { supplier: "ספק", date: "תאריך", number: "מספר חשב
 
 async function readBoxes(prepared) {
     const res = await geminiFetch(await getAgentKey(), { contents: [{ parts: [{ text: BOXES_PROMPT }, ...prepared.parts] }] });
-    if (!res || !res.ok) throw new Error(res && res.status === 402 ? "נגמרה המכסה היומית של עוזר ה-AI" : "עוזר ה-AI לא ענה. נסה שוב.");
+    if (!res || !res.ok) throw new Error(res && res.status === 402 ? "מכסת השימוש היומית בעוזר ה-AI מוצתה" : "עוזר ה-AI אינו זמין כרגע. יש לנסות שוב.");
     const json = await res.json();
     const parts = (((json.candidates || [])[0] || {}).content || {}).parts || [];
     return parseBoxes(parts.map((p) => p.text || "").join(""));
@@ -19,7 +19,7 @@ export async function openBoxesTrial(file) {
     const prepared = await prepareParts(file, "החשבונית", { maxSide: 2200 });
     const url = URL.createObjectURL(prepared.attachment); // אותה תמונה (מיושרת) שנשלחה לקריאה
     const overlay = openModal(`
-        <h2>ניסוי: עריכה על החשבונית</h2>
+        <h2>עריכת חשבונית</h2>
         <div class="hint" id="bx-status">קורא את החשבונית...</div>
         <div id="bx-edit" style="display:none;gap:6px;align-items:center;margin:6px 0;">
             <b id="bx-label"></b><input type="text" id="bx-value" style="flex:1;min-width:0;">
