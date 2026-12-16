@@ -39,3 +39,10 @@ export async function translateForShare(lang, cacheId, title, lines) {
     const tr = await translateRecipeTexts(await getAgentKey(), asked || "Hebrew", `${cacheId}`, { name: title, category: "", items: lines, steps: [] });
     return { title: tr.name, lines: tr.items, translated: true };
 }
+
+// פותח וואטסאפ. אחרי תרגום (המתנה ל-AI) הדפדפן כבר לא רואה "לחיצה", וחוסם חלון חדש: אז עוברים לקישור באותו חלון (נפתחת אפליקציית וואטסאפ)
+export function openWhatsapp(url) {
+    const w = window.open(url, "_blank");
+    if (!w) window.location.href = url;
+    return true;
+}

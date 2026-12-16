@@ -22,7 +22,7 @@ import { deviation, recentAverage, LEVEL_COLOR } from "../menuDeviation.js";
 import { qtyText, orderText, whatsappUrl, mailtoUrl } from "../shareText.js";
 import { checklistText, checklistHtml, checklistSource, translatedChecklistText } from "../prepChecklist.js";
 import { SHARE_LANG_LIST } from "../recipeImage.js";
-import { hasForeignText } from "../shareLang.js";
+import { hasForeignText, openWhatsapp } from "../shareLang.js";
 import { translateRecipeTexts } from "../repo/translateRepo.js";
 import { getSetting, setSetting } from "../repo/settingsRepo.js";
 import { getAgentKey } from "../agent.js";
@@ -452,7 +452,7 @@ async function renderEvent(container, mode = "all") {
                 catch (e) { toast(e.message || "התרגום נכשל"); return; }
                 finally { waBtn.disabled = false; }
             }
-            if (!window.open(whatsappUrl(text), "_blank")) toast("הדפדפן חסם את פתיחת הדף. אפשר חלונות קופצים לאתר ונסה שוב.");
+            if (!openWhatsapp(whatsappUrl(text))) toast("הדפדפן חסם את פתיחת הדף. אפשר חלונות קופצים לאתר ונסה שוב.");
         };
         resEl.querySelectorAll("[data-copy]").forEach((b) => {
             b.onclick = async () => {
@@ -525,7 +525,7 @@ async function renderEvent(container, mode = "all") {
             setTimeout(() => URL.revokeObjectURL(url), 60000);
             toast("הקובץ נשמר במכשיר");
         };
-        q("#sv-wa").onclick = () => { const s = summary(); if (!needData(s)) return; if (!window.open(whatsappUrl(serviceText(s)), "_blank")) toast("הדפדפן חסם את פתיחת הדף. אפשר חלונות קופצים לאתר ונסה שוב."); };
+        q("#sv-wa").onclick = () => { const s = summary(); if (!needData(s)) return; if (!openWhatsapp(whatsappUrl(serviceText(s)))) toast("הדפדפן חסם את פתיחת הדף. אפשר חלונות קופצים לאתר ונסה שוב."); };
         q("#sv-mail").onclick = () => { const s = summary(); if (!needData(s)) return; window.location.href = mailtoUrl("", `${s.title || "סרוויס"} ${s.date || ""}`.trim(), serviceText(s)); };
         q("#sv-drive").onclick = async () => {
             const s = summary(); if (!needData(s)) return;

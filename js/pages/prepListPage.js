@@ -4,7 +4,7 @@ import { parseLines, rollDay, linesToSend } from "../prepList.js";
 import { getPrepLists, savePrepLists, readPrepFile } from "../repo/prepListRepo.js";
 import { checklistText, checklistHtml, checklistSource, translatedChecklistText, allListsHtml, listsCsv } from "../prepChecklist.js";
 import { SHARE_LANG_LIST } from "../recipeImage.js";
-import { hasForeignText } from "../shareLang.js";
+import { hasForeignText, openWhatsapp } from "../shareLang.js";
 import { translateRecipeTexts } from "../repo/translateRepo.js";
 import { getSetting, setSetting } from "../repo/settingsRepo.js";
 import { getAgentKey } from "../agent.js";
@@ -110,7 +110,7 @@ export async function renderPrepLists(container, onBack) {
             catch (e) { toast(e.message || "התרגום נכשל"); return; }
             finally { wa.disabled = false; }
         }
-        if (!window.open(whatsappUrl(text), "_blank")) toast("הדפדפן חסם את פתיחת הדף. אפשר חלונות קופצים לאתר ונסה שוב.");
+        if (!openWhatsapp(whatsappUrl(text))) toast("הדפדפן חסם את פתיחת הדף. אפשר חלונות קופצים לאתר ונסה שוב.");
     };
     const openPrint = (html) => {
         const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));

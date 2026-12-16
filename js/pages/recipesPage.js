@@ -47,7 +47,7 @@ import { showImageFullscreen } from "../imageUtil.js";
 import { whatsappUrl, recipeShareText, recipeShareTextTranslated, categoryShareText, qtyText } from "../shareText.js";
 import { recipeImageFiles, methodSteps, qtyTextLang, unitsTextLang, SHARE_LANG_LIST, RTL_CODES, CARD_LABELS } from "../recipeImage.js";
 import { translateRecipeTexts } from "../repo/translateRepo.js";
-import { langPickerHtml, bindLangPicker, translateForShare, hasForeignText } from "../shareLang.js";
+import { langPickerHtml, bindLangPicker, translateForShare, hasForeignText, openWhatsapp } from "../shareLang.js";
 import { openLinkModal } from "./linkModal.js";
 import { getLinks, applyLinks } from "../repo/linkRepo.js";
 
@@ -178,7 +178,7 @@ export async function renderRecipesPage(container) {
                 const bodies = list.map((r) => "\n──────────\n" + recipeShareText({ ...r, category: "" }));
                 const chips = [...ov.querySelectorAll("[data-sc]")];
                 const t = await shareDoc(scLang, `cat_${c}`, head, bodies, chips);
-                if (t != null && !window.open(whatsappUrl(t), "_blank", "noopener")) toast("הדפדפן חסם את פתיחת הדף. אפשר חלונות קופצים לאתר ונסה שוב.");
+                if (t != null && !openWhatsapp(whatsappUrl(t))) toast("הדפדפן חסם את פתיחת הדף. אפשר חלונות קופצים לאתר ונסה שוב.");
             };
         });
     };
@@ -667,7 +667,7 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
             const card = await prepShare();
             if (!card) return;
             const text = !card.viaTr ? shareTextOf() : recipeShareTextTranslated(card);
-            if (!window.open(whatsappUrl(text), "_blank", "noopener")) toast("הדפדפן חסם את פתיחת הדף. אפשר חלונות קופצים לאתר ונסה שוב.");
+            if (!openWhatsapp(whatsappUrl(text))) toast("הדפדפן חסם את פתיחת הדף. אפשר חלונות קופצים לאתר ונסה שוב.");
         };
         if (waBtn) waBtn.onclick = async () => {
             const card = await prepShare();
@@ -677,7 +677,7 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
             catch (e) { toast("לא הצלחתי ליצור תמונה. אפשר לשלוח כטקסט"); return; }
             try {
                 if (navigator.canShare && navigator.canShare({ files })) { await navigator.share({ files, title: r.name }); return; }
-            } catch (e) { return; /* בוטל */ }
+            } catch (e) { if (e && e.name === "NotAllowedError") toast("הטלפון דורש לחיצה חדשה. לחץ שוב לשליחה (התרגום כבר שמור)"); return; /* בוטל */ }
             for (const f of files) {
                 const url = URL.createObjectURL(f);
                 const a = document.createElement("a");
@@ -719,7 +719,7 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
         const pWa = overlay.querySelector("#p-wa"), pPrint = overlay.querySelector("#p-print");
         const pDoc = async (fn) => { const parts = bakersText().split("\n"); const t = await shareDoc(pLang, `pct_${r.id}`, parts[0], parts.slice(1), [pCopy, pWa, pPrint]); if (t != null) fn(t); };
         if (pCopy) pCopy.onclick = () => pDoc(async (t) => { try { await navigator.clipboard.writeText(t); toast("הועתק"); } catch (e) { toast("לא הצלחתי להעתיק"); } });
-        if (pWa) pWa.onclick = () => pDoc((t) => { if (!window.open(whatsappUrl(t), "_blank", "noopener")) toast("הדפדפן חסם את פתיחת הדף. אפשר חלונות קופצים לאתר ונסה שוב."); });
+        if (pWa) pWa.onclick = () => pDoc((t) => { if (!openWhatsapp(whatsappUrl(t))) toast("הדפדפן חסם את פתיחת הדף. אפשר חלונות קופצים לאתר ונסה שוב."); });
         if (pPrint) pPrint.onclick = () => pDoc((t) => printLabel(r.name + " - באחוזים", t));
 
         // ---- לשונית תזונה ----
@@ -792,7 +792,7 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
             const gBtns = ["#g-copy", "#g-wa", "#g-print"].map((s) => overlay.querySelector(s));
             const gDoc = async (fn) => { const parts = genText().split("\n"); const t = await shareDoc(gLang, `gen_${r.id}`, parts[0], parts.slice(1), gBtns); if (t != null) fn(t); };
             bind("#g-copy", "onclick", () => gDoc(async (t) => { try { await navigator.clipboard.writeText(t); toast("הועתק"); } catch (e) { toast("לא הצלחתי להעתיק"); } }));
-            bind("#g-wa", "onclick", () => gDoc((t) => { if (!window.open(whatsappUrl(t), "_blank", "noopener")) toast("הדפדפן חסם את פתיחת הדף. אפשר חלונות קופצים לאתר ונסה שוב."); }));
+            bind("#g-wa", "onclick", () => gDoc((t) => { if (!openWhatsapp(whatsappUrl(t))) toast("הדפדפן חסם את פתיחת הדף. אפשר חלונות קופצים לאתר ונסה שוב."); }));
             bind("#g-print", "onclick", () => gDoc((t) => printLabel(r.name + " - מוגדל", t)));
         }
 
