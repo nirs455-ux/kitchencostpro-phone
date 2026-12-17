@@ -121,7 +121,7 @@ export async function renderInventoryPage(container) {
         }
         container.querySelector("#inv-q").value = ""; q = "";
         applyView();
-        toast(`הועברו ${n} ספירות. בדוק ולחץ "שמירת ספירה"`);
+        toast(`הועברו ${n} ספירות. יש לבדוק וללחוץ "שמירת ספירה"`);
     };
     container.querySelector("#ca-sheet").onclick = () => openCountSheet(countRows, container.querySelector("#count-date").value || todayLocal());
     container.querySelector("#ca-photo").onclick = () => openCountPhoto(countRows, applyCounts);

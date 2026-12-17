@@ -78,7 +78,7 @@ export async function renderSettingsPage(container) {
                 <div class="card">
             <div class="card-title">שפה / Language</div>
             <div class="chips" id="lang-chips" style="margin-bottom:14px;">${LANGS.map((l) => `<button type="button" class="chip ${l.key === getLang() ? "active" : ""}" data-lang-key="${l.key}">${l.name}</button>`).join("")}</div>
-            <div class="card-title">מראה האפליקציה ${info("בחר ערכת עיצוב. השינוי מיידי, ואפשר להחליף בכל רגע.")}</div>
+            <div class="card-title">מראה האפליקציה ${info("יש לבחור ערכת עיצוב. השינוי מיידי, ואפשר להחליף בכל רגע.")}</div>
             <div class="chips" id="theme-chips">${THEMES.map((t) => `<button type="button" class="chip ${t.key === currentTheme ? "active" : ""}" data-theme-key="${t.key}"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${t.color};margin-left:6px;"></span>${t.label}</button>`).join("")}</div>
         </div>
             </div>
@@ -108,7 +108,7 @@ export async function renderSettingsPage(container) {
             <button class="btn btn-secondary btn-small" id="btn-trash-open">🗑 פתח ארכיון (${trashCount})</button>
         </div>
                 <div class="card">
-            <div class="card-title">דיווח על תקלה ${info("אם משהו לא עובד: לחץ, כתוב כמה מילים על מה קרה, ושתף את הדוח (וואטסאפ, מייל ועוד) או העתק אותו. הדוח לא נשלח אוטומטית לשום מקום ולא כולל חשבוניות או מחירים: רק גרסה, סוג מכשיר, כמה נתונים יש, והתקלות האחרונות.")}</div>
+            <div class="card-title">דיווח על תקלה ${info("אם משהו לא עובד: יש ללחוץ, לכתוב כמה מילים על מה קרה, ושתף את הדוח (וואטסאפ, מייל ועוד) או העתק אותו. הדוח לא נשלח אוטומטית לשום מקום ולא כולל חשבוניות או מחירים: רק גרסה, סוג מכשיר, כמה נתונים יש, והתקלות האחרונות.")}</div>
             <div class="btn-row"><button class="btn btn-secondary btn-small" id="btn-report-open">📝 דווח על תקלה</button></div>
         </div>
             </div>

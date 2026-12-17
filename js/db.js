@@ -79,7 +79,7 @@ export function openDBByName(name) {
         const req = indexedDB.open(name, DB_VERSION);
         req.onupgradeneeded = () => applyUpgrade(req);
         req.onsuccess = () => { const db = req.result; db.onversionchange = () => db.close(); resolve(db); };
-        req.onblocked = () => reject(new Error("המסד חסום. סגור לשוניות אחרות של האפליקציה ונסה שוב"));
+        req.onblocked = () => reject(new Error("המסד חסום. יש לסגור לשוניות אחרות של האפליקציה ולנסות שוב"));
         req.onerror = () => reject(req.error);
     });
 }

@@ -23,18 +23,18 @@ export function openCountSheet(rows, date) {
     ov.querySelector("#cs-wa").onclick = () => {
         const sel = new Set([...ov.querySelectorAll("#cs-cats .chip.active")].map((c) => c.dataset.c));
         const err = ov.querySelector(".error-msg");
-        if (!sel.size) { err.textContent = "בחר לפחות קבוצה אחת"; err.style.display = "block"; return; }
+        if (!sel.size) { err.textContent = "יש לבחור לפחות קבוצה אחת"; err.style.display = "block"; return; }
         const text = countSheetText(rows, { date: date.split("-").reverse().join("/"), cats: sel });
-        if (!window.open(whatsappUrl(text), "_blank", "noopener")) { err.textContent = "הדפדפן חסם את פתיחת הדף. אפשר חלונות קופצים לאתר ונסה שוב."; err.style.display = "block"; }
+        if (!window.open(whatsappUrl(text), "_blank", "noopener")) { err.textContent = "הדפדפן חסם את פתיחת הדף. יש לאפשר חלונות קופצים לאתר ולנסות שוב."; err.style.display = "block"; }
     };
     ov.querySelector("#cs-print").onclick = () => {
         const sel = new Set([...ov.querySelectorAll("#cs-cats .chip.active")].map((c) => c.dataset.c));
         const err = ov.querySelector(".error-msg");
-        if (!sel.size) { err.textContent = "בחר לפחות קבוצה אחת"; err.style.display = "block"; return; }
+        if (!sel.size) { err.textContent = "יש לבחור לפחות קבוצה אחת"; err.style.display = "block"; return; }
         const html = countSheetHtml(rows, { date: date.split("-").reverse().join("/"), cats: sel });
         const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
         const w = window.open(url, "_blank");
-        if (!w) { err.textContent = "הדפדפן חסם את פתיחת הדף. אפשר חלונות קופצים לאתר ונסה שוב."; err.style.display = "block"; return; }
+        if (!w) { err.textContent = "הדפדפן חסם את פתיחת הדף. יש לאפשר חלונות קופצים לאתר ולנסות שוב."; err.style.display = "block"; return; }
         setTimeout(() => URL.revokeObjectURL(url), 120000);
     };
 }
@@ -68,7 +68,7 @@ export function openCountPhoto(rows, apply) {
         const list = [...pending.values()].sort((a, b) => a.row.n - b.row.n);
         const ov = openModal(`
             <h2>📷 מה נקרא מהדף</h2>
-            <div class="muted" style="margin-bottom:8px;">${list.length ? `נקראו ${list.length} מוצרים. תקן מה שלא נכון (⚠️ = כדאי לבדוק).` : "לא נקרא אף מוצר. נסה לצלם שוב קרוב וברור יותר."}</div>
+            <div class="muted" style="margin-bottom:8px;">${list.length ? `נקראו ${list.length} מוצרים. תקן מה שלא נכון (⚠️ = כדאי לבדוק).` : "לא נקרא אף מוצר. יש לנסות לצלם שוב קרוב וברור יותר."}</div>
             <div id="cp-list">${list.map((m) => {
                 const warn = m.uncertain || suspicious(m.qty, m.row.expected);
                 return `<div class="inv-item"><div class="inv-info"><div class="px-name">${warn ? "⚠️ " : ""}${escapeHtml(m.row.name)}</div><div class="px-meta">צפוי: ${m.row.expected == null ? "-" : fmt(m.row.expected)} ${escapeHtml(m.row.unit)}</div></div><input type="text" inputmode="decimal" class="count-input" data-id="${m.row.id}" value="${fmt(m.qty)}"></div>`;
@@ -104,7 +104,7 @@ export function openCountVoice(rows, apply) {
     let interim = "";
     const ov = openModal(`
         <h2>🎤 הקראה בקול</h2>
-        <div class="muted" style="margin-bottom:6px;">לחץ על המיקרופון ואמור שם מוצר וכמות, למשל: "עגבניות ארבע וחצי". אפשר ברצף, כל מוצר במשפט נפרד. הידיים נשארות פנויות.</div>
+        <div class="muted" style="margin-bottom:6px;">יש ללחוץ על המיקרופון ולומר שם מוצר וכמות, למשל: "עגבניות ארבע וחצי". אפשר ברצף, כל מוצר במשפט נפרד. הידיים נשארות פנויות.</div>
         <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px;"><button type="button" class="btn btn-primary" id="cv-mic" style="flex:1;font-size:18px;">🎤 התחל להקשיב</button></div>
         <label style="display:flex;gap:6px;align-items:center;margin-bottom:8px;font-size:14px;"><input type="checkbox" id="cv-tts" checked> להקריא בחזרה מה שהבנתי</label>
         <div id="cv-live" class="muted" style="min-height:22px;"></div>

@@ -35,9 +35,9 @@ export function showImageFullscreen(blob, title) {
         ? `<div style="max-height:70vh;overflow:auto;border:1px solid #ddd;border-radius:8px;background:#fafafa;"><img id="img-full" src="${url}" alt="תמונת חשבונית" style="width:100%;display:block;cursor:zoom-in;"></div>`
         : isPdf
             ? `<iframe src="${url}" style="width:100%;height:68vh;border:1px solid #ddd;border-radius:8px;" title="PDF"></iframe>`
-            : `<div class="empty-state">הקובץ הזה אינו תמונה. לחץ "שמור עותק" כדי לפתוח אותו באפליקציה המתאימה.</div>`;
+            : `<div class="empty-state">הקובץ הזה אינו תמונה. יש ללחוץ "שמור עותק" כדי לפתוח אותו באפליקציה המתאימה.</div>`;
     const overlay = openModal(`
-        <h2>${escapeHtml(title || "קובץ החשבונית")} ${isImage ? info("לחץ על התמונה כדי להגדיל או להקטין.") : ""}</h2>
+        <h2>${escapeHtml(title || "קובץ החשבונית")} ${isImage ? info("יש ללחוץ על התמונה כדי להגדיל או להקטין.") : ""}</h2>
         ${body}
         <div class="modal-actions">
             <button type="button" class="btn btn-secondary" id="img-save">💾 שמור עותק</button>

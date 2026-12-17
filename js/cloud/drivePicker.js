@@ -61,7 +61,7 @@ export async function pickFromDrive() {
     if (!picked) return null;
     const res = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(picked.id)}?alt=media`, { headers: { Authorization: `Bearer ${token}` } });
     if (!res.ok) {
-        if (res.status === 403 || res.status === 404) throw new Error("אין הרשאה לקרוא את הקובץ הזה מ-Drive. נסה לבחור אותו שוב.");
+        if (res.status === 403 || res.status === 404) throw new Error("אין הרשאה לקרוא את הקובץ הזה מ-Drive. יש לנסות לבחור אותו שוב.");
         throw new Error(`הורדת הקובץ מ-Drive נכשלה (${res.status}).`);
     }
     const blob = await res.blob();

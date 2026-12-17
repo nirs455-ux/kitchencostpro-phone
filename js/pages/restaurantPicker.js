@@ -80,7 +80,7 @@ export function openRestaurantPicker() {
         body.querySelector("#rn-ok").onclick = async () => {
             const name = body.querySelector("#rn-name").value.trim();
             const err = body.querySelector("#rn-err");
-            if (!name) { err.textContent = "הזן שם למסעדה"; err.style.display = "block"; return; }
+            if (!name) { err.textContent = "יש להזין שם למסעדה"; err.style.display = "block"; return; }
             const btn = body.querySelector("#rn-ok"); btn.disabled = true;
             try {
                 const copyId = body.querySelector("#rn-copy").value;

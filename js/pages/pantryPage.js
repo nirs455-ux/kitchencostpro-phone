@@ -135,7 +135,7 @@ export async function renderPantryProducts(container) {
     function draw() {
         list.innerHTML = "";
         chipsEl.innerHTML = "";
-        if (!items.length) { list.innerHTML = '<div class="empty-state">אין עדיין מוצרים בחומרי הגלם - לחץ על + כדי להוסיף.</div>'; return; }
+        if (!items.length) { list.innerHTML = '<div class="empty-state">אין עדיין מוצרים בחומרי הגלם - יש ללחוץ על + כדי להוסיף.</div>'; return; }
         const rows = sorted().filter(visible);
         if (view === "list") {
             const cats = orderCategories(items.map((i) => i.category));
@@ -357,7 +357,7 @@ function openPantryModal(existing, container) {
             </div>
         </div>
         <div class="field" id="f-pack-wrap" style="display:none;">
-            <label>כמה יחידות באריזה / מגש ${info("אם קונים באריזה (מגש ביצים של 30, חבילה של 10), הזן כאן את הכמות ובשדה המחיר את מחיר האריזה. המערכת תחשב מחיר ליחידה אחת. אם קונים ביחידה בודדת, השאר ריק או 1.")}</label>
+            <label>כמה יחידות באריזה / מגש ${info("אם קונים באריזה (מגש ביצים של 30, חבילה של 10), יש להזין כאן את הכמות ובשדה המחיר את מחיר האריזה. המערכת תחשב מחיר ליחידה אחת. אם קונים ביחידה בודדת, השאר ריק או 1.")}</label>
             <input type="text" inputmode="numeric" id="f-pack" value="">
         </div>
         <div class="field" id="f-bulk-wrap" style="display:none;">

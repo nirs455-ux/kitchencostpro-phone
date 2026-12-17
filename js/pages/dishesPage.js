@@ -65,7 +65,7 @@ export async function renderDishesPage(container) {
     if (dishes.length) attachBulk({ host: list, listEl: list, rowSel: ".px-row", idOf: (r) => r.dataset.bid ?? null, nameOf: (r) => (r.querySelector(".px-name") || {}).textContent, noun: "מנות", remove: async (ids) => { for (const id of ids) await deleteDish(Number(id)); }, refresh: () => renderDishesPage(container) });
     const draw = () => {
         list.innerHTML = "";
-        if (!dishes.length) { list.innerHTML = '<div class="empty-state">אין עדיין מנות - לחץ על + כדי להוסיף.</div>'; return; }
+        if (!dishes.length) { list.innerHTML = '<div class="empty-state">אין עדיין מנות - יש ללחוץ על + כדי להוסיף.</div>'; return; }
         const shown = dishes.filter((d) => matchesDeep({ name: d.name }, q));
         if (!shown.length) { list.innerHTML = '<div class="empty-state">לא נמצאה מנה תואמת.</div>'; return; }
         for (const d of shown) {
@@ -162,7 +162,7 @@ async function openDishModal(existing, container) {
             </div>
             <div class="error-msg"></div>
         </div>
-        <div class="pg-foot"><div class="hint-warn" id="dish-partial" style="display:none;">עלות חלקית, במתכון חסרים רכיבים או משקל סופי. אל תסתמך על אחוז העלות והרווח.</div><div class="pg-sum"><span>עלות המנה</span><b id="cost-display">${cur()}0.00</b></div>
+        <div class="pg-foot"><div class="hint-warn" id="dish-partial" style="display:none;">העלות חלקית: חסרים רכיבים או משקל סופי. אחוז העלות והרווח אינם מדויקים.</div><div class="pg-sum"><span>עלות המנה</span><b id="cost-display">${cur()}0.00</b></div>
             <div class="pg-sum"><span>מחיר כולל מע"מ</span><b id="sell-display">—</b></div>
             <button type="button" class="btn btn-primary btn-block" id="btn-save">שמירת מנה</button></div>
     `, { page: true });
@@ -347,7 +347,7 @@ async function openDishModal(existing, container) {
             const sd = overlay.querySelector("#sell-display");
             if (sd) sd.textContent = money(sellingPrice);
         } else {
-            preview.innerHTML = `<div class="card-row"><span class="muted">הזן מחיר (ידנית או דרך מכפיל/יעד למעלה) כדי לראות רווחיות</span></div>`;
+            preview.innerHTML = `<div class="card-row"><span class="muted">יש להזין מחיר (ידנית או דרך מכפיל/יעד למעלה) כדי לראות רווחיות</span></div>`;
             const sd = overlay.querySelector("#sell-display");
             if (sd) sd.textContent = "—";
         }

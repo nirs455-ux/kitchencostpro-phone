@@ -141,14 +141,14 @@ document.getElementById("page-title").addEventListener("click", () => navigate("
 const showFatal = (title, text) => {
     const d = document.createElement("div");
     d.style.cssText = "position:fixed;inset:0;z-index:200;background:var(--bg,#fff);color:var(--text,#111);display:flex;flex-direction:column;justify-content:center;padding:28px;text-align:start;line-height:1.7";
-    d.innerHTML = '<h2 style="margin:0 0 10px"></h2><p style="margin:0 0 16px"></p><button type="button" class="btn btn-primary">נסה שוב</button>';
+    d.innerHTML = '<h2 style="margin:0 0 10px"></h2><p style="margin:0 0 16px"></p><button type="button" class="btn btn-primary">ניסיון חוזר</button>';
     d.querySelector("h2").textContent = title;
     d.querySelector("p").textContent = text;
     d.querySelector("button").onclick = () => location.reload();
     document.body.appendChild(d);
 };
 try { await openDB(); } catch (e) {
-    showFatal("לא ניתן לפתוח את האחסון של האפליקציה", "האפליקציה שומרת את הנתונים בדפדפן, והדפדפן לא מאפשר את זה עכשיו. הסיבות הנפוצות: גלישה פרטית (Incognito), אחסון מלא בטלפון, או הגדרה שחוסמת נתוני אתרים. פתח בחלון רגיל, פנה מקום בטלפון, ונסה שוב.");
+    showFatal("לא ניתן לפתוח את האחסון של האפליקציה", "האפליקציה שומרת את הנתונים בדפדפן, והדפדפן לא מאפשר את זה עכשיו. הסיבות הנפוצות: גלישה פרטית (Incognito), אחסון מלא בטלפון, או הגדרה שחוסמת נתוני אתרים. פתח בחלון רגיל, פנה מקום בטלפון, ויש לנסות שוב.");
     throw e;
 }
 window.addEventListener("kcp-db-blocked", () => toastAction("האפליקציה פתוחה גם בלשונית אחרת", "רענן", () => location.reload(), 60000));

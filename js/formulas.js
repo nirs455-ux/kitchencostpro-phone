@@ -63,7 +63,7 @@ export function recipeCostPerGram(totalCost, finalWeight) {
 
 // מתכון שיש לו עלות ואין לו משקל (למשל כולו ביחידות): עלות לגרם 0, ולכן אסור להשתמש בו לפי משקל
 export const lacksWeight = (r) => !!r && !(Number(r.final_weight) > 0) && Number(r.total_cost) > 0;
-export const noWeightMessage = (name) => `'${name}' חסר משקל סופי. הזן אותו במתכון לפני השימוש בו.`;
+export const noWeightMessage = (name) => `'${name}' חסר משקל סופי. יש להזין אותו במתכון לפני השימוש בו.`;
 
 // מחשב את כל שדות התמחור של מנה, בדיוק כמו add_dish/update_dish ב-main.py.
 export function computeDishPricing(totalCost, sellingPrice, vatPct) {

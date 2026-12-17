@@ -28,7 +28,7 @@ export function planPantryMerge(keepId, dropId, data) {
     // תוצרים מפורקים של הנמחק עוברים לנשאר, אלא אם יש לנשאר תוצר באותו שם
     const keepKids = pantry.filter((p) => p.parent_id === keepId).map((p) => normName(p.name));
     for (const c of pantry.filter((p) => p.parent_id === dropId)) {
-        if (keepKids.includes(normName(c.name))) throw new Error(`לשני המוצרים יש תוצר מפורק באותו שם: ${c.name}. מחק או שנה שם לאחד מהם ונסה שוב`);
+        if (keepKids.includes(normName(c.name))) throw new Error(`לשני המוצרים יש תוצר מפורק באותו שם: ${c.name}. יש למחוק או לשנות שם לאחד מהם ולנסות שוב`);
         addPut("pantryItems", { ...c, parent_id: keepId });
     }
 

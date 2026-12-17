@@ -74,7 +74,7 @@ export async function openNutritionLookup({ name, cleanName, pantryId, onSaved, 
         } else ({ foods, error } = await searchUsda(en, await getUsdaKey()));
         box.innerHTML = "";
         if (error) { box.innerHTML = `<div class="hint-warn">${escapeHtml(error)}</div>`; return; }
-        if (!foods.length) { box.innerHTML = `<div class="hint">לא נמצאו תוצאות עבור "${escapeHtml(en)}". נסה שם באנגלית (למשל olive oil).</div>`; return; }
+        if (!foods.length) { box.innerHTML = `<div class="hint">לא נמצאו תוצאות עבור "${escapeHtml(en)}". יש לנסות שם באנגלית (למשל olive oil).</div>`; return; }
         const ranked = src === "ciqual" ? foods : rankUsdaFoods(foods, en);
         const tag = src === "ciqual" ? "ciqual" : "usda";
         box.appendChild(h(`<div class="hint" style="margin-bottom:4px;">חיפשתי: ${escapeHtml(en)}. ההתאמות הטובות ביותר (ל-100 גרם), מסודרות לפי קרבה לחומר גלם:</div>`));

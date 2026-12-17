@@ -103,18 +103,18 @@ export async function renderPrepLists(container, onBack) {
         if (langSel.value !== "he" || hasForeignText([list.name, ...lines.map((l) => l.label)])) {
             const entry = SHARE_LANG_LIST.find((l) => l[0] === langSel.value);
             const langName = entry ? entry[1] : langOther.value.trim();
-            if (!langName) { toast("כתוב את שם השפה"); return; }
+            if (!langName) { toast("יש להזין את שם השפה"); return; }
             wa.disabled = true;
             toast("Translating...");
             try { text = translatedChecklistText(await translateRecipeTexts(await getAgentKey(), langName, `list_${list.id}`, checklistSource(head, lines)), today, lines); }
             catch (e) { toast(e.message || "התרגום נכשל"); return; }
             finally { wa.disabled = false; }
         }
-        if (!openWhatsapp(whatsappUrl(text))) toast("הדפדפן חסם את פתיחת הדף. אפשר חלונות קופצים לאתר ונסה שוב.");
+        if (!openWhatsapp(whatsappUrl(text))) toast("הדפדפן חסם את פתיחת הדף. יש לאפשר חלונות קופצים לאתר ולנסות שוב.");
     };
     const openPrint = (html) => {
         const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
-        if (!window.open(url, "_blank")) toast("הדפדפן חסם את פתיחת הדף. אפשר חלונות קופצים לאתר ונסה שוב.");
+        if (!window.open(url, "_blank")) toast("הדפדפן חסם את פתיחת הדף. יש לאפשר חלונות קופצים לאתר ולנסות שוב.");
         setTimeout(() => URL.revokeObjectURL(url), 120000);
     };
     $("#pl-print").onclick = () => openPrint(checklistHtml({ title: list.name, date: today }, linesToSend(list)));

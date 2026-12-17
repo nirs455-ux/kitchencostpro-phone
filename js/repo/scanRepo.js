@@ -40,8 +40,8 @@ const AGENT_DOWN_MSG = "עוזר AI לא זמין כרגע (ייתכן שהקר�
 
 // שגיאת פענוח של תשובת Gemini -> הודעה ברורה (תשובה ריקה/חסומה או טקסט שאינו JSON)
 function unreadableMessage(e) {
-    if (e instanceof TypeError) return "עוזר AI לא החזיר תשובה (ייתכן שהתמונה לא ברורה או נחסמה). נסה לצלם שוב.";
-    return "לא הצלחתי לקרוא את התוכן. נסה לצלם שוב, ישר ובאור טוב.";
+    if (e instanceof TypeError) return "עוזר AI לא החזיר תשובה (ייתכן שהתמונה לא ברורה או נחסמה). יש לנסות לצלם שוב.";
+    return "לא הצלחתי לקרוא את התוכן. יש לנסות לצלם שוב, ישר ובאור טוב.";
 }
 
 // ניצולת מוערכת לפי שם (גזר, אבטיח...) למוצר חדש שנוצר מחשבונית. נשמר yield_est; עיבוד אמיתי דורס
@@ -329,7 +329,7 @@ export async function scanRecipeImage(apiKey, file) {
     try {
         response = await geminiFetch(apiKey, { contents: [{ parts: [{ text: recipeScanPrompt(categories) }, ...filePart] }] }, { fast: true });
     } catch (e) {
-        throw new Error("אין חיבור לאינטרנט או שהשרת לא זמין. נסה שוב בעוד רגע.");
+        throw new Error("אין חיבור לאינטרנט או שהשרת לא זמין. יש לנסות שוב בעוד רגע.");
     }
     if (!response.ok) {
         if (await agentDown(response)) throw new Error(AGENT_DOWN_MSG);
@@ -366,13 +366,13 @@ export async function scanLabelImage(apiKey, file) {
     try {
         response = await geminiFetch(apiKey, { contents: [{ parts: [{ text: LABEL_SCAN_PROMPT }, ...prepared.parts] }] }, { fast: true });
     } catch (e) {
-        throw new Error("אין חיבור לאינטרנט או שהשרת לא זמין. נסה שוב בעוד רגע.");
+        throw new Error("אין חיבור לאינטרנט או שהשרת לא זמין. יש לנסות שוב בעוד רגע.");
     }
     if (!response.ok) {
         if (await agentDown(response)) throw new Error(AGENT_DOWN_MSG);
         if (response.status === 413) throw new Error("התמונה גדולה מדי. צלם שוב קרוב יותר לתווית.");
         if (response.status === 402) throw new Error("הגעת למגבלה היומית של עוזר AI. אפשר להמשיך מחר.");
-        if (response.status === 503 || response.status === 429) throw new Error("שרת הקריאה של Google עמוס כרגע. נסה שוב בעוד רגע.");
+        if (response.status === 503 || response.status === 429) throw new Error("שרת הקריאה של Google עמוס כרגע. יש לנסות שוב בעוד רגע.");
         const text = await response.text();
         throw new Error(`שגיאה מה-API (${response.status}): ${text.slice(0, 200)}`);
     }
@@ -401,13 +401,13 @@ export async function scanThawPackage(apiKey, file) {
     try {
         response = await geminiFetch(apiKey, { contents: [{ parts: [{ text: THAW_SCAN_PROMPT }, ...prepared.parts] }] }, { fast: true });
     } catch (e) {
-        throw new Error("אין חיבור לאינטרנט או שהשרת לא זמין. נסה שוב בעוד רגע.");
+        throw new Error("אין חיבור לאינטרנט או שהשרת לא זמין. יש לנסות שוב בעוד רגע.");
     }
     if (!response.ok) {
         if (await agentDown(response)) throw new Error(AGENT_DOWN_MSG);
         if (response.status === 413) throw new Error("התמונה גדולה מדי. צלם שוב קרוב יותר לאריזה.");
         if (response.status === 402) throw new Error("הגעת למגבלה היומית של עוזר AI. אפשר להמשיך מחר.");
-        if (response.status === 503 || response.status === 429) throw new Error("שרת הקריאה של Google עמוס כרגע. נסה שוב בעוד רגע.");
+        if (response.status === 503 || response.status === 429) throw new Error("שרת הקריאה של Google עמוס כרגע. יש לנסות שוב בעוד רגע.");
         throw new Error(`שגיאה מה-API (${response.status})`);
     }
     let parsed;
@@ -430,13 +430,13 @@ export async function scanCountSheet(apiKey, file) {
     try {
         response = await geminiFetch(apiKey, { contents: [{ parts: [{ text: COUNT_SCAN_PROMPT }, ...prepared.parts] }] }, { fast: true });
     } catch (e) {
-        throw new Error("אין חיבור לאינטרנט או שהשרת לא זמין. נסה שוב בעוד רגע.");
+        throw new Error("אין חיבור לאינטרנט או שהשרת לא זמין. יש לנסות שוב בעוד רגע.");
     }
     if (!response.ok) {
         if (await agentDown(response)) throw new Error(AGENT_DOWN_MSG);
         if (response.status === 413) throw new Error("התמונה גדולה מדי. צלם שוב, דף אחד בכל צילום.");
         if (response.status === 402) throw new Error("הגעת למגבלה היומית של עוזר AI. אפשר להמשיך מחר.");
-        if (response.status === 503 || response.status === 429) throw new Error("שרת הקריאה של Google עמוס כרגע. נסה שוב בעוד רגע.");
+        if (response.status === 503 || response.status === 429) throw new Error("שרת הקריאה של Google עמוס כרגע. יש לנסות שוב בעוד רגע.");
         const text = await response.text();
         throw new Error(`שגיאה מה-API (${response.status}): ${text.slice(0, 200)}`);
     }
@@ -558,7 +558,7 @@ async function askJson(apiKey, prompt, parts) {
     try {
         response = await geminiFetch(apiKey, { contents: [{ parts: [{ text: prompt }, ...parts] }] }, { fast: true });
     } catch (e) {
-        throw new Error("אין חיבור לאינטרנט או שהשרת לא זמין. נסה שוב בעוד רגע.");
+        throw new Error("אין חיבור לאינטרנט או שהשרת לא זמין. יש לנסות שוב בעוד רגע.");
     }
     if (!response.ok) {
         if (await agentDown(response)) throw new Error(AGENT_DOWN_MSG);

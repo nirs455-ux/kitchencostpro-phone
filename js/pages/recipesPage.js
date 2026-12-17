@@ -112,7 +112,7 @@ export async function renderRecipesPage(container) {
         list.innerHTML = "";
         const base = recipes.filter((r) => (isStaffMode() ? r.status !== "draft" : recipeFilter === "all" || (recipeFilter === "draft" ? r.status === "draft" : r.status !== "draft")));
         const shown = base.filter((r) => matchesDeep({ name: r.name, category: r.category }, q));
-        if (recipes.length === 0) { list.innerHTML = '<div class="empty-state">אין עדיין מתכונים - לחץ על + או סרוק מתכון מקובץ.</div>'; return; }
+        if (recipes.length === 0) { list.innerHTML = '<div class="empty-state">אין עדיין מתכונים - יש ללחוץ על + או לסרוק מתכון מקובץ.</div>'; return; }
         if (!shown.length) { list.innerHTML = `<div class="empty-state">${q ? "לא נמצא מתכון תואם." : "אין מתכונים בקטגוריה הזו."}</div>`; return; }
         const searching = !!normalize(q);
         const showEmpty = !searching && recipeFilter === "all" && !isStaffMode();
@@ -178,7 +178,7 @@ export async function renderRecipesPage(container) {
                 const bodies = list.map((r) => "\n──────────\n" + recipeShareText({ ...r, category: "" }));
                 const chips = [...ov.querySelectorAll("[data-sc]")];
                 const t = await shareDoc(scLang, `cat_${c}`, head, bodies, chips);
-                if (t != null && !openWhatsapp(whatsappUrl(t))) toast("הדפדפן חסם את פתיחת הדף. אפשר חלונות קופצים לאתר ונסה שוב.");
+                if (t != null && !openWhatsapp(whatsappUrl(t))) toast("הדפדפן חסם את פתיחת הדף. יש לאפשר חלונות קופצים לאתר ולנסות שוב.");
             };
         });
     };
@@ -192,7 +192,7 @@ export async function renderRecipesPage(container) {
         ov.querySelector("#wr-cancel").onclick = closeModal;
         ov.querySelector("#wr-go").onclick = () => {
             const text = ov.querySelector("#wr-text").value.trim();
-            if (text.length < 3) { toast("כתוב את המתכון"); return; }
+            if (text.length < 3) { toast("יש להזין את המתכון"); return; }
             closeModal();
             scanRecipeFile(new File([text], "recipe.txt", { type: "text/plain" }), container);
         };
@@ -474,7 +474,7 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
                 ${[...r.direct_items].sort((a, b) => b.quantity_g - a.quantity_g).map((i) => `<tr${exists(i) ? "" : ' style="color:var(--danger);"'}><td>${exists(i) ? "" : "⚠ "}${i.sub_recipe_id != null ? "📖 " : ""}${escapeHtml(nameOf(i))}${i.technique ? " · " + escapeHtml(i.technique) : ""}${i.egg_part && i.egg_part !== "whole" ? " (" + EGG_PART_UI[i.egg_part] + ")" : ""}${exists(i) ? "" : i.sub_recipe_id != null ? " · המתכון נמחק" : " · נמחק מחומרי הגלם"}</td><td>${i.unit_count ? `${+Number(i.quantity_g).toFixed(2)} <span>יחידות</span>` : +Number(i.quantity_g).toFixed(1)}</td><td class="cost-only">${money(i.item_cost)}</td></tr>`).join("")}
                 ${missing.map((m) => `<tr style="color:var(--danger);"><td>⚠ ${escapeHtml(m.name)}</td><td colspan="2">${originalHtml(m) || "—"} · לא במערכת</td></tr>`).join("")}
             </tbody></table>
-            ${r.status === "draft" ? `<div class="hint-warn">העלות חלקית, מחושבת רק מהרכיבים שיש במערכת. לחץ "ערוך" כדי להוסיף את החסרים.</div>${missing.length ? '<div class="btn-row mgr-only"><button type="button" class="btn btn-accent btn-small" id="d-link">🔗 שיוך מוצרים</button></div>' : ""}`
+            ${r.status === "draft" ? `<div class="hint-warn">העלות חלקית, מחושבת רק מהרכיבים שיש במערכת. יש ללחוץ "ערוך" כדי להוסיף את החסרים.</div>${missing.length ? '<div class="btn-row mgr-only"><button type="button" class="btn btn-accent btn-small" id="d-link">🔗 שיוך מוצרים</button></div>' : ""}`
                 : `<div class="card-row cost-only" style="font-weight:700;margin:8px 0;"><span>עלות מתכון ${(r.price_missing_names || []).length ? "חלקית " : ""}${money(r.total_cost)}</span></div>
                 ${(r.price_missing_names || []).length ? `<div class="hint-warn">ממתין למחיר: ${r.price_missing_names.map(escapeHtml).join(", ")}. הרכיבים האלה עדיין לא נספרים בעלות. מזינים מחיר בחומרי הגלם.</div>` : ""}
                 <div class="hint" style="margin:-4px 0 8px;">${r.final_weight > 0 && !r.is_auto_weight ? `משקל גולמי ${Math.round(r.direct_items.reduce((n, i) => n + (i.unit_count ? 0 : Number(i.quantity_g) || 0), 0))} גרם · <b>משקל סופי ${Math.round(r.final_weight)} גרם</b>. העלות לגרם מחושבת על המשקל הסופי.` : "המשקל הוא סכום הרכיבים הגולמיים. אם יש ירידה בבישול או בסינון, מזינים משקל סופי בעריכת המתכון."}</div>`}
@@ -504,7 +504,7 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
             const N = computeNutrition({ items: r.items, byId, nutritionById: nutriDb, weightG: fin, nameFn });
             const sv = servingG > 0 ? perServing(N.per100, servingG) : null;
             body = N.rows.length ? `
-            <div class="hint" style="margin-bottom:8px;">${fin > 0 ? `הערכים מחולקים במשקל הסופי של המתכון: <b>${Math.round(fin)} גרם</b>.` : `הערכים מחולקים במשקל הגולמי (סכום הרכיבים, ${Math.round(N.rawG)} גרם). אם יש ירידה בבישול או בסינון, הזן משקל סופי בעריכת המתכון.`}</div>
+            <div class="hint" style="margin-bottom:8px;">${fin > 0 ? `הערכים מחולקים במשקל הסופי של המתכון: <b>${Math.round(fin)} גרם</b>.` : `הערכים מחולקים במשקל הגולמי (סכום הרכיבים, ${Math.round(N.rawG)} גרם). אם יש ירידה בבישול או בסינון, יש להזין משקל סופי בעריכת המתכון.`}</div>
             ${N.missing.length ? `<div class="hint-warn">חסרים ערכים ל: ${N.missing.map(escapeHtml).join(", ")}. הערכים מכסים ${N.coveragePct}% ממשקל הרכיבים.</div>` : ""}
             <table class="simple"><thead><tr><th>רכיב</th><th>גרם</th><th>קק"ל ל-100 ג'</th><th></th></tr></thead><tbody>
                 ${N.rows.map((x) => `<tr><td>${escapeHtml(x.name)}${preparedWord(x.name) ? ' <span title="מוצר מעובד: עדיף ליצור אותו כמתכון (תת-מתכון)">⚠</span>' : ""}${x.has && nutriDb[x.id] && nutriDb[x.id]._source === "remembered" ? ' <span class="muted" title="נזכר מבחירה קודמת">↺</span>' : ""}</td><td>${+x.grams.toFixed(1)}</td><td>${x.has && x.per100.kcal != null ? x.per100.kcal : "—"}</td><td>${x.id == null ? "" : `<button type="button" class="btn btn-secondary btn-small mgr-only" data-nu-open="${x.id}">${x.has ? "✎" : "חפש"}</button>`}</td></tr>`).join("")}
@@ -560,7 +560,7 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
                 <button type="button" class="btn btn-secondary btn-small" id="g-wa">💬 שלח בוואטסאפ</button>
                 <button type="button" class="btn btn-secondary btn-small" id="g-print">🖨 הדפס</button>
                 ${langPickerHtml("g")}
-            </div>` : '<div class="hint-warn">הזן מקדם או משקל גדולים מ-0.</div>'}`;
+            </div>` : '<div class="hint-warn">יש להזין מקדם או משקל גדולים מ-0.</div>'}`;
         } else {
             body = `
             <div class="card-title" style="margin:6px 0 4px;">רשימת רכיבים לתווית ${info("רכיבים לפי משקל יורד, והצהרת אלרגנים מצטברת מהרכיבים. זו טיוטה לעזר - האחריות לתיוג ולתקנות היא של בעל העסק. רכיב שלא הוגדרו לו אלרגנים מסומן כ'לא הוגדר' ולא כ'ללא אלרגנים'.")}</div>
@@ -639,7 +639,7 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
             const sel = langSel ? langSel.value : "he";
             const entry = SHARE_LANG_LIST.find((l) => l[0] === sel);
             const typed = langOther ? langOther.value.trim() : "";
-            if (sel === "__other__" && !typed) { toast("כתוב את שם השפה"); return null; }
+            if (sel === "__other__" && !typed) { toast("יש להזין את שם השפה"); return null; }
             const lang = entry ? entry[0] : typed; // קוד מהרשימה, או שם חופשי
             const langName = entry ? entry[1] : typed;
             const sorted = [...r.direct_items].sort((a, b) => b.quantity_g - a.quantity_g);
@@ -667,7 +667,7 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
             const card = await prepShare();
             if (!card) return;
             const text = !card.viaTr ? shareTextOf() : recipeShareTextTranslated(card);
-            if (!openWhatsapp(whatsappUrl(text))) toast("הדפדפן חסם את פתיחת הדף. אפשר חלונות קופצים לאתר ונסה שוב.");
+            if (!openWhatsapp(whatsappUrl(text))) toast("הדפדפן חסם את פתיחת הדף. יש לאפשר חלונות קופצים לאתר ולנסות שוב.");
         };
         if (waBtn) waBtn.onclick = async () => {
             const card = await prepShare();
@@ -677,7 +677,7 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
             catch (e) { toast("לא הצלחתי ליצור תמונה. אפשר לשלוח כטקסט"); return; }
             try {
                 if (navigator.canShare && navigator.canShare({ files })) { await navigator.share({ files, title: r.name }); return; }
-            } catch (e) { if (e && e.name === "NotAllowedError") toast("הטלפון דורש לחיצה חדשה. לחץ שוב לשליחה (התרגום כבר שמור)"); return; /* בוטל */ }
+            } catch (e) { if (e && e.name === "NotAllowedError") toast("הטלפון דורש לחיצה חדשה. יש ללחוץ שוב לשליחה (התרגום כבר שמור)"); return; /* בוטל */ }
             for (const f of files) {
                 const url = URL.createObjectURL(f);
                 const a = document.createElement("a");
@@ -719,7 +719,7 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
         const pWa = overlay.querySelector("#p-wa"), pPrint = overlay.querySelector("#p-print");
         const pDoc = async (fn) => { const parts = bakersText().split("\n"); const t = await shareDoc(pLang, `pct_${r.id}`, parts[0], parts.slice(1), [pCopy, pWa, pPrint]); if (t != null) fn(t); };
         if (pCopy) pCopy.onclick = () => pDoc(async (t) => { try { await navigator.clipboard.writeText(t); toast("הועתק"); } catch (e) { toast("לא הצלחתי להעתיק"); } });
-        if (pWa) pWa.onclick = () => pDoc((t) => { if (!openWhatsapp(whatsappUrl(t))) toast("הדפדפן חסם את פתיחת הדף. אפשר חלונות קופצים לאתר ונסה שוב."); });
+        if (pWa) pWa.onclick = () => pDoc((t) => { if (!openWhatsapp(whatsappUrl(t))) toast("הדפדפן חסם את פתיחת הדף. יש לאפשר חלונות קופצים לאתר ולנסות שוב."); });
         if (pPrint) pPrint.onclick = () => pDoc((t) => printLabel(r.name + " - באחוזים", t));
 
         // ---- לשונית תזונה ----
@@ -775,7 +775,7 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
             const cv = convView();
             const gPerUnit = parseFloat(String(overlay.querySelector("#cv-setg").value).replace(",", ".")); // תמיד בגרמים, בלי קשר למצב ההקלדה
             const d = densityFromUnitGrams(conv.unit, gPerUnit);
-            if (!cv.sel || !d) { toast("כתוב כמה גרם יש ביחידה אחת"); return; }
+            if (!cv.sel || !d) { toast("יש להזין כמה גרם יש ביחידה אחת"); return; }
             const all = await getSetting("unit_density", {});
             all[learnKey(cv.name)] = d;
             await setSetting("unit_density", all);
@@ -792,7 +792,7 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
             const gBtns = ["#g-copy", "#g-wa", "#g-print"].map((s) => overlay.querySelector(s));
             const gDoc = async (fn) => { const parts = genText().split("\n"); const t = await shareDoc(gLang, `gen_${r.id}`, parts[0], parts.slice(1), gBtns); if (t != null) fn(t); };
             bind("#g-copy", "onclick", () => gDoc(async (t) => { try { await navigator.clipboard.writeText(t); toast("הועתק"); } catch (e) { toast("לא הצלחתי להעתיק"); } }));
-            bind("#g-wa", "onclick", () => gDoc((t) => { if (!openWhatsapp(whatsappUrl(t))) toast("הדפדפן חסם את פתיחת הדף. אפשר חלונות קופצים לאתר ונסה שוב."); }));
+            bind("#g-wa", "onclick", () => gDoc((t) => { if (!openWhatsapp(whatsappUrl(t))) toast("הדפדפן חסם את פתיחת הדף. יש לאפשר חלונות קופצים לאתר ולנסות שוב."); }));
             bind("#g-print", "onclick", () => gDoc((t) => printLabel(r.name + " - מוגדל", t)));
         }
 

@@ -245,7 +245,7 @@ async function renderEvent(container, mode = "all") {
     q("#pc-add").onclick = async () => {
         const err = q("#pc-err"); err.style.display = "none";
         const label = q("#pc-label").value.trim();
-        if (!label) { err.textContent = "הזן שם לפריט."; err.style.display = "block"; return; }
+        if (!label) { err.textContent = "יש להזין שם לפריט."; err.style.display = "block"; return; }
         const kind = q("#pc-kind").value === "order" ? "order" : "prep";
         const sid = Number(q("#pc-sup").value);
         plan.custom.push({ id: `c${Date.now().toString(36)}${plan.custom.length}`, kind, label, qty: q("#pc-qty").value.trim(), supplier_id: kind === "order" && Number.isFinite(sid) && sid > 0 ? sid : null });
@@ -263,8 +263,8 @@ async function renderEvent(container, mode = "all") {
         const cnt = isCount(r);
         const qty = entryQuantity(rowGuests(plan.guests, plan.needCounts, r.diet), r.per, r.share);
         if (isSvc && !(parseQty(r.per) > 0)) return "";
-        if (!(parseQty(r.per) > 0)) return escapeHtml(legacy ? "הזן כמה מנות לסועד" : cnt ? "הזן יחידות לסועד" : "הזן גרם לסועד");
-        if (!qty) return escapeHtml("הזן כמות סועדים");
+        if (!(parseQty(r.per) > 0)) return escapeHtml(legacy ? "יש להזין כמה מנות לסועד" : cnt ? "יש להזין יחידות לסועד" : "יש להזין גרם לסועד");
+        if (!qty) return escapeHtml("יש להזין כמות סועדים");
         // הכמות הסופית כוללת את מרווח הביטחון, והתג מראה מאיפה היא באה: הכמות הנקייה ואחוז התוספת
         const mg = Math.max(0, parseQty(plan.margin));
         const withM = qty * (1 + mg / 100);
@@ -319,7 +319,7 @@ async function renderEvent(container, mode = "all") {
     function needCard() {
         const keys = [...plan.allergens, ...plan.diets];
         if (!keys.length) return "";
-        const rows = keys.map((k) => { const n = plan.needCounts[k]; return `<div class="card-row" style="padding:4px 0;"><span>${escapeHtml(needLabel(k))}</span>${n ? `<b>${escapeHtml(n)} מנות</b>` : '<span class="muted">הזן כמה סועדים</span>'}</div>`; }).join("");
+        const rows = keys.map((k) => { const n = plan.needCounts[k]; return `<div class="card-row" style="padding:4px 0;"><span>${escapeHtml(needLabel(k))}</span>${n ? `<b>${escapeHtml(n)} מנות</b>` : '<span class="muted">יש להזין כמה סועדים</span>'}</div>`; }).join("");
         let chkHtml = "";
         if (plan.allergens.length) {
             const chk = allergenCheck(plan.rows.map((r) => ({ source_type: r.source_type, source_id: r.source_id, name: r.name })), ctx, plan.allergens);
@@ -334,7 +334,7 @@ async function renderEvent(container, mode = "all") {
         if (isSvc) { resEl.innerHTML = needCard(); return; }
         const entries = plan.rows.map((r) => ({ source_type: r.source_type, source_id: r.source_id, quantity: entryQuantity(rowGuests(plan.guests, plan.needCounts, r.diet), r.per, r.share) })).filter((e) => e.quantity > 0);
         const customPrep0 = plan.custom.filter((c) => c.kind === "prep"), customOrder = plan.custom.filter((c) => c.kind === "order");
-        if (!entries.length && !plan.custom.length) { resEl.innerHTML = plan.rows.length ? '<div class="empty-state">הזן כמות סועדים וגרם לכל רכיב כדי לראות מה להכין ולהזמין.</div>' : ""; return; }
+        if (!entries.length && !plan.custom.length) { resEl.innerHTML = plan.rows.length ? '<div class="empty-state">יש להזין כמות סועדים וגרם לכל רכיב כדי לראות מה להכין ולהזמין.</div>' : ""; return; }
         // מוצר גלם שנוסף ישירות לתפריט (נקניקייה, לחם): מופיע גם ב"מה להכין", עם אותה כמות כולל המרווח כמו בהזמנה
         const fct = 1 + Math.max(0, parseQty(plan.margin)) / 100;
         const directTot = new Map();
@@ -419,7 +419,7 @@ async function renderEvent(container, mode = "all") {
                 if (en) { try { tr = makeTranslator((await import("../i18n/ui-en.js")).default); } catch (e) { /* בלי תרגום */ } }
                 const doc = buildEventDoc({ plan, ctx, result, groups, loose, prepRecipes, customPrep }, en);
                 const url = URL.createObjectURL(new Blob([eventDocHtml(doc, tr, en)], { type: "text/html;charset=utf-8" }));
-                if (!window.open(url, "_blank")) toast("הדפדפן חסם את פתיחת הדף. אפשר חלונות קופצים לאתר ונסה שוב.");
+                if (!window.open(url, "_blank")) toast("הדפדפן חסם את פתיחת הדף. יש לאפשר חלונות קופצים לאתר ולנסות שוב.");
                 setTimeout(() => URL.revokeObjectURL(url), 120000);
             };
             ovl.querySelector("#ed-he").onclick = () => make(false);
@@ -427,7 +427,7 @@ async function renderEvent(container, mode = "all") {
         };
         if (printBtn) printBtn.onclick = () => {
             const url = URL.createObjectURL(new Blob([checklistHtml(head, taskLines)], { type: "text/html;charset=utf-8" }));
-            if (!window.open(url, "_blank")) toast("הדפדפן חסם את פתיחת הדף. אפשר חלונות קופצים לאתר ונסה שוב.");
+            if (!window.open(url, "_blank")) toast("הדפדפן חסם את פתיחת הדף. יש לאפשר חלונות קופצים לאתר ולנסות שוב.");
             setTimeout(() => URL.revokeObjectURL(url), 120000);
         };
         // שפת השליחה: אותה בחירה (ונשמרת) כמו בשליחת מתכון
@@ -445,14 +445,14 @@ async function renderEvent(container, mode = "all") {
             if (sel !== "he" || hasForeignText([head.title, ...taskLines.map((l) => l.label)])) {
                 const entry = SHARE_LANG_LIST.find((l) => l[0] === sel);
                 const langName = entry ? entry[1] : langOther.value.trim();
-                if (!langName) { toast("כתוב את שם השפה"); return; }
+                if (!langName) { toast("יש להזין את שם השפה"); return; }
                 waBtn.disabled = true;
                 toast("Translating...");
                 try { text = translatedChecklistText(await translateRecipeTexts(await getAgentKey(), langName, "prep", checklistSource(head, taskLines)), head.date, taskLines); }
                 catch (e) { toast(e.message || "התרגום נכשל"); return; }
                 finally { waBtn.disabled = false; }
             }
-            if (!openWhatsapp(whatsappUrl(text))) toast("הדפדפן חסם את פתיחת הדף. אפשר חלונות קופצים לאתר ונסה שוב.");
+            if (!openWhatsapp(whatsappUrl(text))) toast("הדפדפן חסם את פתיחת הדף. יש לאפשר חלונות קופצים לאתר ולנסות שוב.");
         };
         resEl.querySelectorAll("[data-copy]").forEach((b) => {
             b.onclick = async () => {
@@ -504,13 +504,13 @@ async function renderEvent(container, mode = "all") {
         };
         q("#sv-s1").oninput = onSeat; q("#sv-s2").oninput = onSeat;
         const summary = () => serviceSummary(plan, ctx.pantry);
-        const needData = (s) => { if (s.hasData) return true; toast("הזן נתונים לפחות בנתח אחד"); return false; };
+        const needData = (s) => { if (s.hasData) return true; toast("יש להזין נתונים לפחות בנתח אחד"); return false; };
         const makePdf = async (s) => { try { return await renderServicePdf(s); } catch (e) { toast("יצירת הקובץ נכשלה"); return null; } };
         q("#sv-doc").onclick = async () => {
             const s = summary(); if (!needData(s)) return;
             const pdf = await makePdf(s); if (!pdf) return;
             const url = URL.createObjectURL(pdf);
-            if (!window.open(url, "_blank")) toast("הדפדפן חסם את פתיחת הדף. אפשר חלונות קופצים לאתר ונסה שוב.");
+            if (!window.open(url, "_blank")) toast("הדפדפן חסם את פתיחת הדף. יש לאפשר חלונות קופצים לאתר ולנסות שוב.");
             setTimeout(() => URL.revokeObjectURL(url), 120000);
         };
         q("#sv-file").onclick = async () => { // תפריט השיתוף של הטלפון: וואטסאפ, מייל, דרייב ועוד, עם הקובץ עצמו
@@ -525,7 +525,7 @@ async function renderEvent(container, mode = "all") {
             setTimeout(() => URL.revokeObjectURL(url), 60000);
             toast("הקובץ נשמר במכשיר");
         };
-        q("#sv-wa").onclick = () => { const s = summary(); if (!needData(s)) return; if (!openWhatsapp(whatsappUrl(serviceText(s)))) toast("הדפדפן חסם את פתיחת הדף. אפשר חלונות קופצים לאתר ונסה שוב."); };
+        q("#sv-wa").onclick = () => { const s = summary(); if (!needData(s)) return; if (!openWhatsapp(whatsappUrl(serviceText(s)))) toast("הדפדפן חסם את פתיחת הדף. יש לאפשר חלונות קופצים לאתר ולנסות שוב."); };
         q("#sv-mail").onclick = () => { const s = summary(); if (!needData(s)) return; window.location.href = mailtoUrl("", `${s.title || "סרוויס"} ${s.date || ""}`.trim(), serviceText(s)); };
         q("#sv-drive").onclick = async () => {
             const s = summary(); if (!needData(s)) return;
@@ -559,7 +559,7 @@ async function renderEvent(container, mode = "all") {
     // השוואה: הערב מול הערב האחרון, ממוצע שבועי, וממוצע של אותו יום בשבוע
     async function openCompare() {
         const cur = pointFromSummary(serviceSummary(plan, ctx.pantry));
-        if (!cur) { toast("הזן נתונים וסועדים כדי להשוות"); return; }
+        if (!cur) { toast("יש להזין נתונים וסועדים כדי להשוות"); return; }
         const others = historyPoints((await serviceHistoryPlans(plans)).filter((p) => p.id !== plan.id), ctx.pantry);
         const st = { mode: "last" };
         const ovl = openModal(`<h2>השוואה</h2><div id="cp-body"></div><div class="modal-actions"><button type="button" class="btn btn-secondary" id="cp-close">סגור</button></div>`);
@@ -656,7 +656,7 @@ async function renderEvent(container, mode = "all") {
         ovl.querySelector("#ec-del").onclick = () => { plan.custom.splice(i, 1); delete plan.done["c" + c.id]; done(); };
         ovl.querySelector("#ec-save").onclick = () => {
             const label = ovl.querySelector("#ec-label").value.trim();
-            if (!label) { const e = ovl.querySelector("#ec-err"); e.textContent = "הזן שם לפריט."; e.style.display = "block"; return; }
+            if (!label) { const e = ovl.querySelector("#ec-err"); e.textContent = "יש להזין שם לפריט."; e.style.display = "block"; return; }
             const kind = ovl.querySelector("#ec-kind").value === "order" ? "order" : "prep";
             const sid = Number(ovl.querySelector("#ec-sup").value);
             Object.assign(c, { label, qty: ovl.querySelector("#ec-qty").value.trim(), kind, supplier_id: kind === "order" && Number.isFinite(sid) && sid > 0 ? sid : null });

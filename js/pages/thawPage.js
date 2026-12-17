@@ -92,7 +92,7 @@ export async function renderThaw(container) {
         const del = ov.querySelector("#th-del");
         if (del) del.onclick = async () => { if (await confirmDialog("למחוק את הרשומה?")) { log = removeEntry(log, e.id); await persist(); paint(); } };
         ov.querySelector("#th-save").onclick = async () => {
-            if (!g("#th-prod").trim()) { toast("הזן שם מוצר"); return; }
+            if (!g("#th-prod").trim()) { toast("יש להזין שם מוצר"); return; }
             const next = { ...e, supplier: g("#th-sup"), product: g("#th-prod"), foodType: g("#th-type"), expiry: g("#th-exp"), startDate: g("#th-sd"), startTime: g("#th-st"), endDate: g("#th-ed"), endTime: g("#th-et"), endTemp: g("#th-tmp"), operator: g("#th-op"), photo: e.photo || (seed && seed.photo) || "" };
             log = upsertEntry(log, next);
             await setOperator(next.operator);
@@ -144,7 +144,7 @@ export async function renderThaw(container) {
             try { pdf = await renderThawPdf(r.rows, o.mode === "range" ? `${dateDots(o.from)} עד ${dateDots(o.to)}` : ""); } catch (er) { toast("יצירת הקובץ נכשלה"); return; }
             closeModal();
             const url = URL.createObjectURL(pdf);
-            if (!window.open(url, "_blank")) toast("הדפדפן חסם את פתיחת הדף. אפשר חלונות קופצים לאתר ונסה שוב.");
+            if (!window.open(url, "_blank")) toast("הדפדפן חסם את פתיחת הדף. יש לאפשר חלונות קופצים לאתר ולנסות שוב.");
             setTimeout(() => URL.revokeObjectURL(url), 120000);
             if (await confirmDialog("לסמן את השורות האלה כהודפסו?")) {
                 log = markPrinted(log, new Set(r.rows.map((x) => x.id)), nowParts().date);

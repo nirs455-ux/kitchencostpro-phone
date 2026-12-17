@@ -124,12 +124,12 @@ export async function renderForecast(container) {
     function paint() {
         const m = model();
         const t = m.days[0];
-        q("#fc-today").innerHTML = (t.diners > 0 ? `<div class="muted" style="margin-bottom:4px;">${escapeHtml(dayLabel(t))} · ${t.diners} ${escapeHtml("סועדים")}${t.entered ? "" : ` · ${escapeHtml("הצעה")}`}</div>${linesHtml(t.lines)}` : `<div class="muted">${escapeHtml("הזן סועדים להיום.")}</div>`) + thawHtml(m, 0);
+        q("#fc-today").innerHTML = (t.diners > 0 ? `<div class="muted" style="margin-bottom:4px;">${escapeHtml(dayLabel(t))} · ${t.diners} ${escapeHtml("סועדים")}${t.entered ? "" : ` · ${escapeHtml("הצעה")}`}</div>${linesHtml(t.lines)}` : `<div class="muted">${escapeHtml("יש להזין סועדים להיום.")}</div>`) + thawHtml(m, 0);
         m.days.forEach((d, i) => {
             if (d.extra) return;
             const dt = q(`[data-dt="${d.date}"]`), dl = q(`[data-dl="${d.date}"]`);
             if (dt) dt.textContent = d.diners > 0 ? `${d.diners} ${"סועדים"}${d.entered ? "" : ` · ${"הצעה"}`}` : "";
-            if (dl) dl.innerHTML = (d.diners > 0 ? linesHtml(d.lines) : `<div class="muted">${escapeHtml("הזן סועדים.")}</div>`) + thawHtml(m, i);
+            if (dl) dl.innerHTML = (d.diners > 0 ? linesHtml(d.lines) : `<div class="muted">${escapeHtml("יש להזין סועדים.")}</div>`) + thawHtml(m, i);
         });
         const tot = m.totals.filter((x) => x.qty > 0);
         q("#fc-tot").innerHTML = tot.length ? tot.map((x) => `<div class="card-row" style="padding:4px 0;"><span>${escapeHtml(x.name)}</span><b>${escapeHtml(x.cnt ? `${x.qty} יחידות` : qtyText(x.qty))}</b></div>`).join("") : `<div class="muted">${escapeHtml("אין עדיין כמויות.")}</div>`;

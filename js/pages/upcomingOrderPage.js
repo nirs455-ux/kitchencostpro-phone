@@ -59,7 +59,7 @@ export async function renderUpcomingOrder(container) {
             const over = overlappingOrders(fresh.order_history, g.from, g.to);
             if (over.length && !(await confirmDialog(`${escapeHtml("כבר הוזמן לטווח חופף ב")}${escapeHtml(sd(over[0].date))}. ${escapeHtml("להמשיך?")}`))) return;
         }
-        if (via === "whatsapp") { if (!window.open(whatsappUrl(text, g.supplier ? g.supplier.phone : ""), "_blank")) toast("הדפדפן חסם את פתיחת הדף. אפשר חלונות קופצים לאתר ונסה שוב."); }
+        if (via === "whatsapp") { if (!window.open(whatsappUrl(text, g.supplier ? g.supplier.phone : ""), "_blank")) toast("הדפדפן חסם את פתיחת הדף. יש לאפשר חלונות קופצים לאתר ולנסות שוב."); }
         else if (via === "email") window.location.href = mailtoUrl(g.supplier ? g.supplier.email : "", `${"הזמנה"} ${dateText(g)}`, text);
         else { try { await navigator.clipboard.writeText(text); toast("ההזמנה הועתקה"); } catch (e) { toast("לא הצלחתי להעתיק"); } }
         if (g.supplier) {
@@ -80,7 +80,7 @@ export async function renderUpcomingOrder(container) {
                     <button type="button" class="btn btn-secondary btn-small" data-send="${i}|copy">${escapeHtml("העתק")}</button>
                     <button type="button" class="btn btn-secondary btn-small" data-send="${i}|whatsapp">📤 ${escapeHtml("וואטסאפ")}</button>
                     <button type="button" class="btn btn-secondary btn-small" data-send="${i}|email">✉️ ${escapeHtml("מייל")}</button>
-                </div></div>`).join("") : `<div class="card"><div class="muted">${escapeHtml("אין כמויות להזמנה. הזן סועדים בתחזית וגרם לסועד לכל נתח.")}</div></div>`)
+                </div></div>`).join("") : `<div class="card"><div class="muted">${escapeHtml("אין כמויות להזמנה. יש להזין סועדים בתחזית וגרם לסועד לכל נתח.")}</div></div>`)
             + (missing.length ? `<div class="muted" style="margin:6px 4px;">${escapeHtml("חסר גרם לסועד:")} ${escapeHtml(missing.map((m) => m.name).join(", "))}</div>` : "");
         q("#uo-result").querySelectorAll("[data-rg]").forEach((seg) => {
             const g = gs[Number(seg.dataset.rg)];

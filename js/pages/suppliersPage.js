@@ -261,7 +261,7 @@ export async function renderSuppliersPage(container) {
 
     // ================= לשונית הזמנות =================
     async function renderOrdersTab() {
-        body.innerHTML = '<div class="hint">בחר ספק כדי להכין ולשלוח הזמנה. הרשימה של כל ספק נבנית מהחשבוניות שלו ונשמרת.</div><div id="ord-list"></div>';
+        body.innerHTML = '<div class="hint">יש לבחור ספק כדי להכין ולשלוח הזמנה. הרשימה של כל ספק נבנית מהחשבוניות שלו ונשמרת.</div><div id="ord-list"></div>';
         const list = body.querySelector("#ord-list");
         const rows = await ordersOverview();
         if (!rows.length) { list.innerHTML = '<div class="empty-state">עדיין אין ספקים.<br>הם נוספים אוטומטית בסריקה, או ידנית בלשונית ספקים.</div>'; return; }
@@ -709,7 +709,7 @@ function openInvoiceModal(existing, suppliers, pantryItems, container) {
     const supErr = overlay.querySelector("#f-sup-err");
     let supMode = null;
     const openSupEdit = (mode) => {
-        if (mode === "rename" && !supSel.value) { toast("בחר ספק לשינוי שם"); return; }
+        if (mode === "rename" && !supSel.value) { toast("יש לבחור ספק לשינוי שם"); return; }
         supMode = mode;
         supName.value = mode === "rename" ? supSel.selectedOptions[0].textContent : "";
         supErr.style.display = "none";

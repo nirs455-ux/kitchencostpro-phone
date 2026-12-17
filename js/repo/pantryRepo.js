@@ -60,7 +60,7 @@ function checkUnitAmount(v) {
 async function assertUniqueName(name, excludeId = null) {
     const key = name.trim().toLowerCase();
     const clash = (await dbGetAll("pantryItems")).find((r) => !r.parent_id && r.id !== excludeId && r.name.trim().toLowerCase() === key);
-    if (clash) throw new Error("כבר קיים מוצר בשם הזה בחומרי הגלם. בחר אותו מהרשימה או שנה את השם.");
+    if (clash) throw new Error("כבר קיים מוצר בשם הזה בחומרי הגלם. יש לבחור אותו מהרשימה או לשנות את השם.");
 }
 
 // משקל יחידה בגרמים למוצר שנקנה במשקל או בנפח אבל סופרים ביחידות במתכון (עלה דפנה, פרוסה, חתיכה). null = לא הוגדר

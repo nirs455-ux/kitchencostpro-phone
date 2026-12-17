@@ -37,7 +37,7 @@ export async function openBoxesTrial(file) {
         const boxes = await readBoxes(prepared);
         if (!overlay.isConnected) return;
         const rows = new Set(boxes.filter((b) => b.row > 0).map((b) => b.row)).size;
-        $("#bx-status").textContent = boxes.length ? `זוהו ${rows} שורות. לחץ על מסגרת כדי לראות ולתקן.` : "לא זוהו מיקומים בתמונה הזאת.";
+        $("#bx-status").textContent = boxes.length ? `זוהו ${rows} שורות. יש ללחוץ על שורה כדי לתקן.` : "לא זוהו מיקומים בתמונה הזאת.";
         let picked = null;
         for (const b of boxes) {
             const el = document.createElement("button");

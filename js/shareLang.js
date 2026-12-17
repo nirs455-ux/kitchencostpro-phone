@@ -27,7 +27,7 @@ export function bindLangPicker(root, prefix, toast) {
     return () => {
         const entry = SHARE_LANG_LIST.find((l) => l[0] === sel.value);
         const typed = other ? other.value.trim() : "";
-        if (sel.value === "__other__" && !typed) { if (toast) toast("כתוב את שם השפה"); return null; }
+        if (sel.value === "__other__" && !typed) { if (toast) toast("יש להזין את שם השפה"); return null; }
         return entry ? { code: entry[0], name: entry[1] } : { code: typed, name: typed };
     };
 }

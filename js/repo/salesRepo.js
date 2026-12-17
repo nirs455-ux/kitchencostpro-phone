@@ -90,7 +90,7 @@ async function purchasesList() {
 
 // דוח סטיות לתקופה (from, to]: מחשב עלות בפועל (ספירה + קניות - ספירה) מול תיאורטית (מכירות + פחת)
 export async function buildGapReport(from, to) {
-    if (!from || !to || from >= to) throw new Error("בחר תאריך התחלה וסיום, כשההתחלה לפני הסיום");
+    if (!from || !to || from >= to) throw new Error("יש לבחור תאריך התחלה וסיום, כשההתחלה לפני הסיום");
     const ctx = await loadSalesCtx();
     const salesLines = await dbGetAll("salesLines");
     const events = consumptionEvents(salesLines, await dbGetAll("wasteLogs"), ctx, await serviceConsumptionEvents(ctx));

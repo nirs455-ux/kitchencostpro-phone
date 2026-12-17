@@ -156,7 +156,7 @@ export function convertUnits({ qty, from, to, name }) {
     if (a.volume && b.volume) return { value: round((qty * a.volume) / b.volume), estimated: false, note: "" };
     const d = densityFor(name);
     const dens = d || 1;
-    const note = densityNote(name, d, "הקלד חומר כמו קמח או סוכר");
+    const note = densityNote(name, d, "יש להקליד חומר כמו קמח או סוכר");
     if (a.volume) return { value: round((qty * a.volume * dens) / b.weight), estimated: true, note };
     return { value: round((qty * a.weight) / dens / b.volume), estimated: true, note };
 }

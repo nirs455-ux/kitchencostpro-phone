@@ -171,7 +171,7 @@ function openProductSheet(p, recipes, onSaved, pantry = [], e = null, packs = []
 
 async function openPrintModal(p, recipes) {
     const recipe = recipes.find((r) => r.id === p.recipe_id);
-    if (!recipe) { toast("המתכון של המוצר נמחק - ערוך את המוצר ובחר מתכון"); return; }
+    if (!recipe) { toast("המתכון של המוצר נמחק - יש לערוך את המוצר ולבחור מתכון"); return; }
     const pantry = await dbGetAll("pantryItems");
     const byId = new Map(pantry.map((x) => [x.id, x]));
     const business = await getBusiness();
@@ -185,7 +185,7 @@ async function openPrintModal(p, recipes) {
     const hasNu = manualNu || calcNu;
     const warns = [
         !manualNu && calcNu && N.missing.length ? `הערכים התזונתיים מחושבים מהמתכון אבל חסרים ערכים ל: ${N.missing.map(escapeHtml).join(", ")} (מכסים ${N.coveragePct}% מהמשקל).` : "",
-        !manualNu && calcNu && !(recipe.final_weight > 0 && !recipe.is_auto_weight) ? "הערכים מחולקים במשקל הגולמי של הרכיבים. אם יש ירידה בבישול, הזן משקל סופי במתכון." : "",
+        !manualNu && calcNu && !(recipe.final_weight > 0 && !recipe.is_auto_weight) ? "הערכים מחולקים במשקל הגולמי של הרכיבים. אם יש ירידה בבישול, יש להזין משקל סופי במתכון." : "",
         missing.length ? `במתכון יש ${missing.length} רכיבים שעדיין לא בחומרי הגלם (${missing.map((m) => escapeHtml(m.name)).join(", ")}) והם לא ברשימה.` : "",
         label.unknown.length ? `לא הוגדרו אלרגנים עבור: ${label.unknown.map(escapeHtml).join(", ")}. בדוק בלשונית "אלרגנים" של המתכון.` : "",
         !business.name ? "פרטי העסק עוד לא הוגדרו, ולכן לא יופיעו על המדבקה." : "",
@@ -238,7 +238,7 @@ async function openPackagingModal(onChanged) {
         const ov = openModal(`
             <h2>אריזות ${info("רשימת האריזות שלך: צנצנות, מכסים, קופסאות, שקיות, מדבקות. מחיר ליחידה אחת. בכל מוצר בוחרים אילו אריזות הוא כולל, והעלות נכנסת לעלות המוצר.")}</h2>
             <button type="button" class="btn btn-primary btn-block" id="pk-add" style="margin-bottom:10px;">＋ אריזה חדשה</button>
-            <div id="pk-groups">${list.length ? "" : '<div class="empty-state">עוד אין אריזות.<br>לחץ על "אריזה חדשה" והוסף את הראשונה.</div>'}</div>
+            <div id="pk-groups">${list.length ? "" : '<div class="empty-state">עוד אין אריזות.<br>יש ללחוץ על "אריזה חדשה" ולהוסיף את הראשונה.</div>'}</div>
             <div class="modal-actions"><button type="button" class="btn btn-secondary" id="pk-close">סגור</button></div>`);
         if (list.length) ov.querySelector("#pk-groups").appendChild(groupsEl(groups, packOpen, false, (k) => { if (packOpen.has(k)) packOpen.delete(k); else packOpen.add(k); draw(); }));
         ov.querySelector("#pk-add").onclick = () => openPackagingForm(null, draw);

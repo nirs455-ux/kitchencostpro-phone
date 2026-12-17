@@ -60,8 +60,8 @@ export async function renderSalesTab(container) {
             err.style.display = "none";
             const [type, idStr] = String(itemEl.value).split(":");
             const qty = parseFloat(String(container.querySelector("#sl-qty").value).replace(",", "."));
-            if (!idStr) { err.textContent = "בחר מנה."; err.style.display = "block"; return; }
-            if (!(qty > 0)) { err.textContent = "הזן כמות גדולה מ-0."; err.style.display = "block"; return; }
+            if (!idStr) { err.textContent = "יש לבחור מנה."; err.style.display = "block"; return; }
+            if (!(qty > 0)) { err.textContent = "יש להזין כמות גדולה מ-0."; err.style.display = "block"; return; }
             const src = (type === "dish" ? dishes : recipes).find((x) => String(x.id) === idStr);
             pending.push({ source_type: type, source_id: Number(idStr), name: src ? src.name : "", quantity: qty, line_type: container.querySelector("#sl-type").value });
             container.querySelector("#sl-qty").value = "";
@@ -184,13 +184,13 @@ export async function renderGapTab(container) {
             const cost = (v) => (r.rows.length ? money(v) : "—");
             out.innerHTML = `
                 <div class="card">
-                    ${r.rows.length ? `<div class="card-row"><span>התקופה לפי הספירות</span><b>${shortDate(r.period.from)} - ${shortDate(r.period.to)}</b></div>` : ""}
+                    ${r.rows.length ? `<div class="card-row"><span>תקופת הדוח (בין ספירות מלאי)</span><b>${shortDate(r.period.from)} - ${shortDate(r.period.to)}</b></div>` : ""}
                     <div class="card-row"><span>הכנסה ממכירות (לפני מע"מ)</span><b>${money(t.revenue)}</b></div>
                     <div class="card-row"><span>עלות מזון תיאורטית</span><b>${cost(t.theoreticalCost)} · ${pct(r.rows.length ? t.theoreticalPct : null)}</b></div>
                     <div class="card-row"><span>עלות מזון בפועל</span><b>${cost(t.actualCost)} · ${pct(r.rows.length ? t.actualPct : null)}</b></div>
                     <div class="card-row"><span>סטייה (בפועל פחות תיאורטי)</span><b style="color:${t.gapValue > 0.5 ? "var(--danger)" : t.gapValue < -0.5 ? "var(--ok)" : "inherit"};">${t.gapValue > 0 ? "+" : ""}${money(t.gapValue)}</b></div>
                 </div>
-                ${!r.salesCount ? '<div class="hint-warn">לא דווחו מכירות בתקופה הזאת, ולכן העלות התיאורטית היא אפס. הזן מכירות בלשונית "מכירות".</div>' : ""}
+                ${!r.salesCount ? '<div class="hint-warn">לא דווחו מכירות בתקופה הזאת, ולכן העלות התיאורטית היא אפס. יש להזין מכירות בלשונית "מכירות".</div>' : ""}
                 ${t.unpricedLines ? `<div class="hint-warn">${t.unpricedLines} שורות מכירה בלי מחיר ידוע (מתכון שנמכר ישירות או מנה שנמחקה) לא נכללו בהכנסה.</div>` : ""}
                 ${r.missing.length ? `<div class="hint">${r.missing.length} מוצרים בלי ספירה בתחילת התקופה ובסופה לא נכללו בדוח.</div>` : ""}
                 ${r.rows.length ? `<div class="card-title" style="margin:12px 4px 4px;">הסטיות הגדולות ${info("לכל מוצר: כמה ירד בפועל, כמה מוסבר במכירות ובפחת, והסטייה בכסף לפי מחיר הקנייה.")}</div>

@@ -55,11 +55,11 @@ export async function translateRecipeTexts(apiKey, langName, recipeId, src) {
     try {
         response = await geminiFetch(apiKey, { contents: [{ parts: [{ text: buildTranslatePrompt(langName, src) }] }] }, { fast: true });
     } catch (e) {
-        throw new Error("אין חיבור לאינטרנט או שהשרת לא זמין. נסה שוב בעוד רגע.");
+        throw new Error("אין חיבור לאינטרנט או שהשרת לא זמין. יש לנסות שוב בעוד רגע.");
     }
     if (!response.ok) {
         if (response.status === 402) throw new Error("הגעת למגבלה היומית של עוזר AI. אפשר להמשיך מחר.");
-        if (response.status === 503 || response.status === 429) throw new Error("שרת התרגום עמוס כרגע. נסה שוב בעוד רגע.");
+        if (response.status === 503 || response.status === 429) throw new Error("שרת התרגום עמוס כרגע. יש לנסות שוב בעוד רגע.");
         throw new Error(`שגיאה מה-API (${response.status})`);
     }
     let parsed;
@@ -69,7 +69,7 @@ export async function translateRecipeTexts(apiKey, langName, recipeId, src) {
         if (text.startsWith("```")) { text = text.split("```")[1]; if (text.startsWith("json")) text = text.slice(4); }
         parsed = JSON.parse(text.trim());
     } catch (e) {
-        throw new Error("לא הצלחתי לקרוא את התרגום. נסה שוב.");
+        throw new Error("לא הצלחתי לקרוא את התרגום. יש לנסות שוב.");
     }
     const data = parseTranslation(parsed, src);
     try { await setSetting(key, { h: hash, data }); } catch (e) { /* לא קריטי */ }

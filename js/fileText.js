@@ -218,12 +218,12 @@ export async function readFileContent(buffer, name = "", mime = "") {
         case "image": return { kind: "image", mime: sniffed.mime };
         case "pdf": return { kind: "pdf", mime: "application/pdf" };
         case "zip": {
-            if (listZipEntries(buffer).includes("QuickLook/Preview.jpg")) throw new Error("קבצי Pages אינם נתמכים. ייצא אותם כ-Word או PDF ונסה שוב.");
+            if (listZipEntries(buffer).includes("QuickLook/Preview.jpg")) throw new Error("קבצי Pages אינם נתמכים. ייצא אותם כ-Word או PDF ויש לנסות שוב.");
             return { kind: "text", text: await zipToText(buffer) };
         }
         case "ole": {
             const text = oleStrings(bytes);
-            if (text.length < 20) throw new Error("לא הצלחתי לקרוא את הקובץ הישן הזה. פתח אותו ושמור כ-Word (docx) או PDF, ונסה שוב.");
+            if (text.length < 20) throw new Error("לא הצלחתי לקרוא את הקובץ הישן הזה. פתח אותו ושמור כ-Word (docx) או PDF, ויש לנסות שוב.");
             return { kind: "text", text, partial: true };
         }
         case "rtf": return { kind: "text", text: rtfToText(utf8.decode(bytes)) };

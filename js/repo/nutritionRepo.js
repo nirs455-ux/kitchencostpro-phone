@@ -103,9 +103,9 @@ export async function searchUsda(query, apiKey = "") {
     try {
         const url = `https://api.nal.usda.gov/fdc/v1/foods/search?api_key=${encodeURIComponent(apiKey || "DEMO_KEY")}&query=${encodeURIComponent(q)}&dataType=Foundation,SR%20Legacy&pageSize=25`;
         const res = await fetch(url);
-        if (res.status === 429) return { foods: [], error: "חרגת ממגבלת החיפוש של USDA. הוסף מפתח אישי בהגדרות או נסה מאוחר יותר." };
+        if (res.status === 429) return { foods: [], error: "חרגת ממגבלת החיפוש של USDA. יש להוסיף מפתח אישי בהגדרות או לנסות מאוחר יותר." };
         if (res.status === 403) return { foods: [], error: "מפתח USDA לא תקין. בדוק אותו בהגדרות." };
-        if (!res.ok) return { foods: [], error: "החיפוש ב-USDA נכשל. נסה שוב." };
+        if (!res.ok) return { foods: [], error: "החיפוש ב-USDA נכשל. יש לנסות שוב." };
         return { foods: parseUsdaFoods(await res.json()), error: "" };
     } catch (e) {
         return { foods: [], error: "אין חיבור לאינטרנט או שהמאגר לא זמין." };

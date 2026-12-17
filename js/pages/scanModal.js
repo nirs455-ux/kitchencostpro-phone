@@ -219,7 +219,7 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
                 loading.textContent = `השרת עמוס, מנסה שוב (${n}/${total})...`;
             });
             scannedItems = data.items || [];
-            if (!scannedItems.length) throw new Error(data.skipped_lines ? "לא נקראו שורות תקינות מהחשבונית. נסה לצלם שוב (ישר, באור טוב, כל העמוד בתמונה) או הוסף ידנית." : "לא זוהו מוצרים בחשבונית. נסה לצלם שוב (ישר, באור טוב) או הוסף ידנית.");
+            if (!scannedItems.length) throw new Error(data.skipped_lines ? "לא נקראו שורות תקינות מהחשבונית. יש לנסות לצלם שוב (ישר, באור טוב, כל העמוד בתמונה) או הוסף ידנית." : "לא זוהו מוצרים בחשבונית. יש לנסות לצלם שוב (ישר, באור טוב) או הוסף ידנית.");
             scannedSkipped = data.skipped_lines || 0;
             scannedUnplaced = data.unplaced || [];
             scannedPageInfo = data.page_info || null;
@@ -293,7 +293,7 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
                 };
             }
             if (!overlay.querySelector("#btn-scan-retry")) {
-                const rb = h(`<button type="button" class="btn btn-primary btn-block" id="btn-scan-retry" style="margin-top:8px;">🔄 נסה שוב עם אותה תמונה</button>`);
+                const rb = h(`<button type="button" class="btn btn-primary btn-block" id="btn-scan-retry" style="margin-top:8px;">🔄 ניסיון חוזר עם אותה תמונה</button>`);
                 el.after(rb);
                 rb.onclick = () => { rb.remove(); processFile(scannedFile); };
             }
@@ -465,7 +465,7 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
                     ${promo ? promoDetails(promo) : ""}
                     ${it.discount_applied ? `<div class="hint">כולל מבצע: הנחה ${cur()}${it.discount_applied.toFixed(2)} שולבה במחיר (מחיר מחירון ${cur()}${Number(it.list_unit_price).toFixed(2)} ליחידה)</div>` : ""}
                     ${flags.map((f) => `<div class="hint-warn">⚠ ${escapeHtml(f)}</div>`).join("")}
-                    ${nameEmpty ? '<div class="hint-warn">חסר שם מוצר - הזן שם, או לחץ "הסר שורה" אם זו לא שורת מוצר (למשל מבצע).</div>' : ""}
+                    ${nameEmpty ? '<div class="hint-warn">חסר שם מוצר - יש להזין שם, או ללחוץ "הסר שורה" אם זו לא שורת מוצר (למשל מבצע).</div>' : ""}
                     ${it.qty_fixed ? '<div class="hint-warn">הכמות תוקנה לפי סכום השורה. בדוק מול החשבונית.</div>' : ""}
                     ${it.line_mismatch ? '<div class="hint-warn">הכמות, המחיר והסכום בשורה לא מתאימים. בדוק מול החשבונית.</div>' : ""}
                     ${noPrice ? '<div class="hint-warn">אין מחיר בחשבונית. השורה תישמר בלי מחיר, ואפשר להשלים אותו אחר כך.</div>' : ""}
