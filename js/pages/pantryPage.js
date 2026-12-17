@@ -28,6 +28,7 @@ import { getLabelInfo } from "../repo/nutritionRepo.js";
 import { allergenLabels } from "../allergens.js";
 import { addonOn } from "../addons.js";
 import { openCleanupModal } from "./cleanupModal.js";
+import { openLabelNamesModal } from "./labelNamesModal.js";
 
 // חומרי גלם = לשוניות: מוצרים | ספירת מלאי | ניצולת ופירוק (בתוספת הייעודית) | פחת. מצב עובד רואה רק ספירת מלאי.
 const TABS = [["products", "מוצרים"], ["inventory", "ספירת מלאי"], ["processing", "ניצולת ופירוק"], ["waste", "פחת"], ["deposits", "השכרה / פיקדון"]];
@@ -95,7 +96,7 @@ export async function renderPantryProducts(container) {
     container.innerHTML = `
         <div class="px-top"><input type="search" id="px-q" placeholder="חיפוש מוצר..." autocomplete="off">
             <div class="seg px-view"><button type="button" data-v="cats" class="${view === "cats" ? "active" : ""}">קטגוריות</button><button type="button" data-v="list" class="${view === "list" ? "active" : ""}">רשימה</button></div></div>
-        <div class="btn-row" style="margin:6px 0;"><button type="button" class="btn btn-secondary btn-small" id="px-sel">מחיקה מרובה</button><button type="button" class="btn btn-secondary btn-small" id="px-dups">כפילויות</button><button type="button" class="btn btn-secondary btn-small" id="px-clean">ניקוי נתונים</button><button type="button" class="btn btn-secondary btn-small" id="px-cats">🗂 קטגוריות</button><button type="button" class="btn btn-secondary btn-small" id="px-all" style="display:none;">בחר את כל המוצגים</button></div>
+        <div class="btn-row" style="margin:6px 0;"><button type="button" class="btn btn-secondary btn-small" id="px-sel">מחיקה מרובה</button><button type="button" class="btn btn-secondary btn-small" id="px-dups">כפילויות</button><button type="button" class="btn btn-secondary btn-small" id="px-clean">ניקוי נתונים</button><button type="button" class="btn btn-secondary btn-small" id="px-lnames">שמות במתכונים</button><button type="button" class="btn btn-secondary btn-small" id="px-cats">🗂 קטגוריות</button><button type="button" class="btn btn-secondary btn-small" id="px-all" style="display:none;">בחר את כל המוצגים</button></div>
         <div id="px-chips"></div>
         <div id="pantry-list"></div>
         <div class="px-bulk" id="px-bulk" style="display:none;"><b id="px-bulk-n"></b><button type="button" class="btn btn-primary btn-small" id="px-bulk-move">העבר לקטגוריה</button><button type="button" class="btn btn-danger btn-small" id="px-bulk-del">מחק</button><button type="button" class="btn btn-secondary btn-small" id="px-bulk-cancel">ביטול</button></div>
@@ -189,6 +190,7 @@ export async function renderPantryProducts(container) {
     container.querySelectorAll(".px-view [data-v]").forEach((b) => { b.onclick = async () => { view = b.dataset.v; await setSetting("pantry_view", view); renderPantryProducts(container); }; });
     container.querySelector("#btn-add").onclick = () => openPantryModal(null, container);
     container.querySelector("#px-clean").onclick = () => openCleanupModal(() => renderPantryProducts(container));
+    container.querySelector("#px-lnames").onclick = () => openLabelNamesModal();
     container.querySelector("#px-dups").onclick = () => openDuplicatesModal(() => renderPantryProducts(container));
     container.querySelector("#px-cats").onclick = () => openPantryCategories(() => renderPantryProducts(container));
     container.querySelector("#px-bulk-move").onclick = async () => {

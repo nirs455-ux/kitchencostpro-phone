@@ -6,6 +6,8 @@ import { getSetting, setSetting } from "./settingsRepo.js";
 import { getLang } from "../i18n.js";
 import { buildSimpleNamePrompt, parseNameTranslations } from "../nameTranslate.js";
 import { normName } from "../scanMatch.js";
+import { getLabelNames } from "./labelNamesRepo.js";
+import { cleanIngredientName } from "../allergenResolve.js";
 
 const LOG_KEY = "name_cleanup_log";
 const BATCH = 40;
@@ -50,6 +52,20 @@ export async function proposeSimpleNames(apiKey, onProgress) {
     }
     const proposals = rows.filter((r) => got[r.name]).map((r) => ({ id: r.id, old: r.name, new: got[r.name].trim() }));
     return filterProposals(rows, proposals);
+}
+
+// "שם בתווית" מוצע ל-AI: רק מוצרים ראשיים בלי שם ידני, ורק אם ההצעה שונה מהשם הנקי הנוכחי. לא משנה את המזווה
+export async function proposeLabelNames(apiKey, onProgress) {
+    const labelNames = await getLabelNames();
+    const rows = (await dbGetAll("pantryItems")).filter((r) => !r.parent_id && !(typeof labelNames[r.id] === "string" && labelNames[r.id].trim()));
+    const names = [...new Set(rows.map((r) => r.name))];
+    const got = {};
+    for (let i = 0; i < names.length; i += BATCH) {
+        Object.assign(got, await askBatch(apiKey, names.slice(i, i + BATCH), "he"));
+        if (onProgress) onProgress(Math.min(names.length, i + BATCH), names.length);
+    }
+    return rows.filter((r) => got[r.name] && got[r.name].trim()).map((r) => ({ id: r.id, old: r.name, new: got[r.name].trim().slice(0, 80) }))
+        .filter((p) => normName(p.new) !== normName(cleanIngredientName(p.old)) && normName(p.new) !== normName(p.old));
 }
 
 export async function getCleanupLog() { return (await getSetting(LOG_KEY, [])) || []; }
