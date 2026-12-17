@@ -37,7 +37,7 @@ export async function applyLinks(links, gramsOf, { onlyId = null } = {}) {
 export async function aiLinkSuggestions(apiKey, names, pantryRows) {
     if (!apiKey || !names.length || !pantryRows.length) return {};
     const response = await geminiFetch(apiKey, { contents: [{ parts: [{ text: buildLinkPrompt(names, pantryRows.map((r) => r.name)) }] }] }, { fast: true });
-    if (!response.ok) throw new Error(response.status === 402 ? "הגעת למגבלה היומית של עוזר AI. אפשר להמשיך מחר." : "לא הצלחתי לקבל הצעות. אפשר לבחור ידנית.");
+    if (!response.ok) throw new Error(response.status === 402 ? "הגעת למגבלה היומית של עוזר AI. אפשר להמשיך מחר." : "קבלת ההצעות נכשלה. אפשר לבחור ידנית.");
     const result = await response.json();
     let text = result.candidates[0].content.parts[0].text.trim();
     if (text.startsWith("```")) { text = text.split("```")[1]; if (text.startsWith("json")) text = text.slice(4); }

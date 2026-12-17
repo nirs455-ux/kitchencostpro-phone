@@ -68,6 +68,14 @@ export async function deleteSalesLine(id) {
     await dbDelete("salesLines", id);
     return row;
 }
+export async function updateSalesLineQty(id, qtyText) {
+    const row = await dbGet("salesLines", id);
+    if (!row) throw new Error("השורה לא נמצאה");
+    const qty = parseFloat(String(qtyText).replace(",", "."));
+    if (Number.isNaN(qty) || !(qty > 0)) throw new Error("יש להזין כמות גדולה מ-0");
+    if (qty > 100000) throw new Error("הכמות גבוהה מדי. יש לוודא שלא הוזן מספר שגוי");
+    await dbPut("salesLines", { ...row, quantity: qty });
+}
 export async function restoreSalesLine(row) { await dbPut("salesLines", row); }
 
 export async function parseCsvForDishes(text) {

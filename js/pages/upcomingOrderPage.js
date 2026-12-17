@@ -61,9 +61,9 @@ export async function renderUpcomingOrder(container) {
         }
         if (via === "whatsapp") { if (!window.open(whatsappUrl(text, g.supplier ? g.supplier.phone : ""), "_blank")) toast("הדפדפן חסם את פתיחת הדף. יש לאפשר חלונות קופצים לאתר ולנסות שוב."); }
         else if (via === "email") window.location.href = mailtoUrl(g.supplier ? g.supplier.email : "", `${"הזמנה"} ${dateText(g)}`, text);
-        else { try { await navigator.clipboard.writeText(text); toast("ההזמנה הועתקה"); } catch (e) { toast("לא הצלחתי להעתיק"); } }
+        else { try { await navigator.clipboard.writeText(text); toast("ההזמנה הועתקה"); } catch (e) { toast("ההעתקה נכשלה"); } }
         if (g.supplier) {
-            try { await recordOrder(g.supplier.id, { lines: linesPayload(g), note: rangeNote(g.from, g.to), via }); toast("ההזמנה נשמרה בהיסטוריה של הספק"); } catch (e) { toast("לא הצלחתי לשמור בהיסטוריה"); }
+            try { await recordOrder(g.supplier.id, { lines: linesPayload(g), note: rangeNote(g.from, g.to), via }); toast("ההזמנה נשמרה בהיסטוריה של הספק"); } catch (e) { toast("השמירה בהיסטוריה נכשלה"); }
         }
     }
 

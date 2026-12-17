@@ -143,7 +143,7 @@ export async function renderSettingsPage(container) {
     };
     container.querySelector("#btn-demo").onclick = async () => {
         if (!(await confirmDialog("להוסיף נתוני דוגמה (חומרי גלם, מתכונים, מנות, חשבונית ומוצר יצרן)?<br><br>הנתונים הקיימים שלך לא יימחקו, רק יתווספו פריטים חדשים."))) return;
-        try { await loadDemoData(); toast("נתוני הדוגמה נטענו"); location.hash = "home"; } catch (e) { toast("לא הצלחתי לטעון: " + e.message); }
+        try { await loadDemoData(); toast("נתוני הדוגמה נטענו"); location.hash = "home"; } catch (e) { toast("הטעינה נכשלה: " + e.message); }
     };
     container.querySelector("#btn-reset").onclick = () => {
         const overlay = openModal(`
@@ -155,7 +155,7 @@ export async function renderSettingsPage(container) {
         word.oninput = () => { yes.disabled = !["מחק", "delete"].includes(word.value.trim().toLowerCase()); };
         overlay.querySelector("#reset-no").onclick = closeModal;
         yes.onclick = async () => {
-            try { await dbClearWorkData(); closeModal(); toast("המערכת אופסה"); location.hash = "home"; location.reload(); } catch (e) { toast("לא הצלחתי לאפס: " + e.message); }
+            try { await dbClearWorkData(); closeModal(); toast("המערכת אופסה"); location.hash = "home"; location.reload(); } catch (e) { toast("האיפוס נכשל: " + e.message); }
         };
     };
     container.querySelector("#btn-producer").onclick = () => { location.hash = "producer"; };
@@ -216,7 +216,7 @@ export async function renderSettingsPage(container) {
             try { await navigator.clipboard.writeText(text); toast("הדוח הועתק - הדבק אותו בהודעה"); }
             catch (e) {
                 const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select();
-                try { document.execCommand("copy"); toast("הדוח הועתק"); } catch (e2) { toast("לא הצלחתי להעתיק"); }
+                try { document.execCommand("copy"); toast("הדוח הועתק"); } catch (e2) { toast("ההעתקה נכשלה"); }
                 ta.remove();
             }
         };

@@ -2,12 +2,22 @@
 import { openModal, closeModal, confirmDialog, toast, escapeHtml, money, info, busy } from "../ui.js";
 import { dbGetAll } from "../db.js";
 import { dayLines } from "../salesCalc.js";
-import { addSalesReport, listSalesLines, deleteSalesLine, parseCsvForDishes, importSalesLines, countAlreadySaved, buildGapReport, todayIso, SALES_LINE_TYPES, SALES_LINE_LABELS } from "../repo/salesRepo.js";
+import { addSalesReport, listSalesLines, deleteSalesLine, updateSalesLineQty, parseCsvForDishes, importSalesLines, countAlreadySaved, buildGapReport, todayIso, SALES_LINE_TYPES, SALES_LINE_LABELS } from "../repo/salesRepo.js";
 import { listRow, groupsEl } from "./listKit.js";
 
 const shortDate = (d) => { const [y, m, day] = String(d || "").split("-"); return day ? `${parseInt(day, 10)}.${parseInt(m, 10)}.${y}` : String(d || ""); };
 const addDays = (iso, n) => { const [y, m, d] = iso.split("-").map(Number); const dt = new Date(y, m - 1, d + n); return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`; };
 const unitWord = (t) => (t === "unit" ? "יח'" : t === "liter" ? "ל'" : 'ק"ג');
+// קיים ערך לאותו תאריך: להוסיף, לערוך את הקיים, או לבטל
+function existsChoice(message) {
+    return new Promise((resolve) => {
+        const ov = openModal(`<h2>${message}</h2>
+            <div class="modal-actions"><button class="btn btn-secondary" id="ec-no">ביטול</button><button class="btn btn-secondary" id="ec-edit">עריכת הקיים</button><button class="btn btn-primary" id="ec-add">הוספה לערך</button></div>`);
+        ov.querySelector("#ec-no").onclick = () => { closeModal(); resolve("cancel"); };
+        ov.querySelector("#ec-edit").onclick = () => { closeModal(); resolve("edit"); };
+        ov.querySelector("#ec-add").onclick = () => { closeModal(); resolve("add"); };
+    });
+}
 const open = new Set(); // תאריכים פתוחים ברשימת ההיסטוריה
 
 // ---------------- לשונית מכירות ----------------
@@ -71,7 +81,11 @@ export async function renderSalesTab(container) {
         saveBtn.onclick = busy(async () => {
             const err2 = container.querySelector("#sl-err");
             const date = container.querySelector("#sl-date").value;
-            if (await countAlreadySaved(pending.map((l) => ({ ...l, report_date: date }))) && !(await confirmDialog("ערך זה כבר קיים. האם להוסיף?"))) return;
+            if (await countAlreadySaved(pending.map((l) => ({ ...l, report_date: date })))) {
+                const ch = await existsChoice("ערך זה כבר קיים");
+                if (ch === "cancel") return;
+                if (ch === "edit") { open.add("sl:" + date); renderSalesTab(container); return; }
+            }
             try {
                 const n = await addSalesReport(date, pending);
                 toast(`נשמרו ${n} שורות`);
@@ -89,7 +103,11 @@ export async function renderSalesTab(container) {
             if (bad.length) return fail(`כמות לא תקינה: ${bad.join(", ")}`);
             if (!day.length) return fail("יש להזין כמות לפחות למנה אחת.");
             const has = (await listSalesLines()).some((l) => l.report_date === date && l.line_type === "sold");
-            if (has && !(await confirmDialog("קיים ערך. האם להוסיף?"))) return;
+            if (has) {
+                const ch = await existsChoice("קיים ערך לתאריך זה");
+                if (ch === "cancel") return;
+                if (ch === "edit") { open.add("sl:" + date); renderSalesTab(container); return; }
+            }
             try {
                 const n = await addSalesReport(date, day);
                 toast(`נשמרו ${n} שורות`);
@@ -109,12 +127,24 @@ export async function renderSalesTab(container) {
         key: "sl:" + d, title: shortDate(d), ic: "🧾", tint: "var(--brand-soft)",
         rows: lines.filter((l) => l.report_date === d).map((l) => listRow({
             ic: l.line_type === "sold" ? "🍽️" : l.line_type === "staff_meal" ? "👨‍🍳" : "↩", tint: "var(--surface-2)", name: l.source_name,
-            meta: `${l.quantity} ${l.source_type === "recipe" ? "גרם" : "מנות"} · ${SALES_LINE_LABELS[l.line_type] || ""}`, end: "מחק",
-            onClick: async () => {
-                if (!(await confirmDialog(`למחוק את השורה "${escapeHtml(l.source_name)}" (${l.quantity})?`))) return;
-                await deleteSalesLine(l.id);
-                toast("השורה נמחקה");
-                renderSalesTab(container);
+            meta: `${l.quantity} ${l.source_type === "recipe" ? "גרם" : "מנות"} · ${SALES_LINE_LABELS[l.line_type] || ""}`, end: "עריכה",
+            onClick: () => {
+                const ov = openModal(`<h2>${escapeHtml(l.source_name)}</h2>
+                    <div class="field"><label>כמות (${l.source_type === "recipe" ? "גרם" : "מנות"})</label><input type="number" id="sle-q" inputmode="decimal" min="0" step="any" value="${l.quantity}"></div>
+                    <div class="error-msg" id="sle-err" style="display:none;"></div>
+                    <div class="modal-actions"><button class="btn btn-danger" id="sle-del">מחיקה</button><button class="btn btn-secondary" id="sle-no">ביטול</button><button class="btn btn-primary" id="sle-ok">שמירה</button></div>`);
+                ov.querySelector("#sle-no").onclick = closeModal;
+                ov.querySelector("#sle-ok").onclick = busy(async () => {
+                    try { await updateSalesLineQty(l.id, ov.querySelector("#sle-q").value); closeModal(); toast("הכמות עודכנה"); renderSalesTab(container); }
+                    catch (e) { const b = ov.querySelector("#sle-err"); b.textContent = e.message; b.style.display = "block"; }
+                });
+                ov.querySelector("#sle-del").onclick = async () => {
+                    closeModal();
+                    if (!(await confirmDialog(`למחוק את השורה "${escapeHtml(l.source_name)}" (${l.quantity})?`))) return;
+                    await deleteSalesLine(l.id);
+                    toast("השורה נמחקה");
+                    renderSalesTab(container);
+                };
             },
         })),
     }));

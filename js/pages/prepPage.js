@@ -459,7 +459,7 @@ async function renderEvent(container, mode = "all") {
                 const g = groups[Number(b.dataset.copy)];
                 const lines = [...g.lines.map((l) => ({ name: l.name, qty: ov("o" + l.id, lineQty(l, true)) })), ...g.extras.map((c) => ({ name: c.label, qty: c.qty }))];
                 const text = orderText(g.supplier.name, new Date().toLocaleDateString("he-IL"), lines);
-                try { await navigator.clipboard.writeText(text); toast("ההזמנה הועתקה"); } catch (e) { toast("לא הצלחתי להעתיק"); }
+                try { await navigator.clipboard.writeText(text); toast("ההזמנה הועתקה"); } catch (e) { toast("ההעתקה נכשלה"); }
             };
         });
     }

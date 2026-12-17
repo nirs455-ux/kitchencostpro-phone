@@ -99,7 +99,7 @@ export function createCloud(deps) {
                     try {
                         const old = await drive.downloadText(remote.id);
                         await drive.upsertByName({ name: `before-organize-${now().toISOString().replace(/[:.]/g, "-")}.json`, parentId: ids.backups, blob: new Blob([old], { type: "application/json" }), mime: "application/json" });
-                    } catch (e) { throw new Error("לא הצלחתי לשמור עותק ביטחון לפני הסידור, ולכן לא שיניתי דבר בדרייב"); }
+                    } catch (e) { throw new Error("שמירת עותק הביטחון לפני הסידור נכשלה, ולכן לא בוצע שינוי בדרייב"); }
                 }
                 await settings.set("cloud_organized", true);
             }

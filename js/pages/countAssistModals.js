@@ -174,7 +174,7 @@ export function openCountVoice(rows, apply) {
     $("#cv-mic").onclick = () => {
         if (listening) { listening = false; try { rec.stop(); } catch (e) { /* ignore */ } setMic(); return; }
         note = ""; listening = true; setMic(); drawLive();
-        try { start(); } catch (e) { listening = false; setMic(); note = "לא הצלחתי להפעיל את המיקרופון."; drawLive(); }
+        try { start(); } catch (e) { listening = false; setMic(); note = "הפעלת המיקרופון נכשלה."; drawLive(); }
     };
     $("#cv-cancel").onclick = closeModal;
     $("#cv-ok").onclick = () => {

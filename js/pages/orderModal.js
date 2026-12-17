@@ -127,7 +127,7 @@ export async function openOrderModal(supplier, onChanged, startTab = "order") {
 
         foot.querySelector("#oq-copy").onclick = async () => {
             const c = collect(); if (!check(c)) return;
-            try { await navigator.clipboard.writeText(textOf(c)); } catch (e) { fail("לא הצלחתי להעתיק"); return; }
+            try { await navigator.clipboard.writeText(textOf(c)); } catch (e) { fail("ההעתקה נכשלה"); return; }
             await finish(c, "copy");
         };
         foot.querySelector("#oq-send").onclick = async () => {

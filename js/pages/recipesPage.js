@@ -95,7 +95,7 @@ export async function renderRecipesPage(container) {
     let q = "";
 
     container.innerHTML = `
-        <div class="btn-row mgr-only"><button class="btn btn-accent" id="btn-scan-recipe">📷 סרוק מתכון (תמונה / קובץ)</button><button class="btn btn-secondary" id="btn-write-recipe">✍️ כתוב מתכון</button>${recipes.length ? '<button class="btn btn-secondary" id="btn-share-cat">💬 שתף קטגוריה</button>' : ""}<button class="btn btn-secondary" id="btn-manage-cats">🗂 קטגוריות</button></div>
+        <div class="btn-row mgr-only"><button class="btn btn-accent" id="btn-scan-recipe">📷 סרוק מתכון (תמונה / קובץ)</button><button class="btn btn-secondary" id="btn-write-recipe">✍️ כתיבת מתכון</button>${recipes.length ? '<button class="btn btn-secondary" id="btn-share-cat">💬 שתף קטגוריה</button>' : ""}<button class="btn btn-secondary" id="btn-manage-cats">🗂 קטגוריות</button></div>
         ${recipes.length ? `<div class="px-top"><input type="search" id="rc-q" placeholder="חיפוש מתכון..." autocomplete="off"></div>` : ""}
         ${recipes.length ? `<div class="fchips mgr-only">
             <button type="button" class="chip ${recipeFilter === "all" ? "active" : ""}" data-rf="all">הכול (${recipes.length})</button>
@@ -185,7 +185,7 @@ export async function renderRecipesPage(container) {
     if (takeFlag("recipe-new") && !isStaffMode()) openRecipeModal(null, container); // נלחץ "מתכון חדש" בבית
     // כתיבת מתכון בטקסט חופשי: אותה קריאה של המערכת כמו בסריקה, על טקסט שהוקלד
     container.querySelector("#btn-write-recipe").onclick = () => {
-        const ov = openModal(`<h2>כתוב מתכון</h2>
+        const ov = openModal(`<h2>כתיבת מתכון</h2>
             <div class="hint" style="margin-bottom:8px;">כתוב או הדבק מתכון בטקסט חופשי: שם, רכיבים וכמויות, ואם רוצה גם הוראות הכנה. המערכת תפרק אותו לרכיבים ותתאים לחומרי הגלם, ואתה בודק לפני שמירה.</div>
             <div class="field"><textarea id="wr-text" rows="8" style="width:100%;" placeholder="מרק עגבניות, 100 גרם בצל, 50 גרם שום, 2 קילו עגבניות"></textarea></div>
             <div class="modal-actions"><button type="button" class="btn btn-secondary" id="wr-cancel">ביטול</button><button type="button" class="btn btn-primary" id="wr-go">צור מתכון</button></div>`);
@@ -674,7 +674,7 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
             if (!card) return;
             let files;
             try { files = await recipeImageFiles(card); }
-            catch (e) { toast("לא הצלחתי ליצור תמונה. אפשר לשלוח כטקסט"); return; }
+            catch (e) { toast("יצירת התמונה נכשלה. אפשר לשלוח כטקסט"); return; }
             try {
                 if (navigator.canShare && navigator.canShare({ files })) { await navigator.share({ files, title: r.name }); return; }
             } catch (e) { if (e && e.name === "NotAllowedError") toast("הטלפון דורש לחיצה חדשה. יש ללחוץ שוב לשליחה (התרגום כבר שמור)"); return; /* בוטל */ }
@@ -718,7 +718,7 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
         const pLang = bindLangPicker(overlay, "p", toast);
         const pWa = overlay.querySelector("#p-wa"), pPrint = overlay.querySelector("#p-print");
         const pDoc = async (fn) => { const parts = bakersText().split("\n"); const t = await shareDoc(pLang, `pct_${r.id}`, parts[0], parts.slice(1), [pCopy, pWa, pPrint]); if (t != null) fn(t); };
-        if (pCopy) pCopy.onclick = () => pDoc(async (t) => { try { await navigator.clipboard.writeText(t); toast("הועתק"); } catch (e) { toast("לא הצלחתי להעתיק"); } });
+        if (pCopy) pCopy.onclick = () => pDoc(async (t) => { try { await navigator.clipboard.writeText(t); toast("הועתק"); } catch (e) { toast("ההעתקה נכשלה"); } });
         if (pWa) pWa.onclick = () => pDoc((t) => { if (!openWhatsapp(whatsappUrl(t))) toast("הדפדפן חסם את פתיחת הדף. יש לאפשר חלונות קופצים לאתר ולנסות שוב."); });
         if (pPrint) pPrint.onclick = () => pDoc((t) => printLabel(r.name + " - באחוזים", t));
 
@@ -736,7 +736,7 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
         const nuLang = bindLangPicker(overlay, "nu", toast);
         const nuPrint = overlay.querySelector("#nu-print");
         const nuDoc = async (fn) => { const parts = nutriText().split("\n"); const t = await shareDoc(nuLang, `nutri_${r.id}`, parts[0], parts.slice(1), [nuCopy, nuPrint]); if (t != null) fn(t); };
-        if (nuCopy) nuCopy.onclick = () => nuDoc(async (t) => { try { await navigator.clipboard.writeText(t); toast("הועתק"); } catch (e) { toast("לא הצלחתי להעתיק"); } });
+        if (nuCopy) nuCopy.onclick = () => nuDoc(async (t) => { try { await navigator.clipboard.writeText(t); toast("הועתק"); } catch (e) { toast("ההעתקה נכשלה"); } });
         if (nuPrint) nuPrint.onclick = () => nuDoc((t) => printLabel(r.name + " - ערכים תזונתיים", t));
         const nuSticker = overlay.querySelector("#nu-sticker");
         if (nuSticker) nuSticker.onclick = () => {
@@ -791,7 +791,7 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
             const gLang = bindLangPicker(overlay, "g", toast);
             const gBtns = ["#g-copy", "#g-wa", "#g-print"].map((s) => overlay.querySelector(s));
             const gDoc = async (fn) => { const parts = genText().split("\n"); const t = await shareDoc(gLang, `gen_${r.id}`, parts[0], parts.slice(1), gBtns); if (t != null) fn(t); };
-            bind("#g-copy", "onclick", () => gDoc(async (t) => { try { await navigator.clipboard.writeText(t); toast("הועתק"); } catch (e) { toast("לא הצלחתי להעתיק"); } }));
+            bind("#g-copy", "onclick", () => gDoc(async (t) => { try { await navigator.clipboard.writeText(t); toast("הועתק"); } catch (e) { toast("ההעתקה נכשלה"); } }));
             bind("#g-wa", "onclick", () => gDoc((t) => { if (!openWhatsapp(whatsappUrl(t))) toast("הדפדפן חסם את פתיחת הדף. יש לאפשר חלונות קופצים לאתר ולנסות שוב."); }));
             bind("#g-print", "onclick", () => gDoc((t) => printLabel(r.name + " - מוגדל", t)));
         }
@@ -803,7 +803,7 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
         const dPct = overlay.querySelector("#d-pct");
         if (dPct) dPct.onchange = (e) => { showPercent = e.target.checked; draw(); };
         const dCopy = overlay.querySelector("#d-copy");
-        if (dCopy) dCopy.onclick = async () => { try { await navigator.clipboard.writeText(labelText); toast("הועתק"); } catch (e) { toast("לא הצלחתי להעתיק"); } };
+        if (dCopy) dCopy.onclick = async () => { try { await navigator.clipboard.writeText(labelText); toast("הועתק"); } catch (e) { toast("ההעתקה נכשלה"); } };
         const dShare = overlay.querySelector("#d-share");
         if (dShare) dShare.onclick = async () => {
             try { if (navigator.share) await navigator.share({ title: r.name, text: labelText }); else toast("השיתוף לא נתמך בדפדפן הזה - השתמש בהעתק"); } catch (e) { /* בוטל */ }
@@ -1612,7 +1612,7 @@ async function openRecipeModal(existing, container, draft = null) {
             if (qaBox) qaBox.style.display = "none";
         }
         recalc();
-        toast(`נוספו ${added} מוצרים לחומרי הגלם${reused ? `, ${reused} כבר היו קיימים` : ""}${failed.length ? `. לא הצלחתי: ${failed.join(", ")}` : ""}`);
+        toast(`נוספו ${added} מוצרים לחומרי הגלם${reused ? `, ${reused} כבר היו קיימים` : ""}${failed.length ? `. נכשלו: ${failed.join(", ")}` : ""}`);
     });
     const addManualBtn = overlay.querySelector("#btn-add-manual");
     if (addManualBtn) addManualBtn.onclick = () => addRow({ pantry_item_id: null, quantity_g: null, um: { name: "", quantity: null, unit: null, manual: true } });

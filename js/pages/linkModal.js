@@ -69,6 +69,6 @@ export async function openLinkModal({ recipe, gramsOf, describe, onDone }) {
         }
         q("#lk-status").textContent = "";
     } catch (e) {
-        if (ov.isConnected) q("#lk-status").textContent = e.network ? "אין חיבור. אפשר לבחור ידנית." : (e.message && /[֐-׿]/.test(e.message) ? e.message : "לא הצלחתי לקבל הצעות. אפשר לבחור ידנית.");
+        if (ov.isConnected) q("#lk-status").textContent = e.network ? "אין חיבור. אפשר לבחור ידנית." : (e.message && /[֐-׿]/.test(e.message) ? e.message : "קבלת ההצעות נכשלה. אפשר לבחור ידנית.");
     }
 }

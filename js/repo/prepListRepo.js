@@ -27,7 +27,7 @@ export async function readPrepFile(apiKey, file) {
         let text = result.candidates[0].content.parts[0].text.trim();
         if (text.startsWith("```")) { text = text.split("```")[1]; if (text.startsWith("json")) text = text.slice(4); }
         items = JSON.parse(text.trim()).items;
-    } catch (e) { throw new Error("לא הצלחתי לקרוא את הקובץ. יש לנסות שוב."); }
+    } catch (e) { throw new Error("קריאת הקובץ נכשלה. יש לנסות שוב."); }
     const clean = (Array.isArray(items) ? items : []).map((i) => ({ label: String((i && i.name) || "").trim(), qty: String((i && i.qty) || "").trim() })).filter((i) => i.label);
     if (!clean.length) throw new Error("לא נמצאו משימות בקובץ.");
     return clean;

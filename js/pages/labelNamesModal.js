@@ -32,7 +32,7 @@ export async function openLabelNamesModal(onDone) {
             q("#ln-status").textContent = "";
             draw();
         } catch (e) {
-            q("#ln-status").textContent = e.network ? "אין חיבור. יש לנסות שוב." : "לא הצלחתי לבדוק. יש לנסות שוב.";
+            q("#ln-status").textContent = e.network ? "אין חיבור. יש לנסות שוב." : "הבדיקה נכשלה. יש לנסות שוב.";
         }
     });
     q("#ln-apply").onclick = busy(async () => {

@@ -41,7 +41,7 @@ const AGENT_DOWN_MSG = "עוזר AI לא זמין כרגע (ייתכן שהקר�
 // שגיאת פענוח של תשובת Gemini -> הודעה ברורה (תשובה ריקה/חסומה או טקסט שאינו JSON)
 function unreadableMessage(e) {
     if (e instanceof TypeError) return "עוזר AI לא החזיר תשובה (ייתכן שהתמונה לא ברורה או נחסמה). יש לנסות לצלם שוב.";
-    return "לא הצלחתי לקרוא את התוכן. יש לנסות לצלם שוב, ישר ובאור טוב.";
+    return "קריאת התוכן נכשלה. יש לנסות לצלם שוב, ישר ובאור טוב.";
 }
 
 // ניצולת מוערכת לפי שם (גזר, אבטיח...) למוצר חדש שנוצר מחשבונית. נשמר yield_est; עיבוד אמיתי דורס
@@ -389,7 +389,7 @@ export async function scanLabelImage(apiKey, file) {
         throw new Error(unreadableMessage(e));
     }
     const draft = parseLabelAnswer(parsed);
-    if (draft.empty) throw new Error("לא הצלחתי לקרוא נתונים מהתווית. צלם שוב: קרוב, ישר, באור טוב, כשהטבלה התזונתית ורשימת הרכיבים בפריים.");
+    if (draft.empty) throw new Error("קריאת הנתונים מהתווית נכשלה. יש לצלם שוב: קרוב, ישר, באור טוב, כשהטבלה התזונתית ורשימת הרכיבים בפריים.");
     return draft;
 }
 

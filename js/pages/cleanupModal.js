@@ -39,7 +39,7 @@ export async function openCleanupModal(onDone) {
             q("#cl-status").textContent = "";
             draw();
         } catch (e) {
-            q("#cl-status").textContent = e.network ? "אין חיבור. יש לנסות שוב." : "לא הצלחתי לבדוק. יש לנסות שוב.";
+            q("#cl-status").textContent = e.network ? "אין חיבור. יש לנסות שוב." : "הבדיקה נכשלה. יש לנסות שוב.";
             draw();
         }
     });

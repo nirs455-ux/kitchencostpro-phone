@@ -223,7 +223,7 @@ export async function readFileContent(buffer, name = "", mime = "") {
         }
         case "ole": {
             const text = oleStrings(bytes);
-            if (text.length < 20) throw new Error("לא הצלחתי לקרוא את הקובץ הישן הזה. פתח אותו ושמור כ-Word (docx) או PDF, ויש לנסות שוב.");
+            if (text.length < 20) throw new Error("קריאת הקובץ הישן נכשלה. פתח אותו ושמור כ-Word (docx) או PDF, ויש לנסות שוב.");
             return { kind: "text", text, partial: true };
         }
         case "rtf": return { kind: "text", text: rtfToText(utf8.decode(bytes)) };
