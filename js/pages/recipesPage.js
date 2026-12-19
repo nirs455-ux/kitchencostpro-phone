@@ -95,7 +95,7 @@ export async function renderRecipesPage(container) {
     let q = "";
 
     container.innerHTML = `
-        <div class="btn-row mgr-only"><button class="btn btn-accent" id="btn-scan-recipe">📷 סרוק מתכון (תמונה / קובץ)</button><button class="btn btn-secondary" id="btn-write-recipe">✍️ כתיבת מתכון</button>${recipes.length ? '<button class="btn btn-secondary" id="btn-share-cat">💬 שתף קטגוריה</button>' : ""}<button class="btn btn-secondary" id="btn-manage-cats">🗂 קטגוריות</button></div>
+        <div class="btn-row mgr-only"><button class="btn btn-accent" id="btn-scan-recipe">📷 סריקת מתכון (תמונה / קובץ)</button><button class="btn btn-secondary" id="btn-write-recipe">✍️ כתיבת מתכון</button>${recipes.length ? '<button class="btn btn-secondary" id="btn-share-cat">💬 שיתוף קטגוריה</button>' : ""}<button class="btn btn-secondary" id="btn-manage-cats">🗂 קטגוריות</button></div>
         ${recipes.length ? `<div class="px-top"><input type="search" id="rc-q" placeholder="חיפוש מתכון..." autocomplete="off"></div>` : ""}
         ${recipes.length ? `<div class="fchips mgr-only">
             <button type="button" class="chip ${recipeFilter === "all" ? "active" : ""}" data-rf="all">הכול (${recipes.length})</button>
@@ -112,7 +112,7 @@ export async function renderRecipesPage(container) {
         list.innerHTML = "";
         const base = recipes.filter((r) => (isStaffMode() ? r.status !== "draft" : recipeFilter === "all" || (recipeFilter === "draft" ? r.status === "draft" : r.status !== "draft")));
         const shown = base.filter((r) => matchesDeep({ name: r.name, category: r.category }, q));
-        if (recipes.length === 0) { list.innerHTML = '<div class="empty-state">אין עדיין מתכונים - יש ללחוץ על + או לסרוק מתכון מקובץ.</div>'; return; }
+        if (recipes.length === 0) { list.innerHTML = '<div class="empty-state">אין עדיין מתכונים. יש ללחוץ על +.</div>'; return; }
         if (!shown.length) { list.innerHTML = `<div class="empty-state">${q ? "לא נמצא מתכון תואם." : "אין מתכונים בקטגוריה הזו."}</div>`; return; }
         const searching = !!normalize(q);
         const showEmpty = !searching && recipeFilter === "all" && !isStaffMode();
@@ -138,7 +138,7 @@ export async function renderRecipesPage(container) {
             const cats = await getRecipeCategories();
             const counts = await recipeCategoryCounts();
             const ov = openModal(`<h2>קטגוריות מתכונים</h2>
-                <div class="hint" style="margin-bottom:8px;">מוסיפים, משנים שם או מוחקים. מחיקת קטגוריה מעבירה את המתכונים שלה ל"כללי", ואף מתכון לא נמחק.</div>
+                <div class="hint" style="margin-bottom:8px;">מחיקת קטגוריה מעבירה את המתכונים שלה ל"כללי", ואף מתכון לא נמחק.</div>
                 <div class="form-row"><div class="field"><input type="text" id="cat-new" maxlength="30" placeholder="קטגוריה חדשה"></div><button type="button" class="btn btn-primary" id="cat-add" style="align-self:flex-end;">הוסף</button></div>
                 <div class="error-msg" id="cat-err"></div>
                 <div id="cat-list">${cats.map((c) => `<div class="card-row" style="align-items:center;gap:6px;padding:6px 0;"><b style="flex:1;">${escapeHtml(c)}</b><span class="muted">${counts.get(c) || 0}</span>${c === FALLBACK_CATEGORY ? "" : `<button type="button" class="btn btn-secondary btn-small" data-ren="${escapeHtml(c)}">שם</button><button type="button" class="btn btn-danger btn-small" data-del="${escapeHtml(c)}">מחק</button>`}</div>`).join("")}</div>
@@ -188,7 +188,7 @@ export async function renderRecipesPage(container) {
         const ov = openModal(`<h2>כתיבת מתכון</h2>
             <div class="hint" style="margin-bottom:8px;">יש לכתוב או להדביק מתכון בטקסט חופשי: שם, רכיבים וכמויות, ואם רוצים גם הוראות הכנה. המערכת תפרק אותו לרכיבים ותתאים לחומרי הגלם, ואחר כך יש לבדוק לפני שמירה.</div>
             <div class="field"><textarea id="wr-text" rows="8" style="width:100%;" placeholder="מרק עגבניות, 100 גרם בצל, 50 גרם שום, 2 קילו עגבניות"></textarea></div>
-            <div class="modal-actions"><button type="button" class="btn btn-secondary" id="wr-cancel">ביטול</button><button type="button" class="btn btn-primary" id="wr-go">צור מתכון</button></div>`);
+            <div class="modal-actions"><button type="button" class="btn btn-secondary" id="wr-cancel">ביטול</button><button type="button" class="btn btn-primary" id="wr-go">כתיבת מתכון</button></div>`);
         ov.querySelector("#wr-cancel").onclick = closeModal;
         ov.querySelector("#wr-go").onclick = () => {
             const text = ov.querySelector("#wr-text").value.trim();
