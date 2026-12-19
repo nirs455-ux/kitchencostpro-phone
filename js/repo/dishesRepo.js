@@ -77,7 +77,7 @@ export async function saveDish(existingId, data) {
         const key = clean.name.toLowerCase();
         const prevName = existingId ? String(((await dbGet("dishes", existingId)) || {}).name || "").trim().toLowerCase() : null;
         const clash = prevName === key ? null : (await dbGetAll("dishes")).find((d) => d.id !== existingId && String(d.name || "").trim().toLowerCase() === key);
-        if (clash) throw new Error("כבר קיימת מנה בשם הזה. שנה את השם או ערוך את הקיימת.");
+        if (clash) throw new Error("כבר קיימת מנה בשם הזה. יש לשנות את השם או לערוך את הקיימת.");
     }
     for (const it of clean.items) {
         if (it.source_type !== "recipe") continue;

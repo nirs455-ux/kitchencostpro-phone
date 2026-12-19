@@ -168,7 +168,7 @@ export async function updatePantryItem(id, data) {
     if (wasCount !== willCount || (existing.unit_type !== data.unit_type && (wasCount || willCount))) {
         const usedInRecipe = (await dbGetAll("recipeItems")).some((r) => r.pantry_item_id === id);
         const usedInDish = (await dbGetAll("dishItems")).some((r) => r.source_type === "pantry" && r.source_id === id);
-        if (usedInRecipe || usedInDish) throw new Error("המוצר בשימוש במתכונים או במנות. אי אפשר להוסיף או להסיר לו משקל ליחידה, כי הכמויות שהוזנו שם נשמרו אחרת. הסר אותו מהם קודם, או צור מוצר חדש.");
+        if (usedInRecipe || usedInDish) throw new Error("המוצר בשימוש במתכונים או במנות. לא ניתן להוסיף או להסיר לו משקל ליחידה, כי הכמויות שהוזנו שם נשמרו אחרת. הסר אותו מהם קודם, או צור מוצר חדש.");
     }
 
     let newSubcategory = existing.subcategory;

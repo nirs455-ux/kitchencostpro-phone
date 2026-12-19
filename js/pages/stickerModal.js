@@ -60,7 +60,7 @@ export async function openStickerModal({ recipeId, name, allergens }) {
         const file = new File([await blobOf()], fileName(), { type: "image/png" });
         try {
             if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: name });
-            else toast("השיתוף לא נתמך כאן. השתמש ב'שמור תמונה'");
+            else toast("השיתוף לא נתמך כאן. יש להשתמש ב'שמור תמונה'");
         } catch (e) { /* בוטל */ }
     };
     refresh();
@@ -113,7 +113,7 @@ export async function openNutritionStickerModal({ name, nutrients, per100, servi
         const file = new File([await blobOf()], fileName(), { type: "image/png" });
         try {
             if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: name });
-            else toast("השיתוף לא נתמך כאן. השתמש ב'שמור תמונה'");
+            else toast("השיתוף לא נתמך כאן. יש להשתמש ב'שמור תמונה'");
         } catch (e) { /* בוטל */ }
     };
     refresh();

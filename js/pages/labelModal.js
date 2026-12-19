@@ -12,7 +12,7 @@ import { NUTRIENTS } from "../nutrition.js";
 export function openLabelScan({ item, onDone }) {
     openImagePicker({
         title: `צילום תווית: ${item.name}`,
-        hint: "צלם את התווית של היצרן: קרוב, ישר, באור טוב, כך שרשימת הרכיבים, האלרגנים והטבלה התזונתית בפריים. אפשר לצלם כמה פעמים. תראה טיוטה ותאשר לפני שמירה.",
+        hint: "יש לצלם את התווית של היצרן: קרוב, ישר, באור טוב, כך שרשימת הרכיבים, האלרגנים והטבלה התזונתית בפריים. אפשר לצלם כמה פעמים. תוצג טיוטה לאישור לפני שמירה.",
         onFile: (file) => scanAndReview(item, file, onDone),
     });
 }
@@ -38,7 +38,7 @@ function review(item, draft, onDone) {
     const may = new Set(draft.mayContain);
     const ov = openModal(`
         <h2>טיוטה מהתווית</h2>
-        <div class="hint-warn">זו קריאה אוטומטית, והיא עלולה לטעות. <b>בדוק כל ערך מול התווית עצמה</b> לפני שמירה, במיוחד אלרגנים.</div>
+        <div class="hint-warn">זו קריאה אוטומטית, והיא עלולה לטעות. <b>יש לבדוק כל ערך מול התווית עצמה</b> לפני שמירה, במיוחד אלרגנים.</div>
         ${draft.name ? `<div class="hint">על התווית: <b>${escapeHtml(draft.name)}</b> (נשמר תחת "${escapeHtml(item.name)}")</div>` : ""}
         ${draft.warnings.map((w) => `<div class="hint-warn">${escapeHtml(w)}</div>`).join("")}
         ${draft.notes ? `<div class="hint">הערה מהקריאה: ${escapeHtml(draft.notes)}</div>` : ""}

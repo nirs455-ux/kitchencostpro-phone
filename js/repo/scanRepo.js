@@ -3,7 +3,7 @@
 import { dbGetAll, dbGet, dbPut } from "../db.js";
 import { geminiFetch } from "./gemini.js";
 import { estimateYield } from "../yieldKb.js";
-import { matchPantryName, sameWords, conflicts, safePair, findSameNew, normName, suggestPantry } from "../scanMatch.js";
+import { matchPantryName, sameWords, conflicts, safePair, findSameNew, normName, suggestPantry, isLookalikeFix, fixKey, findSupplierId } from "../scanMatch.js";
 import { CATEGORY_GROUPS, UNIT_TYPES } from "../constants.js";
 import { saveInvoice, validateInvoicePayload, invoiceNo } from "./suppliersRepo.js";
 import { getSetting, setSetting } from "./settingsRepo.js";
@@ -80,8 +80,8 @@ export async function scanInvoiceImage(apiKey, file, onRetry) {
             throw err;
         }
         if (code === 402) throw new Error("הגעת למגבלה היומית של עוזר AI. אפשר להמשיך מחר.");
-        if (code === 413) throw new Error("הקובץ גדול מדי לסריקה. צלם שוב בגודל קטן יותר, או שלח רק חלק מהעמודים.");
-        if (code === 400 || code === 403) throw new Error("מפתח ה-API לא תקין או חסרות הרשאות. בדוק את המפתח בהגדרות.");
+        if (code === 413) throw new Error("הקובץ גדול מדי לסריקה. יש לצלם שוב בגודל קטן יותר, או לשלוח רק חלק מהעמודים.");
+        if (code === 400 || code === 403) throw new Error("מפתח ה-API לא תקין או חסרות הרשאות. יש לבדוק את המפתח בהגדרות.");
         const text = await response.text();
         throw new Error(`שגיאה מהשרת (${code}): ${text.slice(0, 120)}`);
     }
@@ -104,6 +104,9 @@ export async function scanInvoiceImage(apiKey, file, onRetry) {
     const skippedLines = items.skipped || 0;
     await translateForeignNames(apiKey, items); // שם בשפה אחרת: מתורגם לשפת השימוש לפני ההתאמה למזווה
     const enrichedItems = [];
+    // תיקוני קריאה של הספק הזה (נלמדים רק מתיקון של המשתמש)
+    const fixes = (await getSetting("scan_fixes")) || {};
+    const readSupplierId = findSupplierId((await dbGetAll("suppliers")).filter((s) => !s.deleted_at), (await getSetting("supplier_aliases")) || {}, parsed.supplier_name, parsed.supplier_match);
     // כינויים שנלמדו מסריקות קודמות: שם בקבלה -> מוצר חומרי גלם שהמשתמש בחר
     const aliases = (await getSetting("scan_aliases")) || {};
     // אריזה/ארגז אחרונים שנרשמו לכל מוצר - כדי שקנייה חוזרת לא תדרוש הזנה מחדש
@@ -142,11 +145,12 @@ export async function scanInvoiceImage(apiKey, file, onRetry) {
 
         // שם זהה (בלי הבדלי רווחים/סימנים נסתרים) או דומה מאוד = מותאם לבד; רק דמיון בינוני נשאל
         // קודם לפי השם הפשוט; אם אין התאמה, לפי השם כפי שהודפס (גם כינויים שנלמדו נשמרו לפי השם המודפס)
-        let { match, auto } = matchPantryName(name, pantryRows, aliases, it.pantry_match);
+        const fixedId = readSupplierId ? fixes[fixKey(readSupplierId, it.foreign_name || name)] ?? null : null;
+        let { match, auto, fixed } = matchPantryName(name, pantryRows, aliases, it.pantry_match, fixedId);
         if (!match && it.foreign_name) ({ match, auto } = matchPantryName(it.foreign_name, pantryRows, aliases, it.pantry_match));
 
         enrichedItems.push({
-            name, orig_name: it.foreign_name || name, translated_from: it.foreign_name || null, quantity, unit_price: unitPrice, qty_fixed: !!it.qty_fixed, line_mismatch: !!it.line_mismatch, printed_total: it.printed_total ?? null, deposit: detectDeposit(name),
+            name: fixed ? match.name : name, orig_name: it.foreign_name || name, translated_from: it.foreign_name || null, quantity, unit_price: unitPrice, qty_fixed: !!it.qty_fixed, line_mismatch: !!it.line_mismatch, printed_total: it.printed_total ?? null, deposit: detectDeposit(name),
             guess_category: it.category_guess || null, guess_unit: it.unit_guess || null,
             default_factor: match ? lastFactor.get(match.id) || null : null,
             max_qty: match ? maxQty.get(match.id) || null : null,
@@ -242,6 +246,7 @@ export async function applyScannedInvoice({ items, supplierId, invoiceDate, imag
     const resolvedPantryIds = [];
     const invoiceLineItems = [];
     const aliasPairs = [];
+    const fixPairs = [];
     // חשבונית ישנה (תאריך לפני חשבונית קיימת של אותו מוצר): נשמרת, אבל לא מחזירה את המחיר העדכני אחורה
     const latestDate = new Map();
     if (invoiceDate) {
@@ -296,6 +301,7 @@ export async function applyScannedInvoice({ items, supplierId, invoiceDate, imag
         resolvedPantryIds.push(pantryItemId);
         const finalName = p.existing ? p.existing.name : p.name;
         if (p.orig && normName(p.orig) !== normName(finalName) && safePair(p.orig, finalName)) aliasPairs.push([p.orig.toLowerCase(), pantryItemId]);
+        else if (supplierId && p.orig && isLookalikeFix(p.orig, finalName)) fixPairs.push([fixKey(supplierId, p.orig), pantryItemId]);
         // חשבונית היא חשבונית: נשמרת עם השם כפי שהודפס; המזווה מקבל את השם המובן (המתורגם)
         invoiceLineItems.push({ product_name: p.it.translated_from || p.name, quantity: p.quantity, unit_price: p.noPrice ? "" : p.unitPrice, pantry_item_id: pantryItemId, stock_factor: p.stockFactor, ...(p.it.printed_total > 0 ? { printed_total: p.it.printed_total } : {}), ...(p.noPrice ? { no_price: true } : {}) });
     }
@@ -313,6 +319,11 @@ export async function applyScannedInvoice({ items, supplierId, invoiceDate, imag
         const aliases = (await getSetting("scan_aliases")) || {};
         for (const [a, id] of aliasPairs) aliases[a] = id;
         await setSetting("scan_aliases", aliases);
+    }
+    if (fixPairs.length) {
+        const fixes = (await getSetting("scan_fixes")) || {};
+        for (const [k, id] of fixPairs) fixes[k] = id;
+        await setSetting("scan_fixes", fixes);
     }
     return { pantry_item_ids: resolvedPantryIds, invoice_id: invoiceId, kept_price: keptPrice };
 }
@@ -333,7 +344,7 @@ export async function scanRecipeImage(apiKey, file) {
     }
     if (!response.ok) {
         if (await agentDown(response)) throw new Error(AGENT_DOWN_MSG);
-        if (response.status === 413) throw new Error("הקובץ גדול מדי לסריקה. צלם שוב בגודל קטן יותר, או שלח רק חלק מהעמודים.");
+        if (response.status === 413) throw new Error("הקובץ גדול מדי לסריקה. יש לצלם שוב בגודל קטן יותר, או לשלוח רק חלק מהעמודים.");
         if (response.status === 402) throw new Error("הגעת למגבלה היומית של עוזר AI. אפשר להמשיך מחר.");
         const text = await response.text();
         throw new Error(`שגיאה מה-API (${response.status}): ${text.slice(0, 300)}`);
@@ -352,7 +363,7 @@ export async function scanRecipeImage(apiKey, file) {
     }
     const pantry = (await dbGetAll("pantryItems")).filter((r) => !NON_FOOD_CATEGORIES.has(r.category));
     const draft = buildRecipeDraft(parsed, pantry, categories);
-    if (!draft.ingredients.length) throw new Error("לא נמצאו רכיבים בתמונה. צלם שוב ישר ובאור טוב, כשכל הרשימה בפריים.");
+    if (!draft.ingredients.length) throw new Error("לא נמצאו רכיבים בתמונה. יש לצלם שוב ישר ובאור טוב, כשכל הרשימה בפריים.");
     // המקור נשמר עם המתכון ("מתכון כפי שהוא"): הקובץ המקורי (תמונה מכווצת / PDF / מסמך), ואם הוא מסמך טקסט - גם הטקסט שחולץ
     draft.source_file = prepared.attachment || null; draft.model = (response.headers && response.headers.get && response.headers.get("X-Model")) || "";
     return draft;
@@ -370,7 +381,7 @@ export async function scanLabelImage(apiKey, file) {
     }
     if (!response.ok) {
         if (await agentDown(response)) throw new Error(AGENT_DOWN_MSG);
-        if (response.status === 413) throw new Error("התמונה גדולה מדי. צלם שוב קרוב יותר לתווית.");
+        if (response.status === 413) throw new Error("התמונה גדולה מדי. יש לצלם שוב קרוב יותר לתווית.");
         if (response.status === 402) throw new Error("הגעת למגבלה היומית של עוזר AI. אפשר להמשיך מחר.");
         if (response.status === 503 || response.status === 429) throw new Error("שרת הקריאה של Google עמוס כרגע. יש לנסות שוב בעוד רגע.");
         const text = await response.text();
@@ -405,7 +416,7 @@ export async function scanThawPackage(apiKey, file) {
     }
     if (!response.ok) {
         if (await agentDown(response)) throw new Error(AGENT_DOWN_MSG);
-        if (response.status === 413) throw new Error("התמונה גדולה מדי. צלם שוב קרוב יותר לאריזה.");
+        if (response.status === 413) throw new Error("התמונה גדולה מדי. יש לצלם שוב קרוב יותר לאריזה.");
         if (response.status === 402) throw new Error("הגעת למגבלה היומית של עוזר AI. אפשר להמשיך מחר.");
         if (response.status === 503 || response.status === 429) throw new Error("שרת הקריאה של Google עמוס כרגע. יש לנסות שוב בעוד רגע.");
         throw new Error(`שגיאה מה-API (${response.status})`);
@@ -434,7 +445,7 @@ export async function scanCountSheet(apiKey, file) {
     }
     if (!response.ok) {
         if (await agentDown(response)) throw new Error(AGENT_DOWN_MSG);
-        if (response.status === 413) throw new Error("התמונה גדולה מדי. צלם שוב, דף אחד בכל צילום.");
+        if (response.status === 413) throw new Error("התמונה גדולה מדי. יש לצלם שוב, דף אחד בכל צילום.");
         if (response.status === 402) throw new Error("הגעת למגבלה היומית של עוזר AI. אפשר להמשיך מחר.");
         if (response.status === 503 || response.status === 429) throw new Error("שרת הקריאה של Google עמוס כרגע. יש לנסות שוב בעוד רגע.");
         const text = await response.text();

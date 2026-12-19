@@ -10,7 +10,7 @@ const SKIP_COMMON = ["id", "quantity_g", "item_cost", "price_per_gram", "ingredi
 const lineSig = (row) => JSON.stringify(Object.keys(row).filter((k) => !SKIP_COMMON.includes(k)).sort().map((k) => [k, row[k]]));
 
 // מחשב מה צריך להשתנות, בלי לגעת במסד. data: { pantryItems, recipeItems, dishItems, invoiceItems, inventoryCounts, wasteLogs, suppliers, settings: {מפתח: ערך} }
-// מחזיר { put: {חנות: [שורות]}, del: {חנות: [מפתחות]}, settings: {מפתח: ערך חדש} }. זורק שגיאה בעברית כשאי אפשר.
+// מחזיר { put: {חנות: [שורות]}, del: {חנות: [מפתחות]}, settings: {מפתח: ערך חדש} }. זורק שגיאה בעברית כשלא ניתן.
 export function planPantryMerge(keepId, dropId, data) {
     keepId = Number(keepId); dropId = Number(dropId);
     if (!keepId || !dropId || keepId === dropId) throw new Error("יש לבחור שני מוצרים שונים");
@@ -18,8 +18,8 @@ export function planPantryMerge(keepId, dropId, data) {
     const keep = pantry.find((p) => p.id === keepId), drop = pantry.find((p) => p.id === dropId);
     if (!keep || !drop) throw new Error("אחד המוצרים לא נמצא");
     if (keep.parent_id || drop.parent_id) throw new Error("אפשר לאחד רק מוצרים ראשיים, לא תוצרים מפורקים");
-    if (keep.unit_type !== drop.unit_type) throw new Error("אי אפשר לאחד מוצרים עם יחידת מידה שונה");
-    if (isCountItem(keep) !== isCountItem(drop)) throw new Error("אי אפשר לאחד: לאחד מהם יש משקל ליחידה ולשני אין, והכמויות במתכונים נשמרו אחרת");
+    if (keep.unit_type !== drop.unit_type) throw new Error("לא ניתן לאחד מוצרים עם יחידת מידה שונה");
+    if (isCountItem(keep) !== isCountItem(drop)) throw new Error("לא ניתן לאחד: לאחד מהם יש משקל ליחידה ולשני אין, והכמויות במתכונים נשמרו אחרת");
 
     const put = {}, del = {}, settings = {};
     const addPut = (s, row) => { (put[s] = put[s] || []).push(row); };

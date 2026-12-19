@@ -55,7 +55,7 @@ export function conflicts(a, b) {
 
 // pantryRows: חומרי גלם (בלי תתי-מוצרים). aliases: { שם-בקבלה-באותיות-קטנות: מזהה-חומר-גלם }. aiName: השם שה-AI בחר מהמזווה.
 // מחזיר { match } או null: התאמה רק כשהיא בטוחה (שם זהה, כינוי, בחירת AI, או אותן מילים). בלי הצעות ובלי ניחוש לפי אותיות.
-export function matchPantryName(name, pantryRows, aliases = {}, aiName = null) {
+export function matchPantryName(name, pantryRows, aliases = {}, aiName = null, fixedId = null) {
     const out = { match: null, suggested: null, auto: false, score: 0 };
     const raw = String(name ?? "").trim();
     if (!raw) return out;
@@ -64,6 +64,9 @@ export function matchPantryName(name, pantryRows, aliases = {}, aiName = null) {
     for (const r of pantryRows) { const k = normName(r.name); if (!byKey.has(k)) byKey.set(k, r); }
     const exact = byKey.get(key);
     if (exact) return { ...out, match: exact, score: 1 };
+    // תיקון שהמשתמש עשה בחשבונית של אותו ספק (למשל "תפוז" שהוא באמת "תפוח") גובר על ההגנה של אות אחת
+    const fixed = fixedId != null ? pantryRows.find((r) => r.id === fixedId) : null;
+    if (fixed) return { ...out, match: fixed, fixed: true, score: 1 };
     const aliasId = aliases[raw.toLowerCase()] ?? aliases[key];
     const aliased = aliasId != null ? pantryRows.find((r) => r.id === aliasId) : null;
     if (aliased && safePair(raw, aliased.name)) return { ...out, match: aliased, score: 1 };
@@ -72,6 +75,23 @@ export function matchPantryName(name, pantryRows, aliases = {}, aiName = null) {
     const same = pantryRows.find((r) => sameWords(raw, r.name) && !conflicts(raw, r.name));
     if (same) return { ...out, match: same, auto: true, score: 0.9 };
     return out;
+}
+
+// תיקון קריאה: שמות שנבדלים באות אחת, עם אותם אחוזים ומספרים. נשמר לפי ספק ורק אחרי תיקון של המשתמש
+export const isLookalikeFix = (a, b) => conflicts(a, b) && pctOf(a) === pctOf(b) && (!digitsOf(a) || !digitsOf(b) || sameDigits(a, b));
+export const fixKey = (supplierId, name) => `${supplierId}|${normName(name)}`;
+
+export const supNorm = (s) => String(s || "").replace(/\u05d1\u05e2["\u05f4']*\u05de/g, "").replace(/[^\p{L}\p{N}]/gu, "").toLowerCase();
+// איזה ספק קיים הוא הספק שנקרא בחשבונית (אותו סדר כמו בבחירת הספק במסך)
+export function findSupplierId(suppliers, aliasMap, printed, aiMatch = null) {
+    const name = String(printed || "").trim(), want = supNorm(name);
+    if (!name) return null;
+    const hit = suppliers.find((s) => s.name.trim() === name)
+        || suppliers.find((s) => String(aliasMap[want]) === String(s.id))
+        || (aiMatch && suppliers.find((s) => s.name.trim() === String(aiMatch).trim()))
+        || suppliers.find((s) => supNorm(s.name) === want)
+        || suppliers.find((s) => { const n = supNorm(s.name); return n.length >= 4 && want.length >= 4 && (n.includes(want) || want.includes(n)); });
+    return hit ? hit.id : null;
 }
 
 // מילות דרגה, חלק ואריזה שלא מבדילות בין מוצרים ("מס' 9", "חלק")

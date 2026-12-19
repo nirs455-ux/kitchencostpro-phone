@@ -91,7 +91,7 @@ export async function renderForecast(container) {
             const learned = line && line.source === "learned" ? `${fmt(line.per)}` : "";
             const unit = i.cnt ? "יחידות לסועד" : "גרם לסועד";
             return `<div class="card-row" style="padding:5px 0;gap:8px;align-items:center;"><span style="flex:1;min-width:0;"><b>${escapeHtml(i.name)}</b></span><input type="text" inputmode="decimal" data-per="${i.id}" value="${escapeHtml(i.per || "")}" placeholder="${escapeHtml(learned || unit)}" style="width:84px;text-align:center;flex:none;"><span class="muted" style="flex:none;">${escapeHtml(unit)}</span><input type="text" inputmode="numeric" data-th="${i.id}" value="${escapeHtml(thaw[i.id] || "")}" placeholder="0" style="width:44px;text-align:center;flex:none;" title="${escapeHtml("ימי הפשרה")}"><span class="muted" style="flex:none;">${escapeHtml("ימי הפשרה")}</span></div>`;
-        }).join("") : `<div class="muted">${escapeHtml("אין תפריט. הוסף פריטים בתפריט של אירוע.")}</div>`;
+        }).join("") : `<div class="muted">${escapeHtml("אין תפריט. יש להוסיף פריטים בתפריט של אירוע.")}</div>`;
         box.querySelectorAll("[data-th]").forEach((inp) => {
             inp.oninput = async () => { thaw[inp.dataset.th] = inp.value; await setSetting(K_THAW, thaw); drawDays(); paint(); };
         });

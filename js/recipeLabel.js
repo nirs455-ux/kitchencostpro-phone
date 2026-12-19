@@ -41,8 +41,8 @@ export function buildLabel({ items, pantryById, showPercent = false, labelNames 
     const lines = [];
     if (ingredients.length) lines.push(`רכיבים: ${ingredientsLine}.`);
     lines.push(allergens.length ? `מכיל: ${allergens.join(", ")}.` : unknown.length || partial.length || !ingredients.length ? "לא הוגדרו אלרגנים ברכיבים." : "אין אלרגנים ידועים ברכיבים (לפי הגדרות ומאגר הידע).");
-    if (unknown.length) lines.push(`שים לב: לא הוגדרו אלרגנים עבור: ${unknown.join(", ")}. צלם תווית או הגדר ידנית.`);
-    if (partial.length) lines.push(`שים לב: ייתכנו אלרגנים נוספים ב: ${partial.join(", ")}. צלם תווית כדי לדעת.`);
+    if (unknown.length) lines.push(`לתשומת לב: לא הוגדרו אלרגנים עבור: ${unknown.join(", ")}. יש לצלם תווית או להגדיר ידנית.`);
+    if (partial.length) lines.push(`לתשומת לב: ייתכנו אלרגנים נוספים ב: ${partial.join(", ")}. יש לצלם תווית כדי לדעת.`);
 
     return { ingredients, allergens, unknown, partial, text: lines.join("\n"), totalGrams: Math.round(total * 100) / 100 };
 }

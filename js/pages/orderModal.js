@@ -90,7 +90,7 @@ export async function openOrderModal(supplier, onChanged, startTab = "order") {
                 <span style="min-width:34px;font-size:13px;">${escapeHtml(l.unit)}</span>
             </div></div>`).join("");
         body.innerHTML = `
-            ${book.list.length ? `<div class="card-row" style="margin-bottom:6px;"><span class="hint" style="margin:0;">מלא כמות רק למה שרוצים להזמין.</span><button type="button" class="btn btn-secondary btn-small" id="oq-fill">מלא כמויות רגילות</button></div><div id="oq-list">${rows}</div>`
+            ${book.list.length ? `<div class="card-row" style="margin-bottom:6px;"><span class="hint" style="margin:0;">יש למלא כמות רק למה שרוצים להזמין.</span><button type="button" class="btn btn-secondary btn-small" id="oq-fill">מלא כמויות רגילות</button></div><div id="oq-list">${rows}</div>`
                 : `<div class="empty-state">אין עדיין חשבוניות של הספק הזה, ולכן הרשימה ריקה.<br>אפשר להוסיף פריטים ידנית.</div><button type="button" class="btn btn-primary btn-block" id="oq-build">הוספת פריטים</button>`}
             <div class="field" style="margin-top:8px;"><label>הערות או מוצרים נוספים להזמנה הזו</label><textarea id="oq-note" rows="2" style="width:100%;" placeholder="למשל: לספק עד 7 בבוקר">${escapeHtml(note)}</textarea></div>
             <div class="hint" style="margin-top:6px;">${phone || email ? `יישלח אל: ${escapeHtml([phone, email].filter(Boolean).join(" · "))}` : "עוד לא הוזנו טלפון או מייל של הספק. אפשר להוסיף בלשונית פרטי ספק."}</div>`;
@@ -139,7 +139,7 @@ export async function openOrderModal(supplier, onChanged, startTab = "order") {
         foot.querySelector("#oq-mail").onclick = async () => {
             const c = collect(); if (!check(c)) return;
             if (!validEmail(email)) { fail("חסרה כתובת מייל תקינה של הספק. אפשר להוסיף בלשונית פרטי ספק."); return; }
-            if (textOf(c).length > MAIL_BODY_MAX) { fail("הרשימה ארוכה מדי לשליחה במייל (המייל היה נחתך). שלח בוואטסאפ או העתק."); return; }
+            if (textOf(c).length > MAIL_BODY_MAX) { fail("הרשימה ארוכה מדי לשליחה במייל (המייל היה נחתך). יש לשלוח בוואטסאפ או להעתיק."); return; }
             const subject = `הזמנה ל-${new Date().toLocaleDateString("he-IL")} - ${supplier.name}`;
             window.location.href = mailtoUrl(email, subject, textOf(c));
             await finish(c, "email");

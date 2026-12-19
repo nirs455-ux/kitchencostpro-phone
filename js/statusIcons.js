@@ -56,7 +56,7 @@ async function openAgentPopup(st) {
             { label: "סגור", cls: "btn-primary", run: () => {} },
         ]);
     } else {
-        popup("🤖 אין עוזר AI מחובר", "בלי עוזר AI (מפתח Gemini) אי אפשר לסרוק חשבוניות ומתכונים מתמונה. אפשר להמשיך לעבוד ידנית, אבל הסריקה לא תעבוד.", [
+        popup("🤖 אין עוזר AI מחובר", "בלי עוזר AI (מפתח Gemini) לא ניתן לסרוק חשבוניות ומתכונים מתמונה. אפשר להמשיך לעבוד ידנית, אבל הסריקה לא תעבוד.", [
             { label: "חבר עוזר AI", cls: "btn-primary", run: () => openWizardAt(1) },
             { label: "אחר כך", run: () => {} },
         ]);
@@ -66,16 +66,16 @@ async function openAgentPopup(st) {
 function openCloudPopup(st) {
     if (!st.cloudAvailable) {
         popup("☁️ אין גיבוי בענן", "החיבור לדרייב עדיין לא הוגדר באפליקציה הזאת. הנתונים שמורים רק בטלפון הזה, ואם הוא יאבד או יימחק, הם יאבדו.", [
-            { label: "ייצא גיבוי ידני עכשיו", cls: "btn-primary", run: async () => { await downloadExport(); toast("הגיבוי נשמר בקובץ"); } },
+            { label: "יש לייצא גיבוי ידני עכשיו", cls: "btn-primary", run: async () => { await downloadExport(); toast("הגיבוי נשמר בקובץ"); } },
             { label: "סגור", run: () => {} },
         ]);
     } else if (st.cloud === "bad") {
-        popup("☁️ אין גיבוי בענן", "הנתונים שמורים רק בטלפון הזה, ואם הוא יאבד או יימחק, הם יאבדו. חבר חשבון Google כדי לשמור אותם אוטומטית בדרייב.", [
+        popup("☁️ אין גיבוי בענן", "הנתונים שמורים רק בטלפון הזה, ואם הוא יאבד או יימחק, הם יאבדו. יש לחבר חשבון Google כדי לשמור אותם אוטומטית בדרייב.", [
             { label: "חבר ל-Google", cls: "btn-primary", run: () => openWizardAt(2) },
             { label: "אחר כך", run: () => {} },
         ]);
     } else if (st.cloud === "warn") {
-        const why = st.cs.state === "conflict" ? "הענן שונה ממכשיר אחר." : st.cs.state === "needs-auth" ? "הגיבוי מחכה לאישור שלך." : "הגיבוי האחרון נכשל.";
+        const why = st.cs.state === "conflict" ? "בענן קיימת גרסה ממכשיר אחר." : st.cs.state === "needs-auth" ? "הגיבוי מחכה לאישור שלך." : "הגיבוי האחרון נכשל.";
         popup("☁️ הגיבוי דורש טיפול", why, [
             { label: "טפל עכשיו", cls: "btn-primary", run: async () => { await resolveCloudIssue(); renderStatusIcons(); } },
             { label: "סגור", run: () => {} },

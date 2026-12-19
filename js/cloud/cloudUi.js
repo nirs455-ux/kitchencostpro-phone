@@ -34,7 +34,7 @@ export async function runConnectFlow() {
     }
     const choice = await ask({
         title: "יש כבר גיבוי בענן",
-        text: `בדרייב יש גיבוי מתאריך ${fmtWhen(info.modifiedTime)}, ובטלפון הזה יש נתונים אחרים. <b>אי אפשר לשמור את שניהם</b>, צריך לבחור:`,
+        text: `בדרייב יש גיבוי מתאריך ${fmtWhen(info.modifiedTime)}, ובטלפון הזה יש נתונים אחרים. <b>לא ניתן לשמור את שניהם</b>, צריך לבחור:`,
         buttons: [
             { label: "שחזר מהענן (הנתונים בטלפון יוחלפו)", cls: "btn-primary", value: "restore" },
             { label: "החלף את הענן בנתוני הטלפון", cls: "btn-danger", value: "overwrite" },
@@ -47,13 +47,13 @@ export async function runConnectFlow() {
     return "cancelled";
 }
 
-// טיפול בהתנגשות (הענן שונה ממכשיר אחר) או בהרשאה שפגה, מתוך לחיצה של המשתמש
+// טיפול בהתנגשות (בענן קיימת גרסה ממכשיר אחר) או בהרשאה שפגה, מתוך לחיצה של המשתמש
 export async function resolveCloudIssue() {
     const st = getCloudStatus();
     if (st.state === "conflict") {
         const c = await ask({
             title: "הענן השתנה ממכשיר אחר",
-            text: "מישהו (או מכשיר אחר שלך) שמר גיבוי חדש יותר בדרייב. אי אפשר לשמור את שניהם.",
+            text: "מישהו (או מכשיר אחר שלך) שמר גיבוי חדש יותר בדרייב. לא ניתן לשמור את שניהם.",
             buttons: [{ label: "שחזר מהענן (נתוני הטלפון יוחלפו)", cls: "btn-primary", value: "restore" }, { label: "החלף את הענן בנתוני הטלפון", cls: "btn-danger", value: "overwrite" }, { label: "אחר כך", value: "later" }],
         });
         if (c === "restore") { try { await restoreFromCloud(); toast("שוחזר מהענן ✓"); } catch (e) { toast("השחזור נכשל: " + e.message); } }
@@ -64,7 +64,7 @@ export async function resolveCloudIssue() {
 }
 
 const STATE_TEXT = {
-    idle: "מחובר ✓", backing: "מגבה...", conflict: "⚠ הענן שונה ממכשיר אחר", "needs-auth": "⚠ נדרש אישור מחדש כדי לגבות", error: "⚠ הגיבוי נכשל",
+    idle: "מחובר ✓", backing: "מגבה...", conflict: "⚠ בענן קיימת גרסה ממכשיר אחר", "needs-auth": "⚠ נדרש אישור מחדש כדי לגבות", error: "⚠ הגיבוי נכשל",
 };
 
 // כרטיס הגדרות. container = אלמנט שבו מציירים. onChange נקרא אחרי שינוי מצב
@@ -73,7 +73,7 @@ export async function renderCloudCard(container, onChange = () => {}) {
     const st = getCloudStatus();
     if (!available) {
         container.innerHTML = `<div class="card-title">☁️ גיבוי בענן (Google Drive)</div>
-            <div class="hint">עדיין לא הוגדר מזהה לקוח של Google, ולכן אי אפשר להתחבר. זה נעשה פעם אחת על ידי מי שמפעיל את האפליקציה.</div>
+            <div class="hint">עדיין לא הוגדר מזהה לקוח של Google, ולכן לא ניתן להתחבר. זה נעשה פעם אחת על ידי מי שמפעיל את האפליקציה.</div>
             <div class="field" style="margin-top:8px;"><label>מזהה לקוח (Client ID)</label><input type="text" id="cc-id" dir="ltr" placeholder="xxxx.apps.googleusercontent.com" value="${escapeHtml(await getClientId())}"></div>
             <button class="btn btn-secondary btn-small" id="cc-save-id">שמירה</button>`;
         container.querySelector("#cc-save-id").onclick = async () => { await setClientId(container.querySelector("#cc-id").value); toast("נשמר"); renderCloudCard(container, onChange); };
@@ -98,12 +98,12 @@ export async function renderCloudCard(container, onChange = () => {}) {
         </div>
         ${organized ? '<div class="hint" style="margin-top:6px;">הקבצים בדרייב מסודרים: מתכונים לפי קטגוריה, וחשבוניות לפי ספק וחודש.</div>' : ""}`;
     const re = () => { renderCloudCard(container, onChange); onChange(); };
-    container.querySelector("#cc-now").onclick = async () => { try { const r = await runBackup({ interactive: true }); toast(r && r.conflict ? "הענן שונה ממכשיר אחר" : "הגיבוי נשמר ✓"); } catch (e) { toast(e.message); } re(); };
+    container.querySelector("#cc-now").onclick = async () => { try { const r = await runBackup({ interactive: true }); toast(r && r.conflict ? "בענן קיימת גרסה ממכשיר אחר" : "הגיבוי נשמר ✓"); } catch (e) { toast(e.message); } re(); };
     const org = container.querySelector("#cc-organize");
     if (org) org.onclick = async () => {
         const go = await ask({ title: "סידור הקבצים בדרייב", text: "מתכונים יועברו לתיקיות לפי קטגוריה, וחשבוניות לתיקיות לפי ספק וחודש, עם שמות קריאים. הקבצים רק מועברים ומשנים שם. שום קובץ לא נמחק ולא מועלה מחדש, ולפני כן נשמר עותק של הנתונים.", buttons: [{ label: "סדר", cls: "btn-primary", value: "yes" }, { label: "ביטול", value: "no" }] });
         if (go !== "yes") return;
-        try { const r = await runBackup({ interactive: true, organize: true }); toast(r && r.conflict ? "הענן שונה ממכשיר אחר, אין שינוי" : `הקבצים סודרו ✓ (${(r && r.movedFiles) || 0} הועברו)`); } catch (e) { toast(e.message); }
+        try { const r = await runBackup({ interactive: true, organize: true }); toast(r && r.conflict ? "בענן קיימת גרסה ממכשיר אחר, אין שינוי" : `הקבצים סודרו ✓ (${(r && r.movedFiles) || 0} הועברו)`); } catch (e) { toast(e.message); }
         re();
     };
     const fix = container.querySelector("#cc-fix");

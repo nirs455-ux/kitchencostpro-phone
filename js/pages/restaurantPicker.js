@@ -61,7 +61,7 @@ export function openRestaurantPicker() {
 
     async function doDelete(id) {
         const r = readRegistry().list.find((x) => x.id === id);
-        if (!(await confirmDialog(`${escapeHtml("למחוק את המסעדה")} "${escapeHtml(displayName(r))}" ${escapeHtml("וכל הנתונים שלה מהטלפון? נתונים שנשמרו בדרייב לא נמחקים. אי אפשר לבטל.")}`))) { openRestaurantPicker(); return; }
+        if (!(await confirmDialog(`${escapeHtml("למחוק את המסעדה")} "${escapeHtml(displayName(r))}" ${escapeHtml("וכל הנתונים שלה מהטלפון? נתונים שנשמרו בדרייב לא נמחקים. לא ניתן לבטל.")}`))) { openRestaurantPicker(); return; }
         try { await deleteDBByName(r.dbName); removeRestaurant(id); toast("המסעדה נמחקה"); } catch (e) { toast(e.message || "המחיקה נכשלה"); }
         openRestaurantPicker();
     }
@@ -100,7 +100,7 @@ export function openRestaurantPicker() {
             const { listCloudRestaurants } = await import("../cloud/cloudGlue.js");
             const found = await listCloudRestaurants();
             const local = new Set(readRegistry().list.map((r) => r.id));
-            body.innerHTML = found.length ? `<div class="hint" style="margin-bottom:6px;">${escapeHtml("בחר מסעדה לשחזור. הנתונים יוחלפו בנתוני הדרייב.")}</div>${found.map((f) => `<div class="card-row" style="padding:7px 0;border-top:1px solid var(--border,#0001);"><span>${escapeHtml(f.name || (f.id === FIRST_ID ? "המסעדה שלי" : "מסעדה"))}${local.has(f.id) ? ` <span class="muted">${escapeHtml("קיימת בטלפון")}</span>` : ""}</span><button type="button" class="btn btn-secondary btn-small" data-pick="${f.id}" data-name="${escapeHtml(f.name)}">${escapeHtml("בחר")}</button></div>`).join("")}<div class="btn-row" style="margin-top:8px;"><button type="button" class="btn btn-secondary" id="rd-back">${escapeHtml("חזרה")}</button></div>`
+            body.innerHTML = found.length ? `<div class="hint" style="margin-bottom:6px;">${escapeHtml("יש לבחור מסעדה לשחזור. הנתונים יוחלפו בנתוני הדרייב.")}</div>${found.map((f) => `<div class="card-row" style="padding:7px 0;border-top:1px solid var(--border,#0001);"><span>${escapeHtml(f.name || (f.id === FIRST_ID ? "המסעדה שלי" : "מסעדה"))}${local.has(f.id) ? ` <span class="muted">${escapeHtml("קיימת בטלפון")}</span>` : ""}</span><button type="button" class="btn btn-secondary btn-small" data-pick="${f.id}" data-name="${escapeHtml(f.name)}">${escapeHtml("בחר")}</button></div>`).join("")}<div class="btn-row" style="margin-top:8px;"><button type="button" class="btn btn-secondary" id="rd-back">${escapeHtml("חזרה")}</button></div>`
                 : `<div class="muted">${escapeHtml("לא נמצאו מסעדות בדרייב.")}</div><div class="btn-row" style="margin-top:8px;"><button type="button" class="btn btn-secondary" id="rd-back">${escapeHtml("חזרה")}</button></div>`;
             body.querySelector("#rd-back").onclick = drawList;
             body.querySelectorAll("[data-pick]").forEach((b) => {

@@ -338,7 +338,7 @@ function openMergeModal(s, suppliers, rerender) {
     overlay.querySelector("#m-ok").onclick = busy(async () => {
         const intoId = Number(overlay.querySelector("#m-into").value);
         const into = others.find((x) => x.id === intoId);
-        if (!(await confirmDialog(`לאחד את "${escapeHtml(s.name)}" אל "${escapeHtml(into.name)}"? אי אפשר לבטל.`))) return;
+        if (!(await confirmDialog(`לאחד את "${escapeHtml(s.name)}" אל "${escapeHtml(into.name)}"? לא ניתן לבטל.`))) return;
         try {
             await mergeSuppliers(s.id, intoId);
             closeModal();
@@ -825,7 +825,7 @@ function openInvoiceModal(existing, suppliers, pantryItems, container) {
 
             if (sel === "__new__") {
                 const category = overlay.querySelector(`#inv-cat-${id}`).value;
-                if (!category) return showErr(`'${product_name}': בחר קטגוריה למוצר החדש בחומרי הגלם`);
+                if (!category) return showErr(`'${product_name}': יש לבחור קטגוריה למוצר החדש בחומרי הגלם`);
                 const unitAmount = overlay.querySelector(`#inv-ua-${id}`).value;
                 if (unitAmount !== "" && !(parseFloat(unitAmount) > 0)) return showErr(`'${product_name}': משקל ליחידה לא תקין`);
                 if (Number.isFinite(pantryPrice) && pantryPrice > 2000) sanity.push(`'${product_name}': המחיר בחומרי הגלם יהיה ${cur()}${pantryPrice.toFixed(2)} ל${unitType === "unit" ? "יחידה" : unitType === "liter" ? "ליטר" : 'ק"ג'}`);
@@ -853,7 +853,7 @@ function openInvoiceModal(existing, suppliers, pantryItems, container) {
             items,
         };
         if (imageChange !== undefined) data.image = imageChange;
-        if (sanity.length && !(await confirmDialog(`שים לב, מחיר חריג:<br><br>${sanity.map(escapeHtml).join("<br>")}<br><br>בדוק שגודל האריזה והיחידה נכונים (0.1 = מאה גרם). לשמור בכל זאת?`))) return;
+        if (sanity.length && !(await confirmDialog(`לתשומת לב, מחיר חריג:<br><br>${sanity.map(escapeHtml).join("<br>")}<br><br>יש לבדוק שגודל האריזה והיחידה נכונים (0.1 = מאה גרם). לשמור בכל זאת?`))) return;
         try {
             if (!existing && data.supplier_id && data.invoice_date) {
                 const sum = Math.round(items.reduce((n, it) => n + (parseFloat(it.line_total) || (parseFloat(it.quantity) * parseFloat(it.unit_price)) || 0), 0) * 100) / 100;

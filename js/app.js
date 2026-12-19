@@ -148,7 +148,7 @@ const showFatal = (title, text) => {
     document.body.appendChild(d);
 };
 try { await openDB(); } catch (e) {
-    showFatal("לא ניתן לפתוח את האחסון של האפליקציה", "האפליקציה שומרת את הנתונים בדפדפן, והדפדפן לא מאפשר את זה עכשיו. הסיבות הנפוצות: גלישה פרטית (Incognito), אחסון מלא בטלפון, או הגדרה שחוסמת נתוני אתרים. פתח בחלון רגיל, פנה מקום בטלפון, ויש לנסות שוב.");
+    showFatal("לא ניתן לפתוח את האחסון של האפליקציה", "האפליקציה שומרת את הנתונים בדפדפן, והדפדפן לא מאפשר את זה עכשיו. הסיבות הנפוצות: גלישה פרטית (Incognito), אחסון מלא בטלפון, או הגדרה שחוסמת נתוני אתרים. יש לפתוח בחלון רגיל, לפנות מקום בטלפון, ולנסות שוב.");
     throw e;
 }
 window.addEventListener("kcp-db-blocked", () => toastAction("האפליקציה פתוחה גם בלשונית אחרת", "רענן", () => location.reload(), 60000));
@@ -232,7 +232,7 @@ async function maybeShowBackupBanner() {
         if (days < 7) return;
         const bar = document.createElement("div");
         bar.style.cssText = "background:var(--warn-soft);color:var(--text);border-bottom:1px solid var(--warn-border);padding:8px 12px;font-size:13px;display:flex;gap:8px;align-items:center;justify-content:space-between;";
-        bar.innerHTML = `<span>${last ? `לא יוצא גיבוי ${Math.floor(days)} ימים` : "עדיין לא יוצא גיבוי"} - הנתונים והתמונות נשמרים רק בטלפון.</span>
+        bar.innerHTML = `<span>${last ? `לא בוצע גיבוי ${Math.floor(days)} ימים` : "עדיין לא בוצע גיבוי"} - הנתונים והתמונות נשמרים רק בטלפון.</span>
             <span><button class="btn btn-primary btn-small" id="bk-now">ייצא עכשיו</button> <button class="btn btn-secondary btn-small" id="bk-later">אחר כך</button></span>`;
         document.body.insertBefore(bar, document.body.firstChild);
         bar.querySelector("#bk-later").onclick = () => bar.remove();

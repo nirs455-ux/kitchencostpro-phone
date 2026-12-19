@@ -3,7 +3,7 @@
 import { toast, confirmDialog, escapeHtml } from "./ui.js";
 
 // host: האלמנט שמעליו מוסיפים את שורת הכפתורים. listEl: אלמנט שמכיל את השורות (נשאר גם כשהשורות מצטיירות מחדש).
-// rowSel: סלקטור של שורה. idOf(row): מזהה (או null לשורה שאי אפשר למחוק). nameOf(row): שם להצגה באישור.
+// rowSel: סלקטור של שורה. idOf(row): מזהה (או null לשורה שלא ניתן למחוק). nameOf(row): שם להצגה באישור.
 // remove(ids): מוחק. refresh(): מצייר מחדש אחרי מחיקה. noun: "מתכונים", "ספקים" וכו'.
 // move (לא חובה): { label, pick(): Promise<יעד|null>, apply(ids, יעד), done(n, יעד): טקסט } מוסיף כפתור העברה ליד המחיקה
 export function attachBulk({ host, listEl, rowSel, idOf, nameOf, remove, refresh, noun, verb = "מחק", done = "נמחקו", move = null }) {

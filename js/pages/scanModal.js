@@ -1,4 +1,5 @@
 import { scanInvoiceImage, applyScannedInvoice } from "../repo/scanRepo.js";
+import { supNorm } from "../scanMatch.js";
 import { getSetting, setSetting } from "../repo/settingsRepo.js";
 import { getAgentKey } from "../agent.js";
 import { listSuppliers, addSupplier } from "../repo/suppliersRepo.js";
@@ -23,7 +24,6 @@ import { promoBadge, promoDetails, bindPromoBadges } from "./promoBadge.js";
 const promoLike = (it) => /מבצע|הנחה|\d\s*ב[-־\s]*\d/.test(String(it.name || "")) || parseFloat(it.unit_price) < 0 || parseFloat(it.quantity) < 0;
 
 // שם ספק להשוואה: בלי "בע"מ", סימנים ורווחים
-const supNorm = (s) => String(s || "").replace(/\u05d1\u05e2["\u05f4']*\u05de/g, "").replace(/[^\p{L}\p{N}]/gu, "").toLowerCase();
 
 // סוג שורה לפי הדגלים: product / deposit_returnable / deposit_nonreturnable / fee / promo
 const kindOf = (it) => (it.promo ? "promo" : it.fee ? "fee" : it.deposit === "bottle" ? "deposit_nonreturnable" : it.deposit ? "deposit_returnable" : "product");
@@ -43,7 +43,7 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
     const suppliers = supplierAware ? await listSuppliers() : [];
 
     const overlay = openModal(`
-        <h2>סריקת חשבונית ${info(`צלם או העלה תמונה של חשבונית - נזהה ממנה ${supplierAware ? "ספק, תאריך ו" : ""}מוצרים אוטומטית.`)}</h2>
+        <h2>סריקת חשבונית ${info(`יש לצלם או להעלות תמונה של חשבונית - יזוהו ממנה ${supplierAware ? "ספק, תאריך ו" : ""}מוצרים אוטומטית.`)}</h2>
         <div id="scan-upload-area">
             <div class="btn-row">
                 <button type="button" class="btn btn-accent" id="btn-pick-camera">צלם</button>
@@ -363,7 +363,7 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
         overlay.querySelector("#scan-loading").style.display = "none";
         overlay.querySelector("#scan-results").style.display = "block";
         overlay.__dirty = true; // יש תוצאות סריקה שטרם נשמרו
-        { const sk = overlay.querySelector("#scan-skipped"); if (sk) { sk.style.display = scannedSkipped ? "block" : "none"; sk.textContent = scannedSkipped ? `${scannedSkipped} שורות בחשבונית לא נקראו במלואן (חסרה כמות או מחיר) ולכן לא מופיעות. בדוק מול החשבונית והוסף ידנית אם צריך.` : ""; } }
+        { const sk = overlay.querySelector("#scan-skipped"); if (sk) { sk.style.display = scannedSkipped ? "block" : "none"; sk.textContent = scannedSkipped ? `${scannedSkipped} שורות בחשבונית לא נקראו במלואן (חסרה כמות או מחיר) ולכן לא מופיעות. יש לבדוק מול החשבונית ולהוסיף ידנית אם צריך.` : ""; } }
         {
             const rt = overlay.querySelector("#scan-returns");
             rt.style.display = scannedReturns.length ? "block" : "none";
@@ -407,7 +407,7 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
                         renderResults();
                     };
                 } else {
-                    warn.textContent = `שים לב: ${rec.label} בחשבונית ${money(rec.ref)} שונה מסה"כ השורות (הפרש ${money(Math.abs(rec.gap))}). בדוק שורות חסרות, כמויות ומבצעים.`;
+                    warn.textContent = `לתשומת לב: ${rec.label} בחשבונית ${money(rec.ref)} שונה מסה"כ השורות (הפרש ${money(Math.abs(rec.gap))}). יש לבדוק שורות חסרות, כמויות ומבצעים.`;
                 }
                 warn.style.display = "block";
             } else {
@@ -466,8 +466,8 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
                     ${it.discount_applied ? `<div class="hint">כולל מבצע: הנחה ${cur()}${it.discount_applied.toFixed(2)} שולבה במחיר (מחיר מחירון ${cur()}${Number(it.list_unit_price).toFixed(2)} ליחידה)</div>` : ""}
                     ${flags.map((f) => `<div class="hint-warn">⚠ ${escapeHtml(f)}</div>`).join("")}
                     ${nameEmpty ? '<div class="hint-warn">חסר שם מוצר - יש להזין שם, או ללחוץ "הסר שורה" אם זו לא שורת מוצר (למשל מבצע).</div>' : ""}
-                    ${it.qty_fixed ? '<div class="hint-warn">הכמות תוקנה לפי סכום השורה. בדוק מול החשבונית.</div>' : ""}
-                    ${it.line_mismatch ? '<div class="hint-warn">הכמות, המחיר והסכום בשורה לא מתאימים. בדוק מול החשבונית.</div>' : ""}
+                    ${it.qty_fixed ? '<div class="hint-warn">הכמות תוקנה לפי סכום השורה. יש לבדוק מול החשבונית.</div>' : ""}
+                    ${it.line_mismatch ? '<div class="hint-warn">הכמות, המחיר והסכום בשורה לא מתאימים. יש לבדוק מול החשבונית.</div>' : ""}
                     ${noPrice ? '<div class="hint-warn">אין מחיר בחשבונית. השורה תישמר בלי מחיר, ואפשר להשלים אותו אחר כך.</div>' : ""}
                     ${it.translated_from ? `<div class="hint">בחשבונית: ${escapeHtml(it.translated_from)}</div>` : ""}
                     <div class="field"><label>שם מוצר</label><input type="text" id="scan-name-${idx}" value="${escapeHtml(it.name)}"></div>
@@ -568,7 +568,7 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
                 const cur = it;
                 const qty = parseFloat(prev.quantity) || 0;
                 const list = prev.list_unit_price ?? parseFloat(prev.unit_price) ?? 0;
-                if (!(qty > 0)) { toast("אי אפשר לחשב מבצע - הכמות במוצר שמעל לא תקינה"); return; }
+                if (!(qty > 0)) { toast("לא ניתן לחשב מבצע - הכמות במוצר שמעל לא תקינה"); return; }
                 let discount = Math.abs((parseFloat(cur.quantity) || 0) * (parseFloat(cur.unit_price) || 0));
                 // מבצע חבילה כמו "3 ב-50": המחיר המודפס הוא מחיר החבילה, ההנחה = מחיר מחירון פחות מחיר החבילה
                 const m = String(cur.name || "").match(/(\d+(?:\.\d+)?)\s*ב[-־\s]*(\d+(?:\.\d+)?)/);

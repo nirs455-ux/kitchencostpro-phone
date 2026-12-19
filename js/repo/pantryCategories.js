@@ -1,6 +1,6 @@
 // קטגוריות ותתי-קטגוריות של חומרי הגלם שהמשתמש מנהל: להוסיף, לשנות שם, למחוק ולהעביר. מחיקה לא מוחקת מוצרים: הם עוברים ל"כללי".
 // הרשימה נשמרת בהגדרות (pantry_categories) ונטענת בהפעלה לתוך CATEGORY_GROUPS (אותו אובייקט שכל המסכים קוראים), כך שאין צורך לשנות אותם.
-// "ללא עלות", "מחסן" ו"כללי" מוגנות: אי אפשר למחוק או לשנות להן שם (יש להן משמעות).
+// "ללא עלות", "מחסן" ו"כללי" מוגנות: לא ניתן למחוק או לשנות להן שם (יש להן משמעות).
 import { CATEGORY_GROUPS } from "../constants.js";
 import { getSetting, setSetting } from "./settingsRepo.js";
 import { dbGetAll, dbPut } from "../db.js";
@@ -109,7 +109,7 @@ async function patchItems(match, patch) {
 }
 
 export async function renamePantryCategory(oldName, newName) {
-    if (PROTECTED.has(oldName)) throw new Error("אי אפשר לשנות שם לקטגוריה הזו");
+    if (PROTECTED.has(oldName)) throw new Error("לא ניתן לשנות שם לקטגוריה הזו");
     const pairs = current();
     const n = checkName(newName, pairs.map(([c]) => c), oldName);
     await patchItems((i) => i.category === oldName, () => ({ category: n }));
@@ -119,7 +119,7 @@ export async function renamePantryCategory(oldName, newName) {
 
 // מחיקת קטגוריה: המוצרים (וילדיהם) עוברים ל"כללי", בלי תת-קטגוריה. מחזיר כמה מוצרים עברו
 export async function deletePantryCategory(name) {
-    if (PROTECTED.has(name)) throw new Error("אי אפשר למחוק את הקטגוריה הזו");
+    if (PROTECTED.has(name)) throw new Error("לא ניתן למחוק את הקטגוריה הזו");
     const moved = await patchItems((i) => i.category === name, () => ({ category: FALLBACK, subcategory: null }));
     await save(current().filter(([c]) => c !== name));
     return moved;

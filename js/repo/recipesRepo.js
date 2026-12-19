@@ -79,7 +79,7 @@ export async function resolveRecipeItems(items, { selfId = null, cache = null } 
             if (!sub) throw new Error("תת-מתכון לא נמצא");
             if (selfId != null) {
                 if (!allRecipeItems) allRecipeItems = cache ? cache.recipeItems : await dbGetAll("recipeItems");
-                if (includesRecipe(subId, selfId, allRecipeItems)) throw new Error(`אי אפשר להוסיף את '${sub.name}' למתכון הזה: הוא כולל אותו בעצמו (מעגל).`);
+                if (includesRecipe(subId, selfId, allRecipeItems)) throw new Error(`לא ניתן להוסיף את '${sub.name}' למתכון הזה: הוא כולל אותו בעצמו (מעגל).`);
             }
             if (sub.status === "draft") throw new Error(`'${sub.name}' עדיין טיוטה (חסרים רכיבים). השלם אותו לפני שימוש כתת-מתכון.`);
             const spg = sub.cost_per_gram || 0;
@@ -146,7 +146,7 @@ export async function saveRecipe(existingId, data) {
         const key = name.toLowerCase();
         const prevName = existingId ? String(((await dbGet("recipes", existingId)) || {}).name || "").trim().toLowerCase() : null;
         const clash = prevName === key ? null : (await dbGetAll("recipes")).find((r) => r.id !== existingId && String(r.name || "").trim().toLowerCase() === key);
-        if (clash) throw new Error("כבר קיים מתכון בשם הזה. שנה את השם או ערוך את הקיים.");
+        if (clash) throw new Error("כבר קיים מתכון בשם הזה. יש לשנות את השם או לערוך את הקיים.");
     }
 
     for (const it of items) {

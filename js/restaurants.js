@@ -61,11 +61,11 @@ export function setActiveRestaurant(id, storage = safeStorage()) {
     if (!list.some((r) => r.id === id)) throw new Error("מסעדה לא נמצאה");
     write(storage, list, id);
 }
-// מסירה מהרשימה בלבד (מחיקת המסד היא פעולה נפרדת). אי אפשר להסיר את הפעילה ואת הראשונה
+// מסירה מהרשימה בלבד (מחיקת המסד היא פעולה נפרדת). לא ניתן להסיר את הפעילה ואת הראשונה
 export function removeRestaurant(id, storage = safeStorage()) {
     const { list, activeId } = readRegistry(storage);
-    if (id === FIRST_ID) throw new Error("אי אפשר למחוק את המסעדה הראשונה");
-    if (id === activeId) throw new Error("אי אפשר למחוק את המסעדה הפעילה. עבור קודם למסעדה אחרת");
+    if (id === FIRST_ID) throw new Error("לא ניתן למחוק את המסעדה הראשונה");
+    if (id === activeId) throw new Error("לא ניתן למחוק את המסעדה הפעילה. יש לעבור קודם למסעדה אחרת");
     write(storage, list.filter((r) => r.id !== id), activeId);
 }
 

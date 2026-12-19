@@ -70,7 +70,7 @@ export async function renderUpcomingOrder(container) {
     function paint() {
         const gs = groups();
         const missing = inp.items.filter((i) => !(parseFloat(String(i.per).replace(",", ".")) > 0) && !inp.points.some((p) => (p.perItem || []).some((x) => x.id === i.id)));
-        q("#uo-result").innerHTML = !inp.items.length ? `<div class="card"><div class="muted">${escapeHtml("אין תפריט. הוסף פריטים בתפריט של אירוע.")}</div></div>`
+        q("#uo-result").innerHTML = !inp.items.length ? `<div class="card"><div class="muted">${escapeHtml("אין תפריט. יש להוסיף פריטים בתפריט של אירוע.")}</div></div>`
             : (gs.length ? gs.map((g, i) => `<div class="card">
                 <div class="card-row"><b>${escapeHtml(g.supplier ? g.supplier.name : "ללא ספק קבוע")}</b><span class="muted">${escapeHtml(g.count === 1 ? sd(g.from) : `${sd(g.from)} - ${sd(g.to)}`)}</span></div>
                 <div class="seg" data-rg="${i}">${RANGE_OPTIONS.map(([n, l]) => `<button type="button" data-n="${n}" class="${g.count === n ? "active" : ""}">${escapeHtml(l)}</button>`).join("")}</div>

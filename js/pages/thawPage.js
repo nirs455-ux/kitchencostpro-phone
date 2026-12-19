@@ -54,7 +54,7 @@ export async function renderThaw(container) {
     function startPhoto() {
         openImagePicker({
             title: "צילום אריזה",
-            hint: "צלם את האריזה כך שהספק, שם המוצר ותאריך התפוגה יהיו קריאים. תראה טיוטה לבדיקה לפני שמירה.",
+            hint: "יש לצלם את האריזה כך שהספק, שם המוצר ותאריך התפוגה יהיו קריאים. תוצג טיוטה לבדיקה לפני שמירה.",
             onFile: async (file) => {
                 const wait = openModal('<div style="text-align:center;padding:24px;color:#666;">קורא את האריזה...</div>');
                 const photo = await thumbOf(file);
@@ -75,7 +75,7 @@ export async function renderThaw(container) {
             <h2>${isNew ? "הפשרה חדשה" : "פרטי הפשרה"}</h2>
             ${seed && seed.photo || e.photo ? `<div style="text-align:center;margin-bottom:8px;"><img id="th-img" src="${escapeHtml(e.photo)}" alt="" style="max-height:120px;max-width:100%;border-radius:6px;"></div>` : ""}
             ${seed && seed.notes ? `<div class="hint-warn">${escapeHtml(seed.notes)}</div>` : ""}
-            ${isNew && seed && seed.photo ? `<div class="hint-warn">זו קריאה אוטומטית והיא עלולה לטעות. בדוק כל שדה מול האריזה.</div>` : ""}
+            ${isNew && seed && seed.photo ? `<div class="hint-warn">זו קריאה אוטומטית והיא עלולה לטעות. יש לבדוק כל שדה מול האריזה.</div>` : ""}
             ${f("th-sup", "שם ספק המוצר", e.supplier)}
             ${f("th-prod", "שם המוצר", e.product)}
             <div class="field"><label>סוג המזון</label><select id="th-type">${FOOD_TYPES.map((t) => `<option value="${t.key}"${t.key === e.foodType ? " selected" : ""}>${t.label}</option>`).join("")}</select></div>

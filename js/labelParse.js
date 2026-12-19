@@ -52,13 +52,13 @@ export function parseLabelAnswer(answer) {
         if (serving > 0 && Object.keys(ps).length) {
             for (const [k, v] of Object.entries(ps)) per100[k] = Math.round((v * 100) / serving * 10) / 10;
             fromServing = true;
-            warnings.push(`הערכים הומרו ל-100 גרם מתוך מנה של ${serving} גרם. בדוק אותם מול התווית.`);
+            warnings.push(`הערכים הומרו ל-100 גרם מתוך מנה של ${serving} גרם. יש לבדוק אותם מול התווית.`);
         }
     }
     // בדיקות היגיון (ל-100 גרם): קלוריות אי אפשר מעל ~900, ומאקרו לא יותר מ-100 גרם
     if (per100.kcal != null && per100.kcal > 950) warnings.push('קק"ל גבוה מדי ל-100 גרם. ייתכן שנקראו קילו-ג\'ול (kJ) במקום קק"ל. בדוק.');
     const macro = (per100.fat || 0) + (per100.carbs || 0) + (per100.protein || 0);
-    if (macro > 105) warnings.push("סכום שומן + פחמימות + חלבון גבוה מ-100 גרם. בדוק את הערכים.");
+    if (macro > 105) warnings.push("סכום שומן + פחמימות + חלבון גבוה מ-100 גרם. יש לבדוק את הערכים.");
     if (per100.sugars != null && per100.carbs != null && per100.sugars > per100.carbs + 0.5) warnings.push("סוכרים גבוהים מפחמימות. בדוק.");
     if (per100.sat != null && per100.fat != null && per100.sat > per100.fat + 0.5) warnings.push("שומן רווי גבוה משומן. בדוק.");
 

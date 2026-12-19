@@ -547,7 +547,7 @@ async function renderEvent(container, mode = "all") {
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0;">${FIELDS.map(([f, label]) => `<div class="field" style="margin:0;"><label>${escapeHtml(label)}</label><input type="text" inputmode="decimal" placeholder="${escapeHtml(unit)}" data-svk="${escapeHtml(k)}" data-svf="${f}" value="${escapeHtml(v[f] || "")}"></div>`).join("")}</div>
                 ${row.unit_type === "unit" ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0;">${WFIELDS.map(([f, label]) => `<div class="field" style="margin:0;"><label>${escapeHtml(label)}</label><input type="text" inputmode="decimal" placeholder="ק&quot;ג" data-svk="${escapeHtml(k)}" data-svf="${f}" value="${escapeHtml(v[f] || "")}"></div>`).join("")}</div>` : ""}
                 <div data-svr="${escapeHtml(k)}" style="font-weight:600;">${escapeHtml(svcResultText(r))}</div><div data-svd="${escapeHtml(k)}">${svcDevHtml(r)}</div></div>`;
-        }).join("") : `<div class="muted">הוסף נתחים לתפריט, והם יופיעו כאן.</div>`;
+        }).join("") : `<div class="muted">יש להוסיף נתחים לתפריט, והם יופיעו כאן.</div>`;
         q("#sv-rows").querySelectorAll("[data-svk]").forEach((inp) => {
             inp.oninput = async () => {
                 const k = inp.dataset.svk;

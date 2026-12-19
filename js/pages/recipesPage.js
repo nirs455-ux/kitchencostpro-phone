@@ -186,7 +186,7 @@ export async function renderRecipesPage(container) {
     // כתיבת מתכון בטקסט חופשי: אותה קריאה של המערכת כמו בסריקה, על טקסט שהוקלד
     container.querySelector("#btn-write-recipe").onclick = () => {
         const ov = openModal(`<h2>כתיבת מתכון</h2>
-            <div class="hint" style="margin-bottom:8px;">כתוב או הדבק מתכון בטקסט חופשי: שם, רכיבים וכמויות, ואם רוצה גם הוראות הכנה. המערכת תפרק אותו לרכיבים ותתאים לחומרי הגלם, ואתה בודק לפני שמירה.</div>
+            <div class="hint" style="margin-bottom:8px;">יש לכתוב או להדביק מתכון בטקסט חופשי: שם, רכיבים וכמויות, ואם רוצים גם הוראות הכנה. המערכת תפרק אותו לרכיבים ותתאים לחומרי הגלם, ואחר כך יש לבדוק לפני שמירה.</div>
             <div class="field"><textarea id="wr-text" rows="8" style="width:100%;" placeholder="מרק עגבניות, 100 גרם בצל, 50 גרם שום, 2 קילו עגבניות"></textarea></div>
             <div class="modal-actions"><button type="button" class="btn btn-secondary" id="wr-cancel">ביטול</button><button type="button" class="btn btn-primary" id="wr-go">צור מתכון</button></div>`);
         ov.querySelector("#wr-cancel").onclick = closeModal;
@@ -200,7 +200,7 @@ export async function renderRecipesPage(container) {
     };
     container.querySelector("#btn-scan-recipe").onclick = () => openImagePicker({
         title: "סריקת מתכון",
-        hint: "צלם או העלה מתכון בכל פורמט: תמונה, PDF, Word, Excel, טקסט ועוד. נזהה שם, מרכיבים וכמויות, ותוכל לבדוק ולתקן לפני שמירה. המסמך המקורי נשמר עם המתכון.",
+        hint: "יש לצלם או להעלות מתכון בכל פורמט: תמונה, PDF, Word, Excel, טקסט ועוד. יזוהו שם, מרכיבים וכמויות, ואפשר לבדוק ולתקן לפני שמירה. המסמך המקורי נשמר עם המתכון.",
         onFile: (file) => scanRecipeFile(file, container),
     });
 }
@@ -478,7 +478,7 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
                 : `<div class="card-row cost-only" style="font-weight:700;margin:8px 0;"><span>עלות מתכון ${(r.price_missing_names || []).length ? "חלקית " : ""}${money(r.total_cost)}</span></div>
                 ${(r.price_missing_names || []).length ? `<div class="hint-warn">ממתין למחיר: ${r.price_missing_names.map(escapeHtml).join(", ")}. הרכיבים האלה עדיין לא נספרים בעלות. מזינים מחיר בחומרי הגלם.</div>` : ""}
                 <div class="hint" style="margin:-4px 0 8px;">${r.final_weight > 0 && !r.is_auto_weight ? `משקל גולמי ${Math.round(r.direct_items.reduce((n, i) => n + (i.unit_count ? 0 : Number(i.quantity_g) || 0), 0))} גרם · <b>משקל סופי ${Math.round(r.final_weight)} גרם</b>. העלות לגרם מחושבת על המשקל הסופי.` : "המשקל הוא סכום הרכיבים הגולמיים. אם יש ירידה בבישול או בסינון, מזינים משקל סופי בעריכת המתכון."}</div>`}
-            ${r.direct_items.some((i) => !exists(i)) ? `<div class="hint-warn mgr-only">רכיב נמחק. העלות שלו נשארת כפי שהייתה בפעם האחרונה ואינה מתעדכנת. ערוך את המתכון והחלף אותו.</div>` : ""}
+            ${r.direct_items.some((i) => !exists(i)) ? `<div class="hint-warn mgr-only">רכיב נמחק. העלות שלו נשארת כפי שהייתה בפעם האחרונה ואינה מתעדכנת. יש לערוך את המתכון ולהחליף אותו.</div>` : ""}
             ${eggNotes.map((e) => `<div class="hint-warn" style="background:var(--brand-soft);color:var(--text);">${escapeHtml(eggSummaryText(e))}</div>`).join("")}
             ${r.method ? `<div class="card-title" style="margin:12px 0 4px;">הוראות הכנה</div><div style="white-space:pre-wrap;font-size:14px;">${escapeHtml(r.method)}</div>` : ""}
             ${r.notes ? `<div class="card-title" style="margin:12px 0 4px;">הערות</div><div style="white-space:pre-wrap;font-size:14px;">${escapeHtml(r.notes)}</div>` : ""}
@@ -883,7 +883,7 @@ function scanNoticeHtml(draft) {
     if (unmatched.length) html += `<div><b>לא נמצאו בחומרי הגלם:</b> ${unmatched.map(escapeHtml).join(", ")}<br>אפשר להוסיף אותם לחומרי הגלם (➕ בכל שורה), לבחור מוצר קיים, או לשמור כטיוטה ולהשלים אחר כך.</div>`;
     if (fuzzy.length) html += `<div style="margin-top:6px;"><b>התאמות משוערות - בדוק:</b> ${fuzzy.map(escapeHtml).join(", ")}</div>`;
     if (noQty.length) html += `<div style="margin-top:6px;"><b>חסרה כמות:</b> ${noQty.map(escapeHtml).join(", ")}</div>`;
-    return `<div class="hint-warn">${html || "כל המרכיבים זוהו. בדוק את הכמויות לפני שמירה."}</div>`;
+    return `<div class="hint-warn">${html || "כל המרכיבים זוהו. יש לבדוק את הכמויות לפני שמירה."}</div>`;
 }
 
 // שלב אחד לכל הרכיבים שלא נמצאו בחומרי הגלם: שם, קטגוריה, נמדד ב- ומחיר (לא חובה). מחזיר Map לפי מזהה שורה, או null אם ביטל
@@ -901,7 +901,7 @@ function askMissingIngredients(todo, srcBlob = null, readInfo = {}) {
         const shut = () => { ov.remove(); layerClosed(); };
         const srcUrl = srcBlob && String(srcBlob.type || "").startsWith("image/") ? URL.createObjectURL(srcBlob) : "";
         ov.innerHTML = `<div class="pk-top"><div class="pk-title">רכיבים שלא נמצאו בחומרי הגלם</div></div>
-            <div style="padding:0 16px;overflow:auto;flex:1;"><div class="hint" style="margin-bottom:8px;">בדוק את הקטגוריה והיחידה, והוסף מחיר אם אתה יודע. בלי מחיר הרכיב נכנס למתכון ומסומן ממתין למחיר.</div>
+            <div style="padding:0 16px;overflow:auto;flex:1;"><div class="hint" style="margin-bottom:8px;">יש לבדוק את הקטגוריה והיחידה, ולהוסיף מחיר אם הוא ידוע. בלי מחיר הרכיב נכנס למתכון ומסומן ממתין למחיר.</div>
             ${srcUrl ? `<div class="hint" style="margin:0 0 4px;">המסמך המקורי, לבדיקת השמות. לחיצה מגדילה.</div><img id="mi-src" src="${srcUrl}" alt="" style="width:100%;max-height:26vh;object-fit:contain;border:1px solid var(--border,#0003);border-radius:8px;margin-bottom:8px;cursor:zoom-in;">` : ""}
             ${readInfo.transcript ? `<details style="margin:0 0 8px;"><summary class="hint">הטקסט שנקרא מהתמונה</summary><div class="hint" style="white-space:pre-wrap;">${escapeHtml(readInfo.transcript)}</div></details>` : ""}${readInfo.model ? `<div class="hint" style="margin:0 0 8px;">נקרא על ידי ${escapeHtml(readInfo.model)}</div>` : ""}
             ${groups.map((g) => { const x = g[0], i = todo.indexOf(x); return `<div class="card" style="margin:0 0 8px;" data-i="${i}">
@@ -969,7 +969,7 @@ async function openRecipeModal(existing, container, draft = null) {
         <div class="pg-top"><button type="button" class="pg-back" id="btn-cancel" aria-label="חזרה">→</button>
             <div class="pg-title">${isEdit ? (existing.status === "draft" ? "עריכת מתכון, טיוטה" : "עריכת מתכון") : draft && draft.manual ? "מתכון חדש למוצר מעובד" : draft ? "מתכון חדש (מסריקה, בדוק לפני שמירה)" : "מתכון חדש"}</div></div>
         <div class="pg-body">
-            ${draft && draft.manual ? '<div class="hint-warn">הוסף את הכמויות (למשל שום ושמן), ומשקל סופי אחרי הטיגון אם יש ירידה. אחרי השמירה תוכל להחליף את המוצר במתכון הזה.</div>' : draft ? scanNoticeHtml(draft) : ""}
+            ${draft && draft.manual ? '<div class="hint-warn">יש להוסיף את הכמויות (למשל שום ושמן), ומשקל סופי אחרי הטיגון אם יש ירידה. אחרי השמירה אפשר להחליף את המוצר במתכון הזה.</div>' : draft ? scanNoticeHtml(draft) : ""}
             <div class="field"><label>שם המתכון</label><input type="text" id="f-name" value="${src ? escapeHtml(src.name) : ""}"></div>
             <div class="field">
                 <label>קטגוריה</label>

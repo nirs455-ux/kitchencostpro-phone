@@ -135,7 +135,7 @@ export async function renderPantryProducts(container) {
     function draw() {
         list.innerHTML = "";
         chipsEl.innerHTML = "";
-        if (!items.length) { list.innerHTML = '<div class="empty-state">אין עדיין מוצרים בחומרי הגלם - יש ללחוץ על + כדי להוסיף.</div>'; return; }
+        if (!items.length) { list.innerHTML = '<div class="empty-state">אין עדיין חומרי גלם. יש ללחוץ על + כדי להוסיף חומר גלם.</div>'; return; }
         const rows = sorted().filter(visible);
         if (view === "list") {
             const cats = orderCategories(items.map((i) => i.category));
@@ -361,7 +361,7 @@ function openPantryModal(existing, container) {
             <input type="text" inputmode="numeric" id="f-pack" value="">
         </div>
         <div class="field" id="f-bulk-wrap" style="display:none;">
-            <label>גודל האריזה ${info('אם האריזה היא לא קילו או ליטר: בקבוק שמן 370 מ"ל, שקית קמח 800 גרם, ארגז 10 ק"ג. כותבים את הגודל ובשדה המחיר את מחיר האריזה, והמערכת מחשבת לבד מחיר לק"ג או לליטר. אם המחיר שלך כבר לק"ג או לליטר, משאירים ריק. כשמוגדר גודל אריזה, בספירת מלאי סופרים אריזות (בקבוקים, שקיות) והמערכת ממירה לבד לליטר או ק"ג.')}</label>
+            <label>גודל האריזה ${info('אם האריזה היא לא קילו או ליטר: בקבוק שמן 370 מ"ל, שקית קמח 800 גרם, ארגז 10 ק"ג. כותבים את הגודל ובשדה המחיר את מחיר האריזה, והמערכת מחשבת לבד מחיר לק"ג או לליטר. במידה והמחיר הוא לק"ג או לליטר, יש להשאיר ריק. כשמוגדר גודל אריזה, בספירת מלאי סופרים אריזות (בקבוקים, שקיות) והמערכת ממירה לבד לליטר או ק"ג.')}</label>
             <div class="cv-row"><input type="text" inputmode="decimal" id="f-buy-qty" value=""><select id="f-buy-unit"></select></div>
             <input type="hidden" id="f-bulk" value="">
         </div>

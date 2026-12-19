@@ -15,7 +15,7 @@ const belongs = (promoName, productName) => {
 };
 
 // lines לפי סדר החשבונית: { name, quantity, unitPrice, promo, deposit }. בשורת מבצע הסכום הוא |כמות x מחיר|.
-// מחזיר Map: אינדקס שורת המוצר -> { names, amount, unitPrice, netUnitPrice }. שורה שאי אפשר לשייך לא מופיעה.
+// מחזיר Map: אינדקס שורת המוצר -> { names, amount, unitPrice, netUnitPrice }. שורה שלא ניתן לשייך לא מופיעה.
 export function linkPromos(lines) {
     const out = new Map();
     let target = -1;

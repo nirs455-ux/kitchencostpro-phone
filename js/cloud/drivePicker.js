@@ -22,7 +22,7 @@ function loadPicker() {
     if (window.google && window.google.picker) return Promise.resolve();
     if (!gapiPromise) {
         gapiPromise = new Promise((resolve, reject) => {
-            const fail = () => { gapiPromise = null; reject(new Error("לא ניתן לטעון את בורר Google Drive. בדוק חיבור לאינטרנט.")); };
+            const fail = () => { gapiPromise = null; reject(new Error("לא ניתן לטעון את בורר Google Drive. יש לבדוק את החיבור לאינטרנט.")); };
             const start = () => window.gapi.load("picker", { callback: resolve, onerror: fail });
             if (window.gapi && window.gapi.load) return start();
             const s = document.createElement("script");

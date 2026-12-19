@@ -1,5 +1,5 @@
 // קטגוריות מתכונים שהמשתמש מנהל: יוצר, משנה שם ומוחק. הרשימה נשמרת בהגדרות; ברירת המחדל היא הרשימה הקבועה מהאפליקציה הישנה.
-// "כללי" תמיד קיימת ואי אפשר למחוק או לשנות אותה: לשם עוברים מתכונים של קטגוריה שנמחקה.
+// "כללי" תמיד קיימת ולא ניתן למחוק או לשנות אותה: לשם עוברים מתכונים של קטגוריה שנמחקה.
 import { getSetting, setSetting } from "./settingsRepo.js";
 import { dbGetAll, dbPut } from "../db.js";
 import { RECIPE_CATEGORIES } from "../constants.js";
@@ -64,7 +64,7 @@ export async function moveRecipesToCategory(ids, category) {
 }
 
 export async function renameRecipeCategory(oldName, newName) {
-    if (same(oldName, FALLBACK_CATEGORY)) throw new Error("אי אפשר לשנות את הקטגוריה כללי");
+    if (same(oldName, FALLBACK_CATEGORY)) throw new Error("לא ניתן לשנות את הקטגוריה כללי");
     const list = await getRecipeCategories();
     const n = validateName(newName, list, oldName);
     await setSetting(KEY, list.map((c) => (same(c, oldName) ? n : c)));
@@ -75,7 +75,7 @@ export async function renameRecipeCategory(oldName, newName) {
 
 // מחיקה: המתכונים שבקטגוריה עוברים ל"כללי". אף מתכון לא נמחק. מחזיר כמה מתכונים הועברו
 export async function deleteRecipeCategory(name) {
-    if (same(name, FALLBACK_CATEGORY)) throw new Error("אי אפשר למחוק את הקטגוריה כללי");
+    if (same(name, FALLBACK_CATEGORY)) throw new Error("לא ניתן למחוק את הקטגוריה כללי");
     const list = await getRecipeCategories();
     await setSetting(KEY, list.filter((c) => !same(c, name)));
     let moved = 0;

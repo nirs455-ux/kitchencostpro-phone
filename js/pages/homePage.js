@@ -44,7 +44,7 @@ function renderStaffHome(container) {
         await addToQueue(await compressImage(f));
         input.value = "";
         toast("הקבלה נשלחה לבדיקה ✓");
-        container.querySelector("#staff-sent").textContent = `נשלחו ${(await listQueue()).length} קבלות שמחכות למנהל`;
+        container.querySelector("#staff-sent").textContent = `נשלחו ${(await listQueue()).length} קבלות הממתינות למנהל`;
     });
     container.querySelector("#staff-recipes").onclick = () => go("recipes");
     const sc = container.querySelector("#staff-count");
@@ -101,24 +101,24 @@ export async function renderHomePage(container) {
     // ---- התראות ----
     const attn = container.querySelector("#home-attn");
     const items = [];
-    if (queue.length) items.push({ cls: "warn", icon: "⏳", text: `${queue.length} חשבוניות מחכות לעיבוד`, btn: "עבד", fn: () => processQueue(queue, rerender) });
+    if (queue.length) items.push({ cls: "warn", icon: "⏳", text: `${queue.length} חשבוניות הממתינות לעיבוד`, btn: "עבד", fn: () => processQueue(queue, rerender) });
     if (alerts.length) items.push({ cls: "danger", icon: "⚠", text: `${alerts.length} שינויי מחיר ב-30 הימים האחרונים`, btn: "הצג", fn: () => showPriceChangesDialog(alerts, "שינויי מחיר (30 יום אחרונים)") });
     if (hitDishes.length) items.push({ cls: "warn", icon: "🍽️", text: hitDishes.length === 1 ? "עליית מחיר מנה אחת" : `עליית מחיר ב-${hitDishes.length} מנות`, btn: "הצג", fn: () => showAffectedDishesDialog(hitDishes) });
     if (underpriced.length) items.push({ cls: "warn", icon: "🍽️", text: underpriced.length === 1 ? `המחיר של "${underpriced[0].dish.name}" נמוך מהמומלץ` : `${underpriced.length} מנות שהמחיר שלהן נמוך מהמומלץ`, btn: "הצג", fn: () => showUnderpricedDialog(underpriced, rerender) });
     const cloudNow = getCloudStatus();
     const cloudFresh = cloudNow.enabled && cloudNow.lastBackup && daysSince(cloudNow.lastBackup) < 3; // גיבוי טרי בענן מחליף תזכורת לגיבוי ידני
-    if (pantry.length + invoices.length > 0 && !cloudFresh && daysSince(lastExport) >= 7) items.push({ cls: "warn", icon: "💾", text: lastExport ? `לא יוצא גיבוי ${daysSince(lastExport)} ימים` : "עדיין לא יוצא גיבוי", btn: "ייצא", fn: async () => { await downloadExport(); rerender(); } });
+    if (pantry.length + invoices.length > 0 && !cloudFresh && daysSince(lastExport) >= 7) items.push({ cls: "warn", icon: "💾", text: lastExport ? `לא בוצע גיבוי ${daysSince(lastExport)} ימים` : "עדיין לא בוצע גיבוי", btn: "ייצא", fn: async () => { await downloadExport(); rerender(); } });
     if (addonOn("count") && counts.length && daysSince(lastCount) >= 14) items.push({ cls: "warn", icon: "📋", text: `ספירת המלאי האחרונה לפני ${daysSince(lastCount)} ימים`, btn: "לספירה", fn: () => go("inventory") });
     const sts = await computeStatus();
     if (stale()) return;
-    if (sts.agent === "bad") items.unshift({ cls: "danger", icon: "🤖", text: "אין עוזר AI מחובר - אי אפשר לסרוק חשבוניות ומתכונים מתמונה", btn: "חבר", fn: () => openWizardAt(1) });
-    if (addonOn("cloud") && sts.cloud === "bad") items.push({ cls: "warn", icon: "☁️", text: sts.cloudAvailable ? "אין גיבוי בענן - הנתונים שמורים רק בטלפון הזה" : "אין גיבוי בענן (החיבור עדיין לא הוגדר) - ייצא גיבוי ידני", btn: sts.cloudAvailable ? "חבר" : "ייצא", fn: sts.cloudAvailable ? () => openWizardAt(2) : async () => { await downloadExport(); rerender(); } });
+    if (sts.agent === "bad") items.unshift({ cls: "danger", icon: "🤖", text: "עוזר ה-AI אינו מחובר, ולכן לא ניתן לסרוק חשבוניות ומתכונים מתמונה", btn: "חבר", fn: () => openWizardAt(1) });
+    if (addonOn("cloud") && sts.cloud === "bad") items.push({ cls: "warn", icon: "☁️", text: sts.cloudAvailable ? "אין גיבוי בענן. הנתונים שמורים רק בטלפון זה" : "אין גיבוי בענן (החיבור עדיין לא הוגדר) - יש לייצא גיבוי ידני", btn: sts.cloudAvailable ? "חבר" : "ייצא", fn: sts.cloudAvailable ? () => openWizardAt(2) : async () => { await downloadExport(); rerender(); } });
     const cst = getCloudStatus();
     if (addonOn("cloud") && cst.enabled && (cst.state === "conflict" || cst.state === "needs-auth" || cst.state === "error")) {
-        const text = cst.state === "conflict" ? "הענן שונה ממכשיר אחר" : cst.state === "needs-auth" ? "הגיבוי לענן מחכה לאישור שלך" : "הגיבוי לענן נכשל";
+        const text = cst.state === "conflict" ? "בענן קיימת גרסה ממכשיר אחר" : cst.state === "needs-auth" ? "הגיבוי לענן ממתין לאישורך" : "הגיבוי לענן נכשל";
         items.unshift({ cls: "warn", icon: "☁️", text, btn: "טפל", fn: async () => { await resolveCloudIssue(); rerender(); } });
     }
-    if (!pantry.length && !invoices.length) items.push({ cls: "ok", icon: "🧪", text: "רוצה לנסות עם נתוני דוגמה? (חומרי גלם, מתכונים, מנות ומוצר יצרן)", btn: "טען", fn: async () => { await loadDemoData(); toast("נתוני הדוגמה נטענו"); rerender(); } });
+    if (!pantry.length && !invoices.length) items.push({ cls: "ok", icon: "🧪", text: "לנסות עם נתוני דוגמה? (חומרי גלם, מתכונים, מנות ומוצר יצרן)", btn: "טען", fn: async () => { await loadDemoData(); toast("נתוני הדוגמה נטענו"); rerender(); } });
     let orderItems = [];
     try { orderItems = await orderAttnItems(rerender); } catch (e) { /* תזכורות הזמנה הן עזר */ }
     if (!todayOn) items.unshift(...orderItems); // עם סרוויסים, ההזמנות מוצגות בכרטיס היום
@@ -157,7 +157,7 @@ export async function renderHomePage(container) {
                 if (c.missingToday) html += `<div class="muted" style="margin-top:4px;">${escapeHtml("לא הוזנו סועדים להיום.")}</div>`;
                 if (c.prep.length) { html += head("הכנות להיום"); html += c.prep.map((l) => row(escapeHtml(l.name), escapeHtml(q(l)))).join(""); }
             } else {
-                html += `<div class="muted">${escapeHtml("אין תפריט. הוסף פריטים בתפריט של אירוע.")}</div>`;
+                html += `<div class="muted">${escapeHtml("אין תפריט. יש להוסיף פריטים בתפריט של אירוע.")}</div>`;
             }
             if (c.last) {
                 html += head("הסרוויס האחרון");
@@ -174,7 +174,7 @@ export async function renderHomePage(container) {
                     ob.appendChild(r);
                 }
             }
-        } catch (e) { box.innerHTML = `<div class="muted">${escapeHtml("אי אפשר להציג את הכרטיס כרגע.")}</div>`; }
+        } catch (e) { box.innerHTML = `<div class="muted">${escapeHtml("לא ניתן להציג את הכרטיס כרגע.")}</div>`; }
     }
 
     // ---- פעילות אחרונה: חשבוניות ופחת, מהחדש לישן ----

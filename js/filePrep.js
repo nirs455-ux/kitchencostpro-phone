@@ -41,7 +41,7 @@ export async function prepareParts(file, textLabel = "תוכן המסמך", imag
         if (typeof document !== "undefined" && !file.keepRotation) small = await (await import("./imageRotate.js")).uprightImage(small, imageOpts.quality);
         const outBuffer = small === typed ? buffer : await small.arrayBuffer();
         const mime = small === typed ? info.mime : (small.type || "image/jpeg");
-        if (outBuffer.byteLength > MAX_INLINE_BYTES) throw new Error("התמונה גדולה מדי. צלם שוב באיכות נמוכה יותר.");
+        if (outBuffer.byteLength > MAX_INLINE_BYTES) throw new Error("התמונה גדולה מדי. יש לצלם שוב באיכות נמוכה יותר.");
         return { parts: [{ inline_data: { mime_type: mime, data: toBase64(outBuffer) } }], kind: "image", attachment: small };
     }
     if (info.kind === "pdf") {

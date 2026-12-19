@@ -34,7 +34,7 @@ function loadGis() {
             const s = document.createElement("script");
             s.src = GIS_URL; s.async = true;
             s.onload = () => resolve();
-            s.onerror = () => { gisPromise = null; reject(new Error("לא ניתן לטעון את ההתחברות של Google. בדוק חיבור לאינטרנט.")); };
+            s.onerror = () => { gisPromise = null; reject(new Error("לא ניתן לטעון את ההתחברות של Google. יש לבדוק את החיבור לאינטרנט.")); };
             document.head.appendChild(s);
         });
     }

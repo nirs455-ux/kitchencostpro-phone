@@ -111,7 +111,7 @@ function openProductModal(existing, recipes, onSaved, presetRecipeId = null, pan
                 <input type="text" inputmode="decimal" data-pq="${i}" value="${r.qty || ""}" placeholder="יחידות" style="width:80px;">
                 <button type="button" class="remove-row-btn" data-pr="${i}" aria-label="הסר שורה">✕</button></div></div>`);
             row.querySelector("[data-pi]").onclick = () => {
-                if (!packs.length) { toast("עוד אין אריזות. הגדר אותן בדף היצרן, בשורה \"אריזות\"."); return; }
+                if (!packs.length) { toast("עוד אין אריזות. יש להגדיר אותן בדף היצרן, בשורה \"אריזות\"."); return; }
                 openIngredientPicker({
                     title: "בחר אריזה",
                     items: packs.map((x) => ({ key: "k" + x.id, id: x.id, name: x.name, category: x.category, subcategory: "", hint: money(x.price) + " ליחידה" })),
@@ -152,8 +152,8 @@ function openProductSheet(p, recipes, onSaved, pantry = [], e = null, packs = []
         ${row("עלות התוכן (מהמתכון)", money(e.contentCost))}
         ${row("עלות האריזה" + (e.packagingPct ? ` (${e.packagingPct}% מהעלות)` : ""), money(e.packagingCost))}
         ${row("עלות כוללת ליחידה", money(e.totalCost), true)}
-        ${e.sell > 0 ? row("מחיר מכירה לפני מע\"מ", money(e.sell)) + row("רווח ליחידה", `${money(e.profit)} · ${e.profitPct}%`) + row("עלות מתוך המחיר", `${e.costPct}%`) : '<div class="hint">הוסף מחיר מכירה בעריכה כדי לראות רווח.</div>'}
-    </div>` : '<div class="hint">אין עדיין עלות: בחר מתכון עם עלות ומשקל נטו, והוסף אריזה.</div>';
+        ${e.sell > 0 ? row("מחיר מכירה לפני מע\"מ", money(e.sell)) + row("רווח ליחידה", `${money(e.profit)} · ${e.profitPct}%`) + row("עלות מתוך המחיר", `${e.costPct}%`) : '<div class="hint">יש להוסיף מחיר מכירה בעריכה כדי לראות רווח.</div>'}
+    </div>` : '<div class="hint">אין עדיין עלות: יש לבחור מתכון עם עלות ומשקל נטו, ולהוסיף אריזה.</div>';
     const ov = openModal(`
         <h2>${escapeHtml(p.name)}</h2>
         ${econHtml}

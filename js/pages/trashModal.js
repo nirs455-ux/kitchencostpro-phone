@@ -26,7 +26,7 @@ export async function openTrashModal(onChange) {
             if (onChange) await onChange();
         };
         row.querySelector("[data-purge]").onclick = async () => {
-            if (!(await confirmDialog("למחוק את החשבונית סופית? אי אפשר יהיה לשחזר אותה."))) { openTrashModal(onChange); return; }
+            if (!(await confirmDialog("למחוק את החשבונית סופית? לא יהיה ניתן לשחזר אותה."))) { openTrashModal(onChange); return; }
             await purgeInvoice(inv.id);
             toast("נמחקה סופית");
             if (onChange) await onChange();

@@ -22,7 +22,7 @@ export const WASTE_UNITS = {
 
 const round2 = (x) => Math.round(x * 100) / 100;
 
-// row: שורת חומרי גלם; qty: כמות בהזנה; unit: g | kg | ml | l | unit. מחזיר עלות או null אם אי אפשר לחשב.
+// row: שורת חומרי גלם; qty: כמות בהזנה; unit: g | kg | ml | l | unit. מחזיר עלות או null אם לא ניתן לחשב.
 export function pantryWasteCost(row, qty, unit) {
     qty = Number(qty);
     if (!row || !(qty > 0)) return null;

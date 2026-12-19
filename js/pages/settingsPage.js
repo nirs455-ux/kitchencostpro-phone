@@ -62,7 +62,7 @@ export async function renderSettingsPage(container) {
             <div class="set-body" ${setOpen.has("scan") ? "" : "hidden"}>
         <div class="card">
             <div class="card-title">מפתח USDA לערכים תזונתיים ${info("לחיפוש ערכים תזונתיים של חומרי גלם במאגר USDA. המפתח חינמי: נרשמים בכתובת fdc.nal.usda.gov/api-key-signup.html והוא מגיע במייל. בלי מפתח החיפוש עובד אבל מוגבל מאוד. נשמר רק בתוך הטלפון הזה.")}</div>
-            <div class="field" style="margin-top:8px;"><input type="text" id="f-usdakey" value="${usdaKey}" placeholder="הדבק כאן את המפתח"></div>
+            <div class="field" style="margin-top:8px;"><input type="text" id="f-usdakey" value="${usdaKey}" placeholder="יש להדביק כאן את המפתח"></div>
             <button class="btn btn-primary btn-small" id="btn-save-usda">שמירה</button>
         </div>
                 <div class="card">
@@ -121,7 +121,7 @@ export async function renderSettingsPage(container) {
                     <select id="set-qty"><option value="g" ${getQtyMode() === "g" ? "selected" : ""}>גרמים (100)</option><option value="kg" ${getQtyMode() === "kg" ? "selected" : ""}>ק"ג עם נקודה (0.100)</option></select></div>
                 <div class="card"><button class="btn btn-secondary btn-block" id="btn-wizard">🧭 שפה ומטבע</button></div>
                 <div class="card">
-            <div class="card-title">על האפליקציה ${info("גרסת טלפון עצמאית של KitchenCostPro - כל הנתונים נשמרים רק במכשיר הזה, בלי שרת. היא לא מסונכרנת עם הגרסה שבמחשב. השתמש בייצוא וייבוא כדי להעביר נתונים בין השתיים.")}</div>
+            <div class="card-title">על האפליקציה ${info("גרסת טלפון עצמאית של KitchenCostPro - כל הנתונים נשמרים רק במכשיר הזה, בלי שרת. היא לא מסונכרנת עם הגרסה שבמחשב. יש להשתמש בייצוא וייבוא כדי להעביר נתונים בין השתיים.")}</div>
             <div class="hint"><b>גרסה:</b> ${APP_VERSION}</div>
         </div>
             </div>
@@ -148,7 +148,7 @@ export async function renderSettingsPage(container) {
     container.querySelector("#btn-reset").onclick = () => {
         const overlay = openModal(`
             <h2>איפוס מערכת</h2>
-            <p>זה מוחק את כל הנתונים של המסעדה הזו: חומרי גלם, מתכונים, מנות, ספקים, חשבוניות וספירות. ההגדרות והתוספות נשארות. אי אפשר לשחזר. אם הגיבוי בענן פועל, הוא יתעדכן במצב הריק.</p>
+            <p>זה מוחק את כל הנתונים של המסעדה הזו: חומרי גלם, מתכונים, מנות, ספקים, חשבוניות וספירות. ההגדרות והתוספות נשארות. לא ניתן לשחזר. אם הגיבוי בענן פועל, הוא יתעדכן במצב הריק.</p>
             <div class="field"><label>כדי לאשר כתוב: מחק</label><input type="text" id="reset-word" autocomplete="off"></div>
             <div class="modal-actions"><button type="button" class="btn btn-secondary" id="reset-no">ביטול</button><button type="button" class="btn btn-danger" id="reset-yes" disabled>מחק הכול</button></div>`);
         const word = overlay.querySelector("#reset-word"), yes = overlay.querySelector("#reset-yes");
