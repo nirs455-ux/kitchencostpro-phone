@@ -476,13 +476,13 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
             </tbody></table>
             ${r.status === "draft" ? `<div class="hint-warn">העלות חלקית, מחושבת רק מהרכיבים שיש במערכת. יש ללחוץ "ערוך" כדי להוסיף את החסרים.</div>${missing.length ? '<div class="btn-row mgr-only"><button type="button" class="btn btn-accent btn-small" id="d-link">🔗 שיוך מוצרים</button></div>' : ""}`
                 : `<div class="card-row cost-only" style="font-weight:700;margin:8px 0;"><span>עלות מתכון ${(r.price_missing_names || []).length ? "חלקית " : ""}${money(r.total_cost)}</span></div>
-                ${(r.price_missing_names || []).length ? `<div class="hint-warn">ממתין למחיר: ${r.price_missing_names.map(escapeHtml).join(", ")}. הרכיבים האלה עדיין לא נספרים בעלות. מזינים מחיר בחומרי הגלם.</div>` : ""}
-                <div class="hint" style="margin:-4px 0 8px;">${r.final_weight > 0 && !r.is_auto_weight ? `משקל גולמי ${Math.round(r.direct_items.reduce((n, i) => n + (i.unit_count ? 0 : Number(i.quantity_g) || 0), 0))} גרם · <b>משקל סופי ${Math.round(r.final_weight)} גרם</b>. העלות לגרם מחושבת על המשקל הסופי.` : "המשקל הוא סכום הרכיבים הגולמיים. אם יש ירידה בבישול או בסינון, מזינים משקל סופי בעריכת המתכון."}</div>`}
+                ${(r.price_missing_names || []).length ? `<div class="hint-warn">ממתין למחיר: ${r.price_missing_names.map(escapeHtml).join(", ")}. הרכיבים האלה עדיין לא נספרים בעלות. יש להזין מחיר בחומרי הגלם.</div>` : ""}
+                <div class="hint" style="margin:-4px 0 8px;">${r.final_weight > 0 && !r.is_auto_weight ? `משקל גולמי ${Math.round(r.direct_items.reduce((n, i) => n + (i.unit_count ? 0 : Number(i.quantity_g) || 0), 0))} גרם · <b>משקל סופי ${Math.round(r.final_weight)} גרם</b>. העלות לגרם מחושבת על המשקל הסופי.` : "המשקל הוא סכום הרכיבים הגולמיים. אם יש ירידה בבישול או בסינון, יש להוסיף נתון משקל סופי בעריכת המתכון."}</div>`}
             ${r.direct_items.some((i) => !exists(i)) ? `<div class="hint-warn mgr-only">רכיב נמחק. העלות שלו נשארת כפי שהייתה בפעם האחרונה ואינה מתעדכנת. יש לערוך את המתכון ולהחליף אותו.</div>` : ""}
             ${eggNotes.map((e) => `<div class="hint-warn" style="background:var(--brand-soft);color:var(--text);">${escapeHtml(eggSummaryText(e))}</div>`).join("")}
             ${r.method ? `<div class="card-title" style="margin:12px 0 4px;">הוראות הכנה</div><div style="white-space:pre-wrap;font-size:14px;">${escapeHtml(r.method)}</div>` : ""}
             ${r.notes ? `<div class="card-title" style="margin:12px 0 4px;">הערות</div><div style="white-space:pre-wrap;font-size:14px;">${escapeHtml(r.notes)}</div>` : ""}
-            <div class="btn-row"><button type="button" class="btn btn-secondary btn-small" id="d-print-recipe">🖨 הדפס מתכון</button><button type="button" class="btn btn-secondary btn-small" id="d-wa-recipe">💬 שלח בוואטסאפ</button><select id="d-wa-lang" class="btn-small" aria-label="שפה">${SHARE_LANG_LIST.map(([c, , n]) => `<option value="${c}">${n}</option>`).join("")}<option value="__other__">אחר...</option></select><input type="text" id="d-wa-lang-other" class="btn-small" style="display:none;width:9em;" placeholder="שפה" aria-label="שפה"><button type="button" class="btn btn-secondary btn-small" id="d-wa-text">💬 שלח כטקסט</button><button type="button" class="btn btn-secondary btn-small mgr-only" id="d-make-product">🏷 מוצר ומדבקה</button>${r.source_file ? '<button type="button" class="btn btn-accent btn-small" id="d-source">📎 המסמך המקורי</button>' : ""}</div>`;
+            <div class="btn-row"><button type="button" class="btn btn-secondary btn-small" id="d-print-recipe">🖨 הדפסת מתכון</button><button type="button" class="btn btn-secondary btn-small" id="d-wa-recipe">💬 שליחה בוואטסאפ</button><select id="d-wa-lang" class="btn-small" aria-label="שפה">${SHARE_LANG_LIST.map(([c, , n]) => `<option value="${c}">${n}</option>`).join("")}<option value="__other__">אחר...</option></select><input type="text" id="d-wa-lang-other" class="btn-small" style="display:none;width:9em;" placeholder="שפה" aria-label="שפה"><button type="button" class="btn btn-secondary btn-small" id="d-wa-text">💬 שליחה כטקסט</button><button type="button" class="btn btn-secondary btn-small mgr-only" id="d-make-product">🏷 מוצר ומדבקה</button>${r.source_file ? '<button type="button" class="btn btn-accent btn-small" id="d-source">📎 המסמך המקורי</button>' : ""}</div>`;
         } else if (tab === "percent") {
             const pv = pctView();
             body = pv ? `
@@ -496,8 +496,8 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
                 ${pv.rows.map((x) => `<tr style="${x.isBase ? "font-weight:700;" : ""}"><td>${escapeHtml(x.name)}${x.isBase ? " (בסיס)" : ""}</td><td>${fmtPct(x.pct)}%</td><td>${x.grams}</td></tr>`).join("")}
             </tbody></table>
             <div class="card-row" style="margin:8px 0;"><span>סה"כ גולמי</span><b>${fmtPct(pv.totalPct)}% · ${pv.totalGrams} גרם</b></div>
-            ${r.final_weight > 0 && !r.is_auto_weight ? `<div class="hint">משקל סופי אחרי בישול וסינון: <b>${Math.round(r.final_weight)} גרם</b> (ניצולת ${Math.round((r.final_weight / r.items.reduce((n, i) => n + (i.unit_count ? 0 : Number(i.quantity_g) || 0), 0)) * 100)}%). האחוזים כאן הם מהמשקל הגולמי של הרכיבים.</div>` : '<div class="hint">המשקלים כאן הם גולמיים (סכום הרכיבים). אם יש ירידה בבישול או בסינון, מזינים משקל סופי בעריכת המתכון.</div>'}
-            <div class="btn-row"><button type="button" class="btn btn-secondary btn-small" id="p-copy">📋 העתק</button><button type="button" class="btn btn-secondary btn-small" id="p-wa">💬 שלח בוואטסאפ</button><button type="button" class="btn btn-secondary btn-small" id="p-print">🖨 הדפס</button>${langPickerHtml("p")}</div>`
+            ${r.final_weight > 0 && !r.is_auto_weight ? `<div class="hint">משקל סופי אחרי בישול וסינון: <b>${Math.round(r.final_weight)} גרם</b> (ניצולת ${Math.round((r.final_weight / r.items.reduce((n, i) => n + (i.unit_count ? 0 : Number(i.quantity_g) || 0), 0)) * 100)}%). האחוזים כאן הם מהמשקל הגולמי של הרכיבים.</div>` : '<div class="hint">המשקלים כאן הם גולמיים (סכום הרכיבים). אם יש ירידה בבישול או בסינון, יש להוסיף נתון משקל סופי בעריכת המתכון.</div>'}
+            <div class="btn-row"><button type="button" class="btn btn-secondary btn-small" id="p-copy">📋 העתק</button><button type="button" class="btn btn-secondary btn-small" id="p-wa">💬 שליחה בוואטסאפ</button><button type="button" class="btn btn-secondary btn-small" id="p-print">🖨 הדפס</button>${langPickerHtml("p")}</div>`
             : '<div class="hint-warn">אין רכיבים עם כמות.</div>';
         } else if (tab === "nutri") {
             const fin = r.final_weight > 0 && !r.is_auto_weight ? r.final_weight : 0;
@@ -546,7 +546,7 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
                 <div class="field"><label>יחידה</label><select id="cv-unit">${CONV_UNITS.map((k) => `<option value="${k}" ${k === conv.unit ? "selected" : ""}>${UNITS.find((u) => u.key === k).label}</option>`).join("")}</select></div></div>
                 ${cv.res ? `<div class="hint"><b>= ${fmtQty(cv.res.grams)}</b>${cv.res.note ? `<br>${escapeHtml(cv.res.note)}` : ""}</div>${gen.mode === "have" && genIngs().some((x) => x.idx === cv.sel.idx) ? '<button type="button" class="btn btn-secondary btn-small" id="cv-use">השתמש ב"כמות זמינה"</button>' : ""}` : ""}
                 ${one ? `<div class="form-row" style="margin-top:8px;"><div class="field"><label>כמה גרם יש ב${escapeHtml(uLabel)} אחת של ${escapeHtml(cv.name)}?</label><input type="text" inputmode="decimal" id="cv-setg" placeholder="${+one.grams.toFixed(1)}"></div></div>
-                <button type="button" class="btn btn-secondary btn-small mgr-only" id="cv-save">💾 זכור למוצר הזה</button>` : ""}
+                <button type="button" class="btn btn-secondary btn-small mgr-only" id="cv-save">💾 שמירה למוצר זה</button>` : ""}
             </details>`;
             })()}
             ${sc ? `
@@ -557,7 +557,7 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
             ${sc.eggs.map((e) => `<div class="hint-warn" style="background:var(--brand-soft);color:var(--text);">${escapeHtml(eggSummaryText(e))}</div>`).join("")}
             <div class="btn-row">
                 <button type="button" class="btn btn-secondary btn-small" id="g-copy">📋 העתק</button>
-                <button type="button" class="btn btn-secondary btn-small" id="g-wa">💬 שלח בוואטסאפ</button>
+                <button type="button" class="btn btn-secondary btn-small" id="g-wa">💬 שליחה בוואטסאפ</button>
                 <button type="button" class="btn btn-secondary btn-small" id="g-print">🖨 הדפס</button>
                 ${langPickerHtml("g")}
             </div>` : '<div class="hint-warn">יש להזין מקדם או משקל גדולים מ-0.</div>'}`;
@@ -567,7 +567,7 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
             <div class="card" style="white-space:pre-wrap;font-size:14px;line-height:1.6;">${escapeHtml(labelText)}</div>
             <div class="card-title" style="margin:10px 0 4px;">אלרגנים לפי רכיב ${info("כאן מאשרים או מתקנים אילו אלרגנים יש בכל רכיב. השינוי נשמר במוצר ומשפיע על כל המתכונים שמשתמשים בו. ההצעה האוטומטית לפי שם המוצר היא רק עזר.")}</div>
             ${allergenRows().map((x) => `<div class="card-row" style="padding:6px 0;border-bottom:1px solid var(--border,#0001);"><span><b>${escapeHtml(x.name)}</b><br><span class="muted">${x.text}</span></span><button type="button" class="btn btn-secondary btn-small mgr-only" data-al-edit="${x.id}">ערוך</button></div>`).join("")}
-            <div class="checkbox-field" style="margin:10px 0 8px;"><input type="checkbox" id="d-pct" ${showPercent ? "checked" : ""}><label for="d-pct">הצג אחוזים</label></div>
+            <div class="checkbox-field" style="margin:10px 0 8px;"><input type="checkbox" id="d-pct" ${showPercent ? "checked" : ""}><label for="d-pct">הצגת אחוזים</label></div>
             <div class="btn-row">
                 <button type="button" class="btn btn-secondary btn-small" id="d-copy">📋 העתק</button>
                 <button type="button" class="btn btn-secondary btn-small" id="d-share">📤 שתף</button>
@@ -806,7 +806,7 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
         if (dCopy) dCopy.onclick = async () => { try { await navigator.clipboard.writeText(labelText); toast("הועתק"); } catch (e) { toast("ההעתקה נכשלה"); } };
         const dShare = overlay.querySelector("#d-share");
         if (dShare) dShare.onclick = async () => {
-            try { if (navigator.share) await navigator.share({ title: r.name, text: labelText }); else toast("השיתוף לא נתמך בדפדפן הזה - השתמש בהעתק"); } catch (e) { /* בוטל */ }
+            try { if (navigator.share) await navigator.share({ title: r.name, text: labelText }); else toast("השיתוף לא נתמך בדפדפן זה. יש להשתמש בהעתקה"); } catch (e) { /* בוטל */ }
         };
         const dPrint = overlay.querySelector("#d-print");
         if (dPrint) dPrint.onclick = () => printLabel(r.name, labelText);
