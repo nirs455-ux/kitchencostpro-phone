@@ -164,7 +164,7 @@ export async function renderRecipesPage(container) {
     if (shareCat) shareCat.onclick = () => {
         const cats = orderCategories(recipes.filter((r) => r.status !== "draft").map((r) => r.category));
         if (!cats.length) { toast("אין מתכונים מוכנים לשיתוף"); return; }
-        const ov = openModal(`<h2>שיתוף קטגוריה בוואטסאפ</h2><div class="hint" style="margin-bottom:8px;">נשלחים כל המתכונים המוכנים בקטגוריה, בלי עלויות.</div>
+        const ov = openModal(`<h2>שיתוף קטגוריה בוואטסאפ</h2><div class="hint" style="margin-bottom:8px;">נשלחים כל המתכונים המוכנים בקטגוריה, ללא עלויות.</div>
             <div class="pk-chips" style="flex-wrap:wrap;">${cats.map((c) => `<button type="button" class="chip" data-sc="${escapeHtml(c)}">${escapeHtml(c)} (${recipes.filter((r) => r.status !== "draft" && r.category === c).length})</button>`).join("")}</div>
             <div class="btn-row" style="margin-top:10px;">${langPickerHtml("sc")}</div>
             <div class="modal-actions"><button type="button" class="btn btn-secondary" id="sc-close">סגור</button></div>`);
@@ -259,7 +259,7 @@ function renderRecipeRow(r, container) {
 }
 
 // ---------- פרטי מתכון: רכיבים, עלות, הוראות, מסמך מקורי, ורשימת רכיבים לתווית ----------
-// הדפסת מתכון מלא: רכיבים וכמויות (בלי עלויות) והוראות הכנה
+// הדפסת מתכון מלא: רכיבים וכמויות (ללא עלויות) והוראות הכנה
 function printRecipe(r, lines, totalG) {
     const w = window.open("", "_blank");
     if (!w) { toast("הדפדפן חסם את חלון ההדפסה"); return; }
@@ -333,7 +333,7 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
     let lastDrawnTab = null; // כדי לשמור את מיקום הגלילה כשמציירים מחדש באותה לשונית
     let scaleGrams = null; // כמות בסיס מבוקשת (להגדלה)
     let gen = { mode: "factor", value: 2, round: true, ingIdx: 0 }; // מחולל: הגדלה/הקטנה (mode: factor | weight | ingredient)
-    // התאמת כמויות עובדת גם בטיוטה: רכיבים שעוד לא במערכת נכנסים לפי מה שכתוב במסמך. משקל ונפח בגרמים, כל יחידה אחרת נשארת כמו שהיא. כלי לטבח: כמויות בלבד, בלי עלויות.
+    // התאמת כמויות עובדת גם בטיוטה: רכיבים שעוד לא במערכת נכנסים לפי מה שכתוב במסמך. משקל ונפח בגרמים, כל יחידה אחרת נשארת כמו שהיא. כלי לטבח: כמויות בלבד, ללא עלויות.
     const genItems = r.items.concat(missing.map((m) => {
         const q = Number(m.quantity) > 0 ? Number(m.quantity) : 0;
         const weighed = q > 0 && ["g", "kg", "ml", "l"].includes(m.unit);
@@ -901,7 +901,7 @@ function askMissingIngredients(todo, srcBlob = null, readInfo = {}) {
         const shut = () => { ov.remove(); layerClosed(); };
         const srcUrl = srcBlob && String(srcBlob.type || "").startsWith("image/") ? URL.createObjectURL(srcBlob) : "";
         ov.innerHTML = `<div class="pk-top"><div class="pk-title">רכיבים שלא נמצאו בחומרי הגלם</div></div>
-            <div style="padding:0 16px;overflow:auto;flex:1;"><div class="hint" style="margin-bottom:8px;">יש לבדוק את הקטגוריה והיחידה, ולהוסיף מחיר אם הוא ידוע. בלי מחיר הרכיב נכנס למתכון ומסומן ממתין למחיר.</div>
+            <div style="padding:0 16px;overflow:auto;flex:1;"><div class="hint" style="margin-bottom:8px;">יש לבדוק את הקטגוריה והיחידה, ולהוסיף מחיר אם הוא ידוע. ללא מחיר הרכיב נכנס למתכון ומסומן ממתין למחיר.</div>
             ${srcUrl ? `<div class="hint" style="margin:0 0 4px;">המסמך המקורי, לבדיקת השמות. לחיצה מגדילה.</div><img id="mi-src" src="${srcUrl}" alt="" style="width:100%;max-height:26vh;object-fit:contain;border:1px solid var(--border,#0003);border-radius:8px;margin-bottom:8px;cursor:zoom-in;">` : ""}
             ${readInfo.transcript ? `<details style="margin:0 0 8px;"><summary class="hint">הטקסט שנקרא מהתמונה</summary><div class="hint" style="white-space:pre-wrap;">${escapeHtml(readInfo.transcript)}</div></details>` : ""}${readInfo.model ? `<div class="hint" style="margin:0 0 8px;">נקרא על ידי ${escapeHtml(readInfo.model)}</div>` : ""}
             ${groups.map((g) => { const x = g[0], i = todo.indexOf(x); return `<div class="card" style="margin:0 0 8px;" data-i="${i}">
@@ -967,7 +967,7 @@ async function openRecipeModal(existing, container, draft = null) {
 
     const overlay = openModal(`
         <div class="pg-top"><button type="button" class="pg-back" id="btn-cancel" aria-label="חזרה">→</button>
-            <div class="pg-title">${isEdit ? (existing.status === "draft" ? "עריכת מתכון, טיוטה" : "עריכת מתכון") : draft && draft.manual ? "מתכון חדש למוצר מעובד" : draft ? "מתכון חדש (מסריקה, בדוק לפני שמירה)" : "מתכון חדש"}</div></div>
+            <div class="pg-title">${isEdit ? (existing.status === "draft" ? "עריכת מתכון, טיוטה" : "עריכת מתכון") : draft && draft.manual ? "מתכון חדש למוצר מעובד" : draft ? "מתכון חדש (מסריקה, יש לבדוק לפני שמירה)" : "מתכון חדש"}</div></div>
         <div class="pg-body">
             ${draft && draft.manual ? '<div class="hint-warn">יש להוסיף את הכמויות (למשל שום ושמן), ומשקל סופי אחרי הטיגון אם יש ירידה. אחרי השמירה אפשר להחליף את המוצר במתכון הזה.</div>' : draft ? scanNoticeHtml(draft) : ""}
             <div class="field"><label>שם המתכון</label><input type="text" id="f-name" value="${src ? escapeHtml(src.name) : ""}"></div>
@@ -982,18 +982,18 @@ async function openRecipeModal(existing, container, draft = null) {
             </div>
             <div class="pg-sec">מרכיבים</div>
             <div id="ingredients-box"></div>
-            <button type="button" class="pg-add" id="btn-add-row">＋ הוסף מרכיב</button>
+            <button type="button" class="pg-add" id="btn-add-row">＋ הוספת מרכיב</button>
             <details class="pg-more"><summary>הוראות הכנה</summary><textarea id="f-method" rows="5" style="width:100%;">${src && src.method ? escapeHtml(src.method) : ""}</textarea></details>
             <details class="pg-more"><summary>הערות</summary><textarea id="f-notes" rows="3" style="width:100%;" placeholder="חיי מדף, ציוד, דגשי הגשה. לא משפיע על העלות">${existing && existing.notes ? escapeHtml(existing.notes) : ""}</textarea></details>
             <div class="card-pg" style="margin-top:10px;">
-                <div class="field" style="margin:0;"><label>${isGramMode() ? "משקל סופי אחרי בישול וסינון (גרם, לא חובה)" : 'משקל סופי אחרי בישול וסינון (ק"ג, לא חובה)'} ${info('ריק = סכום הרכיבים הגולמיים. אם המתכון מתבשל, מתמצה או מסונן והמשקל יורד (למשל מ-0.733 ל-0.550), כתוב כאן את המשקל שיוצא בפועל. העלות לגרם והעלות לק"ג יחושבו על המשקל הסופי, כך שהם מדויקים.')}</label>
+                <div class="field" style="margin:0;"><label>${isGramMode() ? "משקל סופי אחרי בישול וסינון (גרם, לא חובה)" : 'משקל סופי אחרי בישול וסינון (ק"ג, לא חובה)'} ${info('ריק = סכום הרכיבים הגולמיים. אם המתכון מתבשל, מתמצה או מסונן והמשקל יורד (למשל מ-0.733 ל-0.550), יש להוסיף נתון משקל סופי. העלות לגרם והעלות לק"ג יחושבו על המשקל הסופי, כך שהם מדויקים.')}</label>
                     <input type="text" inputmode="decimal" id="f-manual-weight" value="${existing && !existing.is_auto_weight ? gramsToKgText(existing.final_weight) : ""}" placeholder="${isGramMode() ? "למשל 550" : "למשל 0.550"}">
                     <div class="hint" id="f-weight-echo"></div></div>
             </div>
             ${(existing && existing.source_file) || (draft && draft.source_file) ? '<div class="hint">📎 המסמך המקורי יישמר עם המתכון.</div>' : ""}
             <div class="hint" id="egg-note"></div>
             <div class="hint" id="partial-note" style="display:none;color:var(--danger);">העלות חלקית, יש רכיבים שלא במערכת.</div>
-            <button type="button" class="btn btn-secondary" id="btn-add-missing" style="display:none;margin:6px 0;">➕ הוסף את כל החסרים לחומרי הגלם (בלי מחיר)</button>
+            <button type="button" class="btn btn-secondary" id="btn-add-missing" style="display:none;margin:6px 0;">➕ הוספת כל החסרים לחומרי הגלם (ללא מחיר)</button>
             <div class="error-msg"></div>
         </div>
         <div class="pg-foot"><div class="pg-sum"><span>עלות מתכון</span><b id="total-cost-display">${cur()}0.00</b></div>
@@ -1034,7 +1034,7 @@ async function openRecipeModal(existing, container, draft = null) {
                         ${selectOptions(prefill ? (prefill.sub_recipe_id != null ? "r" + prefill.sub_recipe_id : prefill.pantry_item_id) : null)}
                     </select>
                     <input type="text" inputmode="decimal" id="ing-qty-${id}" placeholder="${isGramMode() ? "גרם" : 'ק"ג'}" style="width:80px;" value="${prefill && prefill.pct_mode ? countToText(prefill.pct) : prefill && prefill.est_mode ? countToText(prefill.est_n) : prefill && prefill.quantity_g != null ? (prefill.unit_count ? countToText(prefill.quantity_g) : prefill.egg_unit === "unit" ? countToText(eggCountOf(prefill)) : gramsToKgText(prefill.quantity_g)) : (um && gramsFromOriginal(um, null) != null ? gramsToKgText(gramsFromOriginal(um, null)) : "")}">
-                    <button type="button" class="remove-row-btn" data-remove="${id}" aria-label="הסר שורה">✕</button>
+                    <button type="button" class="remove-row-btn" data-remove="${id}" aria-label="הסרת שורה">✕</button>
                 </div>
                 ${um ? "" : `<select id="ing-mode-${id}" style="width:auto;font-size:12px;padding:2px 6px;margin:2px 0;">${modeOptionsHtml((prefill && (prefill.pct_mode || prefill.est_mode)) || "", (sources.find((x) => String(x.id) === String(prefill && prefill.pantry_item_id)) || {}).item)}</select><input type="text" inputmode="decimal" id="ing-pw-${id}" placeholder="גרם ליחידה" style="display:none;width:100px;font-size:12px;margin:2px 4px;">`}
                 <div class="line-total" id="ing-line-${id}"></div>
@@ -1049,7 +1049,7 @@ async function openRecipeModal(existing, container, draft = null) {
                     </div>
                     <div class="hint" id="ing-egg-hint-${id}"></div>
                 </div>
-                ${um ? `<button type="button" class="btn btn-secondary btn-small" id="ing-qa-btn-${id}" style="margin-top:6px;">${um.manual ? "➕ הוסף לחומרי הגלם, מחיר לא חובה" : `➕ הוסף "${escapeHtml(um.name)}" לחומרי הגלם`}</button>
+                ${um ? `<button type="button" class="btn btn-secondary btn-small" id="ing-qa-btn-${id}" style="margin-top:6px;">${um.manual ? "➕ הוספה לחומרי הגלם (מחיר לא חובה)" : `➕ הוסף "${escapeHtml(um.name)}" לחומרי הגלם`}</button>
                 <div id="ing-qa-${id}" style="display:none;background:var(--accent-soft);color:var(--text);border-radius:8px;padding:8px;margin-top:6px;">
                     <div class="form-row">
                         <div class="field"><label>קטגוריה</label><select id="qa-cat-${id}">${Object.keys(CATEGORY_GROUPS).map((c) => `<option value="${c}"${c === guessCategory(um.name) ? " selected" : ""}>${c}</option>`).join("")}</select></div>
