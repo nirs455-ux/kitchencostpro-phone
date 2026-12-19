@@ -56,7 +56,7 @@ export async function renderSuppliersPage(container) {
 
     container.innerHTML = `
         <div class="sup-actions">
-            ${addonOn("scan") ? '<button class="btn btn-primary btn-big" id="btn-scan">📷 סרוק חשבונית</button>' : ""}
+            ${addonOn("scan") ? '<button class="btn btn-primary btn-big" id="btn-scan">📷 סריקת חשבונית</button>' : ""}
             <button class="btn ${addonOn("scan") ? "btn-secondary" : "btn-primary"} btn-big" id="btn-add-invoice">+ ${addonOn("scan") ? "ידנית" : "חשבונית"}</button>
         </div>
         <div class="attn" id="attn"></div>
@@ -106,7 +106,7 @@ export async function renderSuppliersPage(container) {
                 ${supplierName ? `<button type="button" class="chip active" id="flt-sup">${escapeHtml(supplierName)} ✕</button>` : ""}
                 ${trashCount ? `<button type="button" class="chip" id="btn-trash">🗑 ארכיון (${trashCount})</button>` : ""}
             </div>
-            ${uiFilter.mode === "owed" && owed.count ? `<div class="card-row" style="margin:4px 2px 8px;"><span>${owed.count} קבלות · ${money(owed.total)}</span><button type="button" class="btn btn-secondary btn-small" id="btn-reimb-all">סמן הכול כהוחזר</button></div>` : ""}
+            ${uiFilter.mode === "owed" && owed.count ? `<div class="card-row" style="margin:4px 2px 8px;"><span>${owed.count} קבלות · ${money(owed.total)}</span><button type="button" class="btn btn-secondary btn-small" id="btn-reimb-all">סימון הכול כהוחזר</button></div>` : ""}
             <div id="inv-groups"></div>
         `;
         { const gl = body.querySelector("#inv-groups"); attachBulk({ host: gl, listEl: gl, rowSel: ".px-row", idOf: (r) => r.dataset.bid ?? null, nameOf: (r) => (r.querySelector(".px-name") || {}).textContent, noun: "חשבוניות", verb: "העבר לארכיון", done: "הועברו לארכיון", remove: async (ids) => { for (const id of ids) await deleteInvoice(Number(id)); }, refresh: rerender }); }
@@ -148,7 +148,7 @@ export async function renderSuppliersPage(container) {
         const box = body.querySelector("#inv-groups");
         const list = filteredInvoices();
         if (!list.length) {
-            box.innerHTML = `<div class="empty-state">${invoices.length ? "לא נמצאו חשבוניות תואמות." : "אין עדיין חשבוניות.<br>לחץ על \"סרוק חשבונית\" כדי להתחיל."}</div>`;
+            box.innerHTML = `<div class="empty-state">${invoices.length ? "לא נמצאו חשבוניות תואמות." : "אין עדיין חשבוניות.<br>לחץ על \"סריקת חשבונית\" כדי להתחיל."}</div>`;
             return;
         }
         // כל ספק הוא קבוצה אחת עם כל החשבוניות שלו (החדשה ראשונה); הקבוצות לפי שם הספק
@@ -194,7 +194,7 @@ export async function renderSuppliersPage(container) {
                 <span>${inv.document_type === "credit" ? '<span class="tag tag-danger">זיכוי</span>' : ""}${inv.petty_cash ? `<span class="petty-tag ${inv.reimbursed ? "paid" : "owed"}">קופה קטנה · ${inv.reimbursed ? "הוחזר" : "ממתין להחזר"}</span>` : ""}</span></div>
             <table class="simple">
                 <thead><tr><th>מוצר</th><th>כמות</th><th>סה"כ</th></tr></thead>
-                <tbody>${inv.items.map((it, i) => `<tr><td>${escapeHtml(it.product_name)}${links.has(i) ? ` ${promoBadge()}${promoDetails(links.get(i))}` : ""}</td><td>${+Number(it.quantity).toFixed(3)}</td><td>${it.no_price ? "בלי מחיר" : money(it.line_total ?? it.quantity * it.unit_price)}${it.printed_total > 0 && Math.abs(it.printed_total - (it.line_total ?? it.quantity * it.unit_price)) > 0.05 ? `<div class="hint">מודפס בחשבונית: ${money(it.printed_total)}</div>` : ""}</td></tr>`).join("")}</tbody>
+                <tbody>${inv.items.map((it, i) => `<tr><td>${escapeHtml(it.product_name)}${links.has(i) ? ` ${promoBadge()}${promoDetails(links.get(i))}` : ""}</td><td>${+Number(it.quantity).toFixed(3)}</td><td>${it.no_price ? "ללא מחיר" : money(it.line_total ?? it.quantity * it.unit_price)}${it.printed_total > 0 && Math.abs(it.printed_total - (it.line_total ?? it.quantity * it.unit_price)) > 0.05 ? `<div class="hint">מודפס בחשבונית: ${money(it.printed_total)}</div>` : ""}</td></tr>`).join("")}</tbody>
             </table>
             ${vatLines(inv.vat).length ? `<div style="margin:10px 0;">${vatLines(inv.vat).map(([label, v]) => `<div class="card-row"><span>${escapeHtml(label)}</span><span>${money(v)}</span></div>`).join("")}</div>` : `<div class="card-row" style="font-weight:700;margin:10px 0;"><span>סה"כ</span><span>${money(inv.total_amount)}</span></div>`}
             ${depositTotal(inv.items) ? `<div class="card-row"><span>מזה פיקדון (חלק מעלות הקנייה)</span><span>${money(depositTotal(inv.items))}</span></div>` : ""}
@@ -292,7 +292,7 @@ export async function renderSuppliersPage(container) {
                     ${kegs.get(s.id) ? `<div class="card-row"><span>חביות אצלך</span><b>${kegs.get(s.id).count} · ${money(kegs.get(s.id).value)}</b></div><button type="button" class="btn btn-secondary btn-block" id="s-keg" style="margin-bottom:8px;">↩ החזרתי חביות</button>` : ""}
                     <div class="modal-actions" style="flex-wrap:wrap;">
                         <button type="button" class="btn btn-primary" id="s-order">📦 הזמנות</button>
-                        <button type="button" class="btn btn-secondary" id="s-show">הצג חשבוניות</button>
+                        <button type="button" class="btn btn-secondary" id="s-show">הצגת חשבוניות</button>
                         ${suppliers.length > 1 ? '<button type="button" class="btn btn-secondary" id="s-merge">אחד עם ספק אחר</button>' : ""}
                         <button type="button" class="btn btn-danger" id="s-del">מחק ספק</button>
                     </div>
@@ -407,7 +407,7 @@ function openInvoiceModal(existing, suppliers, pantryItems, container) {
                 ${suppliers.map((s) => `<option value="${s.id}" ${existing && existing.supplier_id === s.id ? "selected" : ""}>${escapeHtml(s.name)}</option>`).join("")}
             </select>
             <div class="btn-row" style="margin-top:6px;">
-                <button type="button" class="btn btn-secondary btn-small" id="f-sup-rename">✎ ערוך שם</button>
+                <button type="button" class="btn btn-secondary btn-small" id="f-sup-rename">✎ עריכת שם</button>
                 <button type="button" class="btn btn-secondary btn-small" id="f-sup-new">+ ספק חדש</button>
             </div>
             <div id="f-sup-edit" style="display:none;margin-top:6px;">
@@ -441,17 +441,17 @@ function openInvoiceModal(existing, suppliers, pantryItems, container) {
         </div>
         <datalist id="inv-pantry-names">${[...pantryItems].map((p) => `<option value="${escapeHtml(p.name)}"></option>`).join("")}</datalist>
         <div id="repeat-box" class="card" style="display:none;">
-            <div class="card-title" style="font-size:13px;">הזמנה קבועה ${info("מעתיק את השורות מחשבונית קודמת של הספק, ואתה משנה רק מה שהשתנה.")}</div>
+            <div class="card-title" style="font-size:13px;">הזמנה קבועה ${info("השורות מועתקות מחשבונית קודמת של הספק. יש לשנות רק מה שהשתנה.")}</div>
             <div class="form-row"><div class="field"><select id="repeat-sel"></select></div>
                 <button type="button" class="btn btn-accent btn-small" id="btn-repeat">העתק</button></div>
         </div>
         <div id="items-box"></div>
-        <button type="button" class="btn btn-secondary btn-small" id="btn-add-row">+ הוסף שורה</button>
+        <button type="button" class="btn btn-secondary btn-small" id="btn-add-row">+ הוספת שורה</button>
         <div class="card-row" style="font-weight:700;margin-top:10px;"><span>סה"כ:</span><span id="total-display">${cur()}0.00</span></div>
         <div class="field" style="margin-top:10px;">
             <label>תמונת החשבונית</label>
             <div class="btn-row">
-                <button type="button" class="btn btn-accent btn-small" id="btn-img-pick">🖼 הוסף תמונה</button>
+                <button type="button" class="btn btn-accent btn-small" id="btn-img-pick">🖼 הוספת תמונה</button>
                 <button type="button" class="btn btn-secondary btn-small" id="btn-img-view" style="display:none;">🖼 הצג</button>
                 <button type="button" class="btn btn-danger btn-small" id="btn-img-remove" style="display:none;">הסר</button>
             </div>
@@ -478,7 +478,7 @@ function openInvoiceModal(existing, suppliers, pantryItems, container) {
                 <div class="field" id="inv-pantry-wrap-${id}" style="display:none;">
                     <select id="inv-pantry-${id}">
                         <option value="">ללא שיוך לחומרי הגלם</option>
-                        <option value="__new__">➕ מוצר חדש - הוסף לחומרי הגלם</option>
+                        <option value="__new__">➕ מוצר חדש - הוספה לחומרי הגלם</option>
                         ${[...pantryItems].sort((a, b) => a.name.localeCompare(b.name, "he")).map((p) => `<option value="${p.id}" ${prefill && prefill.pantry_item_id === p.id ? "selected" : ""}>${escapeHtml(p.name)}</option>`).join("")}
                     </select>
                 </div>
@@ -631,7 +631,7 @@ function openInvoiceModal(existing, suppliers, pantryItems, container) {
             } else if (pantrySel.value === "__new__") {
                 linkEl.innerHTML = `➕ מוצר חדש יתווסף לחומרי הגלם · <a href="#" data-change>שנה</a>`;
             } else if (name) {
-                linkEl.innerHTML = `לא נמצא בחומרי הגלם · <a href="#" data-new>➕ הוסף כמוצר חדש</a> · <a href="#" data-change>קשר למוצר קיים</a>`;
+                linkEl.innerHTML = `לא נמצא בחומרי הגלם · <a href="#" data-new>➕ הוספה כמוצר חדש</a> · <a href="#" data-change>קשר למוצר קיים</a>`;
             } else {
                 linkEl.innerHTML = "";
             }
@@ -698,7 +698,7 @@ function openInvoiceModal(existing, suppliers, pantryItems, container) {
         });
         for (const it of inv.items) addRow({ ...it, pantry_item_id: it.pantry_item_id });
         recalc();
-        toast(`הועתקו ${inv.items.length} שורות - עדכן כמויות ומחירים ושמור`);
+        toast(`הועתקו ${inv.items.length} שורות - יש לעדכן כמויות ומחירים ולשמור`);
     };
     loadRepeatOptions();
 
@@ -795,10 +795,10 @@ function openInvoiceModal(existing, suppliers, pantryItems, container) {
             const line_total = overlay.querySelector(`#inv-line-${id}`).value;
             const sel = overlay.querySelector(`#inv-pantry-${id}`).value;
             if (!(product_name && quantity)) {
-                if (product_name || quantity || unit_price || line_total) return showErr(`שורה לא מלאה: ${product_name || "(ללא שם)"} - מלא שם וכמות, או הסר את השורה`);
+                if (product_name || quantity || unit_price || line_total) return showErr(`שורה לא מלאה: ${product_name || "(ללא שם)"} - יש למלא שם וכמות, או להסיר את השורה`);
                 continue;
             }
-            const noPrice = !unit_price && !line_total; // בלי מחיר: נשמרת כך, ואפשר להשלים אחר כך
+            const noPrice = !unit_price && !line_total; // ללא מחיר: נשמרת כך, ואפשר להשלים אחר כך
             const item = { product_name, quantity, unit_price, line_total, pantry_item_id: sel === "__new__" ? null : sel || null, stock_factor: row.dataset.stockFactor || null, ...(noPrice ? { no_price: true } : {}), ...(row.dataset.deposit ? { deposit: row.dataset.deposit } : {}), ...(row.dataset.depositReturn ? { deposit_return: true } : {}), ...(row.dataset.fee ? { fee: true } : {}), ...(row.dataset.promo ? { promo: true } : {}), ...(row.dataset.printed ? { printed_total: row.dataset.printed } : {}) };
 
             // סוג יחידה, גודל אריזה וארגז -> stock_factor (יחידות חומרי גלם ביחידה אחת של השורה)
@@ -830,7 +830,7 @@ function openInvoiceModal(existing, suppliers, pantryItems, container) {
                 if (unitAmount !== "" && !(parseFloat(unitAmount) > 0)) return showErr(`'${product_name}': משקל ליחידה לא תקין`);
                 if (Number.isFinite(pantryPrice) && pantryPrice > 2000) sanity.push(`'${product_name}': המחיר בחומרי הגלם יהיה ${cur()}${pantryPrice.toFixed(2)} ל${unitType === "unit" ? "יחידה" : unitType === "liter" ? "ליטר" : 'ק"ג'}`);
                 const key = product_name.trim().toLowerCase();
-                if (pantryItems.some((p) => p.name.trim().toLowerCase() === key)) return showErr(`'${product_name}' כבר קיים בחומרי הגלם - בחר אותו מהרשימה במקום ליצור חדש`);
+                if (pantryItems.some((p) => p.name.trim().toLowerCase() === key)) return showErr(`'${product_name}' כבר קיים בחומרי הגלם - יש לבחור אותו מהרשימה במקום ליצור חדש`);
                 if (newProducts.some((np) => np.item.product_name.trim().toLowerCase() === key)) return showErr(`'${product_name}' מופיע פעמיים כמוצר חדש`);
                 if (!(q > 0) || Number.isNaN(pantryPrice)) return showErr("כמות/מחיר לא תקינים");
                 newProducts.push({ item, category, unitType, unitAmount, price: pantryPrice });

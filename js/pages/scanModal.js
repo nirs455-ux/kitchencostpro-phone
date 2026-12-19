@@ -70,7 +70,7 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
             ${supplierAware ? `
             <div class="field">
                 <label>ספק ${info("בחירת ספק תשמור זאת גם כחשבונית בדף הספקים, ותעדכן את הקניות בדף המלאי. בלי בחירה - רק המחיר בחומרי הגלם יתעדכן.")}</label>
-                <div class="hint-warn" id="scan-sup-unknown" style="display:none;">לא זוהה ספק, בחר או הוסף</div>
+                <div class="hint-warn" id="scan-sup-unknown" style="display:none;">לא זוהה ספק. יש לבחור או להוסיף ידנית.</div>
                 <select id="scan-supplier">
                     <option value="">ללא שיוך לחשבונית (רק עדכון חומרי גלם)</option>
                     ${suppliers.map((s) => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join("")}
@@ -94,7 +94,7 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
             <div class="error-msg" id="scan-apply-error"></div>
             <div class="modal-actions">
                 <button class="btn btn-secondary" id="btn-cancel">ביטול</button>
-                <button class="btn btn-primary" id="btn-apply">אשר ושמור</button>
+                <button class="btn btn-primary" id="btn-apply">אישור ושמירה</button>
             </div>
         </div>
         <div class="modal-actions" id="scan-cancel-only">
@@ -219,7 +219,7 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
                 loading.textContent = `השרת עמוס, מנסה שוב (${n}/${total})...`;
             });
             scannedItems = data.items || [];
-            if (!scannedItems.length) throw new Error(data.skipped_lines ? "לא נקראו שורות תקינות מהחשבונית. יש לנסות לצלם שוב (ישר, באור טוב, כל העמוד בתמונה) או הוסף ידנית." : "לא זוהו מוצרים בחשבונית. יש לנסות לצלם שוב (ישר, באור טוב) או הוסף ידנית.");
+            if (!scannedItems.length) throw new Error(data.skipped_lines ? "לא נקראו שורות תקינות מהחשבונית. יש לנסות לצלם שוב (ישר, באור טוב, כל העמוד בתמונה) או להוסיף ידנית." : "לא זוהו מוצרים בחשבונית. יש לנסות לצלם שוב (ישר, באור טוב) או להוסיף ידנית.");
             scannedSkipped = data.skipped_lines || 0;
             scannedUnplaced = data.unplaced || [];
             scannedPageInfo = data.page_info || null;
@@ -237,7 +237,7 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
             scannedNumber = data.invoice_number || null;
             scannedAttachment = data.attachment || null;
             showThumb();
-            if (data.partial) toast("הקובץ ישן - הקריאה עשויה להיות חלקית, בדוק את השורות");
+            if (data.partial) toast("הקובץ ישן - הקריאה עשויה להיות חלקית, יש לבדוק את השורות");
             if (supplierAware) {
                 if (data.invoice_date) overlay.querySelector("#scan-date").value = data.invoice_date;
                 if (data.supplier_name) {
@@ -283,7 +283,7 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
             el.style.display = "block";
             // התמונה כבר נבחרה - מאפשרים ניסיון חוזר בלחיצה אחת, בלי לצלם מחדש
             if (err.queueable && !overlay.querySelector("#btn-scan-queue")) {
-                const qb = h(`<button type="button" class="btn btn-secondary btn-block" id="btn-scan-queue" style="margin-top:8px;">⏳ שמור לעיבוד מאוחר</button>`);
+                const qb = h(`<button type="button" class="btn btn-secondary btn-block" id="btn-scan-queue" style="margin-top:8px;">⏳ שמירה לעיבוד מאוחר</button>`);
                 el.after(qb);
                 qb.onclick = async () => {
                     await addToQueue(await compressImage(scannedFile));
@@ -400,7 +400,7 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
                 const money = (v) => `${cur()}${Number(v).toFixed(2)}`;
                 if (rec.match) {
                     // הפער שווה בדיוק לחיוב שנמצא בטקסט החשבונית: מציעים להוסיף אותו כשורה
-                    warn.innerHTML = `חסרים ${money(rec.gap)} בשורות. בחשבונית נמצא: ${rec.match.map((u) => `${escapeHtml(u.text)} (${money(u.amount)})`).join(", ")}. <button type="button" class="btn btn-secondary btn-small" id="btn-add-unplaced">הוסף כשורה</button>`;
+                    warn.innerHTML = `חסרים ${money(rec.gap)} בשורות. בחשבונית נמצא: ${rec.match.map((u) => `${escapeHtml(u.text)} (${money(u.amount)})`).join(", ")}. <button type="button" class="btn btn-secondary btn-small" id="btn-add-unplaced">הוספה כשורה</button>`;
                     warn.querySelector("#btn-add-unplaced").onclick = () => {
                         captureInputs();
                         for (const u of rec.match) { u._added = true; scannedItems.push(unplacedToItem(u)); }
@@ -468,7 +468,7 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
                     ${nameEmpty ? '<div class="hint-warn">חסר שם מוצר - יש להזין שם, או ללחוץ "הסר שורה" אם זו לא שורת מוצר (למשל מבצע).</div>' : ""}
                     ${it.qty_fixed ? '<div class="hint-warn">הכמות תוקנה לפי סכום השורה. יש לבדוק מול החשבונית.</div>' : ""}
                     ${it.line_mismatch ? '<div class="hint-warn">הכמות, המחיר והסכום בשורה לא מתאימים. יש לבדוק מול החשבונית.</div>' : ""}
-                    ${noPrice ? '<div class="hint-warn">אין מחיר בחשבונית. השורה תישמר בלי מחיר, ואפשר להשלים אותו אחר כך.</div>' : ""}
+                    ${noPrice ? '<div class="hint-warn">אין מחיר בחשבונית. השורה תישמר ללא מחיר, ואפשר להשלים אותו אחר כך.</div>' : ""}
                     ${it.translated_from ? `<div class="hint">בחשבונית: ${escapeHtml(it.translated_from)}</div>` : ""}
                     <div class="field"><label>שם מוצר</label><input type="text" id="scan-name-${idx}" value="${escapeHtml(it.name)}"></div>
                     <div class="field"><label>סוג שורה</label><select id="scan-kind-${idx}">${KIND_OPTIONS.map(([v, l]) => `<option value="${v}" ${kindOf(it) === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
@@ -478,7 +478,7 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
                         ${it._sup === "add" ? `<div class="hint">מחיר חדש לפריט: ממוצע של ${cur()}${Number(it.matched_price || 0).toFixed(2)} (${escapeHtml(supplierName(it.known_suppliers[0]))}) ו-${cur()}${cmpPrice.toFixed(2)} (${escapeHtml(supplierName(askSupplier(it).current))}) = ${cur()}${((Number(it.matched_price || 0) + cmpPrice) / 2).toFixed(2)}</div>` : ""}` : ""}
                     ${it._manual ? `<div class="hint">חובר ל-"${escapeHtml(it._manual)}" לפי בחירתך. השם יישמר לפעם הבאה. <button type="button" class="btn btn-secondary btn-small" data-unlink="${idx}">זה מוצר חדש</button></div>` : ""}
                     ${it.deposit_return ? '<div class="hint">החזרת פיקדון: הסכום יורד מהחשבונית, והכמות יורדת מהיתרה אצל הספק</div>' : it.promo ? '<div class="hint">מבצע / הנחה</div>' : it.fee ? '<div class="hint">חיוב נלווה: נשמר בחשבונית בלבד, לא בחומרי הגלם</div>' : it.deposit === "crate" ? '<div class="hint">פיקדון על אריזה שחוזרת לספק</div>' : it.deposit === "keg" ? '<div class="hint">פיקדון חבית</div>' : it.deposit === "bottle" ? '<div class="hint">פיקדון בקבוקים</div>' : ""}
-                    ${!it.matched_pantry_item_id && !it.deposit && !it.promo && !it.fee && it.suggestions && it.suggestions.length ? `<div class="hint">אולי זה אחד מחומרי הגלם האלה? לחיצה מחברת אליו:</div><div class="pk-chips" style="flex-wrap:wrap;">${it.suggestions.map((s, k) => `<button type="button" class="chip" data-sug="${idx}:${k}">${escapeHtml(s.name)}${s.unpriced ? " (בלי מחיר)" : ` (${cur()}${Number(s.price).toFixed(2)})`}</button>`).join("")}</div>` : ""}
+                    ${!it.matched_pantry_item_id && !it.deposit && !it.promo && !it.fee && it.suggestions && it.suggestions.length ? `<div class="hint">אולי זה אחד מחומרי הגלם האלה? לחיצה מחברת אליו:</div><div class="pk-chips" style="flex-wrap:wrap;">${it.suggestions.map((s, k) => `<button type="button" class="chip" data-sug="${idx}:${k}">${escapeHtml(s.name)}${s.unpriced ? " (ללא מחיר)" : ` (${cur()}${Number(s.price).toFixed(2)})`}</button>`).join("")}</div>` : ""}
                     <div class="field"><label>כמות</label><input type="number" step="any" id="scan-qty-${idx}" value="${it.quantity}"></div>
                     <div class="field">
                         <label>${it.promo ? "סכום ההנחה" : "מחיר יחידה"}${priceChanged ? " - שונה מהמחיר הקיים!" : ""}</label>
@@ -487,7 +487,7 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
                     </div>
                     <div style="${it.deposit || it.promo || it.fee ? "display:none;" : ""}">
                     <div class="field">
-                        <label>קטגוריה${it.matched_pantry_item_id ? "" : it._catGuessed && it._cat === it.guess_category ? " (הוצעה אוטומטית - בדוק)" : " (חובה למוצר חדש)"}</label>
+                        <label>קטגוריה${it.matched_pantry_item_id ? "" : it._catGuessed && it._cat === it.guess_category ? " (הוצעה אוטומטית, לבדיקה)" : " (חובה למוצר חדש)"}</label>
                         <select id="scan-cat-${idx}" ${it.matched_pantry_item_id ? "disabled" : ""}>
                             ${it.matched_pantry_item_id ? `<option>${escapeHtml(it.matched_category)}</option>` :
                               '<option value="">בחר קטגוריה...</option>' + Object.keys(CATEGORY_GROUPS).map((c) => `<option value="${c}" ${it._cat === c ? "selected" : ""}>${c}</option>`).join("")}
