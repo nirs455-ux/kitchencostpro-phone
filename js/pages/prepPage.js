@@ -6,6 +6,7 @@ import { enhanceSelect } from "../picker.js";
 import { dbGetAll, dbGet } from "../db.js";
 import { openIngredientPicker } from "./ingredientPicker.js";
 import { addPantryItem } from "../repo/pantryRepo.js";
+import { orderOptions, setOrderName } from "../repo/ordersRepo.js";
 import { loadSalesCtx } from "../repo/salesRepo.js";
 import { planPrep, groupBySupplier, entryQuantity, allergenCheck, parseQty, rowGuests, DEFAULT_MARGIN_PCT } from "../prepPlan.js";
 import { ALLERGENS } from "../allergens.js";
@@ -63,6 +64,7 @@ async function renderPrepMain(container) {
 async function renderEvent(container, mode = "all") {
     const [ctx, suppliers] = await Promise.all([loadSalesCtx(), dbGetAll("suppliers")]);
     let plans = await listPlans();
+    const orderOpts = await orderOptions();
     let histPts = []; // סרוויסים קודמים, להשוואת הגרם לסועד בתפריט למה שהיה בפועל
     if (mode === "service") { try { histPts = historyPoints(await serviceHistoryPlans(plans), ctx.pantry); } catch (e) { histPts = []; } }
     let stdMenu = await getServiceMenu(); // התפריט הקבוע של הסרוויס
@@ -350,7 +352,7 @@ async function renderEvent(container, mode = "all") {
         const prepRecipes = Object.entries(allRecipes).map(([id, g]) => ({ id, name: (ctx.recipes.get(Number(id)) || {}).name || "?", g })).sort((a, b) => a.name.localeCompare(b.name, "he"));
 
         // הזמנות: חישוב לפי ספק + פריטים ידניים שנבחר להם ספק (מצטרפים להזמנה של אותו ספק); בלי ספק -> כרטיס "הוספות ידניות"
-        const groups = groupBySupplier(result.pantry, ctx.pantry, suppliers).map((g) => ({ ...g, extras: [] }));
+        const groups = groupBySupplier(result.pantry, ctx.pantry, suppliers, orderOpts).map((g) => ({ ...g, extras: [] }));
         const loose = [];
         for (const c of customOrder) {
             const sup = c.supplier_id ? suppliers.find((s) => s.id === c.supplier_id) : null;
@@ -392,11 +394,11 @@ async function renderEvent(container, mode = "all") {
                 ${customPrep.map(customRow).join("")}
                 <div class="btn-row" style="margin-top:8px;"><button type="button" class="btn btn-secondary btn-small" id="pp-print">🖨️ הדפס צ'ק ליסט</button><button type="button" class="btn btn-secondary btn-small" id="pp-wa">📤 שלח בוואטסאפ</button><select id="pp-lang" class="btn-small" aria-label="שפה">${SHARE_LANG_LIST.map(([c, , n]) => `<option value="${c}">${n}</option>`).join("")}<option value="__other__">אחר...</option></select><input type="text" id="pp-lang-other" class="btn-small" style="display:none;width:9em;" placeholder="שפה" aria-label="שפה"></div>
             </div>` : ""}
-            ${orderKeys.length ? `<div class="card-title" style="margin:14px 4px 4px;">מה להזמין <span class="muted">· הוזמנו ${po.finished} מתוך ${po.total}</span> ${info("מחולק לפי רשימת ההזמנה הקבועה של כל ספק, ופריטים ידניים שנבחר להם ספק מצטרפים אליו. כמויות מעוגלות כלפי מעלה, ואריזות שלמות כשהספק מוכר בארגז. ✎ משנה כמות.")}</div>` : ""}
+            ${orderKeys.length ? `<div class="card-title" style="margin:14px 4px 4px;">מה להזמין <span class="muted">· הוזמנו ${po.finished} מתוך ${po.total}</span> ${info("מחולק לפי רשימת ההזמנה הקבועה של כל ספק, ובלעדיה לפי הקנייה האחרונה. פריטים ידניים שנבחר להם ספק מצטרפים אליו. כמויות מעוגלות כלפי מעלה, ואריזות שלמות כשהספק מוכר בארגז. ✎ משנה כמות.")}</div>` : ""}
             ${groups.map((g, gi) => `<div class="card">
                 <div class="card-row"><b>${g.supplier ? escapeHtml(g.supplier.name) : "ללא ספק קבוע"}</b>${g.supplier ? `<button type="button" class="btn btn-secondary btn-small" data-copy="${gi}">העתק</button>` : ""}</div>
                 ${g.supplier ? "" : '<div class="muted" style="margin:0 0 4px;">אין ספק קבוע לחומרי הגלם האלה. יש להוסיף אותם לרשימת ההזמנה של ספק.</div>'}
-                ${g.lines.map((l) => check(`o${l.id}`, escapeHtml(l.name), cell(`o${l.id}`, lineQty(l)), { name: l.name, cur: lineQty(l, true) })).join("")}
+                ${g.lines.map((l) => check(`o${l.id}`, `${escapeHtml(l.name)}${l.cheaper ? `<br><span class="muted cost-only">זול יותר אצל ${escapeHtml(l.cheaper)}</span>` : ""}`, cell(`o${l.id}`, lineQty(l)), { name: l.name, cur: lineQty(l, true) })).join("")}
                 ${g.extras.map(customRow).join("")}
             </div>`).join("")}
             ${loose.length ? `<div class="card"><div class="card-row"><b>הוספות ידניות</b></div>${loose.map(customRow).join("")}</div>` : ""}`;
@@ -627,12 +629,13 @@ async function renderEvent(container, mode = "all") {
         const ovl = openModal(`<h2>${escapeHtml(name)}</h2>
             <div class="hint" style="margin-bottom:6px;">הכמות שחושבה: <b>${escapeHtml(cur)}</b>. אפשר לכתוב כמות אחרת, והיא תופיע בצ'ק ליסט, בהדפסה ובהעתקה.</div>
             <div class="field"><input type="text" id="eq-val" value="${escapeHtml(plan.overrides[key] || cur)}"></div>
+            ${key[0] === "o" ? `<div class="field"><label>שם בהזמנה</label><input type="text" id="eq-name" value="${escapeHtml(name)}"></div>` : ""}
             <div class="modal-actions"><button type="button" class="btn btn-secondary" id="eq-cancel">ביטול</button>${plan.overrides[key] ? '<button type="button" class="btn btn-secondary" id="eq-reset">חזור לחישוב</button>' : ""}<button type="button" class="btn btn-primary" id="eq-save">שמירה</button></div>`);
         const done = async () => { closeModal(); drawResult(); await persist(); };
         ovl.querySelector("#eq-cancel").onclick = closeModal;
         const rs = ovl.querySelector("#eq-reset");
         if (rs) rs.onclick = () => { delete plan.overrides[key]; if (plan.overrideBase) delete plan.overrideBase[key]; done(); };
-        ovl.querySelector("#eq-save").onclick = () => { const v = ovl.querySelector("#eq-val").value.trim(); plan.overrideBase = plan.overrideBase || {}; if (!v || v === cur) { delete plan.overrides[key]; delete plan.overrideBase[key]; } else { plan.overrides[key] = v; plan.overrideBase[key] = cur; } done(); };
+        ovl.querySelector("#eq-save").onclick = async () => { const nameEl = ovl.querySelector("#eq-name"); if (nameEl && nameEl.value.trim() !== name) orderOpts.orderNames = await setOrderName(key.slice(1), nameEl.value.trim()); const v = ovl.querySelector("#eq-val").value.trim(); plan.overrideBase = plan.overrideBase || {}; if (!v || v === cur) { delete plan.overrides[key]; delete plan.overrideBase[key]; } else { plan.overrides[key] = v; plan.overrideBase[key] = cur; } done(); };
     }
 
     // עריכת פריט ידני: שם, כמות, סוג וספק

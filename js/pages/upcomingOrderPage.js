@@ -5,7 +5,7 @@ import { todayIso } from "../repo/prepPlansRepo.js";
 import { addDays, buildForecast } from "../forecast.js";
 import { loadForecastInputs } from "../forecastData.js";
 import { buildInventoryView } from "../repo/inventoryRepo.js";
-import { recordOrder } from "../repo/ordersRepo.js";
+import { recordOrder, orderOptions } from "../repo/ordersRepo.js";
 import { orderGroups, overlappingOrders, rangeNote, lineText, RANGE_OPTIONS } from "../upcomingOrder.js";
 import { orderText, whatsappUrl, mailtoUrl } from "../shareText.js";
 import { escapeHtml, info, toast, confirmDialog } from "../ui.js";
@@ -16,6 +16,7 @@ const sd = (iso) => { const [, m, d] = String(iso).split("-"); return `${parseIn
 export async function renderUpcomingOrder(container) {
     const inp = await loadForecastInputs();
     const suppliers = await dbGetAll("suppliers");
+    const orderOpts = await orderOptions();
     let inventory = [];
     try { inventory = await buildInventoryView(); } catch (e) { inventory = []; }
 
@@ -46,7 +47,7 @@ export async function renderUpcomingOrder(container) {
         return m;
     };
     const model = () => buildForecast({ startIso: from, days: 30, entered: inp.entered, points: inp.points, items: inp.items.map((i) => ({ ...i, cnt: inp.pantry.get(i.id) && inp.pantry.get(i.id).unit_type === "unit" })), marginPct: margin });
-    const groups = () => orderGroups({ model: model(), defaultCount: defCount, counts, pantry: inp.pantry, suppliers, stock: stockMap() });
+    const groups = () => orderGroups({ model: model(), defaultCount: defCount, counts, pantry: inp.pantry, suppliers, stock: stockMap(), orderOpts });
 
     const linesPayload = (g) => g.lines.map((l) => ({ name: l.name, qty: l.pack ? String(l.pack.count) : String(+Number(l.units).toFixed(2)), unit: l.pack ? "אריזות" : l.unit }));
     const dateText = (g) => (g.count === 1 ? sd(g.from) : `${sd(g.from)} עד ${sd(g.to)}`);
@@ -74,7 +75,7 @@ export async function renderUpcomingOrder(container) {
             : (gs.length ? gs.map((g, i) => `<div class="card">
                 <div class="card-row"><b>${escapeHtml(g.supplier ? g.supplier.name : "ללא ספק קבוע")}</b><span class="muted">${escapeHtml(g.count === 1 ? sd(g.from) : `${sd(g.from)} - ${sd(g.to)}`)}</span></div>
                 <div class="seg" data-rg="${i}">${RANGE_OPTIONS.map(([n, l]) => `<button type="button" data-n="${n}" class="${g.count === n ? "active" : ""}">${escapeHtml(l)}</button>`).join("")}</div>
-                ${g.lines.map((l) => `<div class="card-row" style="padding:4px 0;"><span>${escapeHtml(l.name)}</span><b>${escapeHtml(lineText(l))}</b></div>`).join("")}
+                ${g.lines.map((l) => `<div class="card-row" style="padding:4px 0;"><span>${escapeHtml(l.name)}${l.cheaper ? `<br><span class="muted cost-only">זול יותר אצל ${escapeHtml(l.cheaper)}</span>` : ""}</span><b>${escapeHtml(lineText(l))}</b></div>`).join("")}
                 ${g.supplier ? "" : `<div class="muted" style="margin-top:4px;">${escapeHtml("אין ספק קבוע לחומרי הגלם האלה. יש להוסיף אותם לרשימת ההזמנה של ספק.")}</div>`}
                 <div class="btn-row" style="margin-top:8px;flex-wrap:wrap;gap:6px;">
                     <button type="button" class="btn btn-secondary btn-small" data-send="${i}|copy">${escapeHtml("העתק")}</button>

@@ -147,10 +147,28 @@ export function allergenCheck(rows, ctx, wanted) {
 
 const BASE_UNIT = { weight: 'ק"ג', liter: "ליטר", unit: "יח'" };
 
+// שם להזמנה: בלי סימני יחידה ואריזה בסוף השם ("ק\"ג", "(רשת)"). מה שמתאר את המוצר (מקולף, קפוא, מס' 10) נשאר
+export function shortOrderName(name) {
+    const full = String(name || "").trim();
+    let n = full.replace(/\s*\((?:רשת|ארגז|שק|שקית|אריזה|קרטון|מארז|ק["״]ג)\)/g, "");
+    n = n.replace(/(?:\s+\d+(?:\.\d+)?)?\s+(?:ק["״'׳]?ג|יח['׳]?|יחידה|יחידות)\s*$/, "").trim();
+    return n || full;
+}
+
+// ספק אחר שהמחיר האחרון אצלו נמוך יותר מאצל הספק שנבחר (רק למוצר שנקנה מכמה ספקים)
+function cheaperSupplier(row, chosen, byId) {
+    const list = (row.suppliers || []).filter((s) => Number(s.price) > 0 && byId.has(Number(s.supplier_id)));
+    const mine = chosen && list.find((s) => Number(s.supplier_id) === chosen.id);
+    if (!mine) return "";
+    const best = list.reduce((a, b) => (Number(b.price) < Number(a.price) ? b : a));
+    return Number(best.price) < Number(mine.price) ? byId.get(Number(best.supplier_id)).name : "";
+}
+
 // מחלק את חומרי הגלם לספקים לפי רשימות ההזמנה הקבועות שלהם (שורה שמקושרת לחומר הגלם).
 // שורה עם stock_factor (ארגז/אריזה) מחושבת באריזות שלמות כלפי מעלה. חומר גלם בלי ספק -> קבוצה "ללא ספק".
 // מחזיר [{ supplier: שורת ספק | null, lines: [{ id, name, units, unit, pack: { count, factor } | null }] }]
-export function groupBySupplier(pantryUnits, pantryMap, suppliers) {
+export function groupBySupplier(pantryUnits, pantryMap, suppliers, { lastSupplier = null, orderNames = {} } = {}) {
+    const byId = new Map((suppliers || []).map((s) => [s.id, s]));
     const owner = new Map(); // מזהה חומר גלם -> { supplier, line }
     for (const s of [...(suppliers || [])].sort((a, b) => String(a.name).localeCompare(String(b.name), "he"))) {
         for (const l of s.order_list || []) {
@@ -165,11 +183,15 @@ export function groupBySupplier(pantryUnits, pantryMap, suppliers) {
         const id = Number(idStr);
         const row = pantryMap.get(id);
         if (!row) continue;
-        const own = owner.get(id);
+        // רשימה קבועה גוברת. בלעדיה: הספק של הקנייה האחרונה
+        const bought = lastSupplier && byId.get(lastSupplier.get(id));
+        const own = owner.get(id) || (bought ? { supplier: bought, line: {} } : null);
         const key = own ? own.supplier.id : "none";
         const g = groups.get(key) || { supplier: own ? own.supplier : null, lines: [] };
         const f = own && Number(own.line.stock_factor) > 1 ? Number(own.line.stock_factor) : 0;
-        g.lines.push({ id, name: row.name, units, unit: BASE_UNIT[row.unit_type] || "", pack: f ? { count: Math.ceil(round3(units / f)), factor: f } : null });
+        const name = orderNames[id] || shortOrderName(own && own.line.name ? own.line.name : row.name);
+        const cheaper = cheaperSupplier(row, own && own.supplier, byId);
+        g.lines.push({ id, name, cheaper, units, unit: BASE_UNIT[row.unit_type] || "", pack: f ? { count: Math.ceil(round3(units / f)), factor: f } : null });
         groups.set(key, g);
     }
     const out = [...groups.values()];

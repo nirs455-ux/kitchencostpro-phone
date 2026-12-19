@@ -1,6 +1,7 @@
 // הזמנות לספקים: רשימת הזמנה קבועה לכל ספק, פרטי קשר (טלפון ומייל) והיסטוריית הזמנות.
 // הכול נשמר בתוך שורת הספק (order_list, order_history, email), כך שהגיבוי והשחזור כוללים אותם בלי שינוי במבנה המסד.
 import { dbGet, dbGetAll, dbPut } from "../db.js";
+import { getSetting, setSetting } from "./settingsRepo.js";
 
 const MAX_HISTORY = 60;
 const txt = (v) => String(v == null ? "" : v).trim();
@@ -23,6 +24,27 @@ async function mustGet(supplierId) {
     const s = await dbGet("suppliers", supplierId);
     if (!s) throw new Error("ספק לא נמצא");
     return s;
+}
+
+// לשיוך ספק בהזמנות: הספק של החשבונית האחרונה לכל מוצר (וריאציה נספרת למוצר הראשי), והשמות שנקבעו להזמנה
+export async function orderOptions() {
+    const invoices = new Map((await dbGetAll("invoices")).filter((i) => !i.deleted_at && i.supplier_id != null).map((i) => [i.id, i]));
+    const parent = new Map((await dbGetAll("pantryItems")).map((p) => [p.id, p.parent_id || p.id]));
+    const lastSupplier = new Map(), lastDate = new Map();
+    for (const li of await dbGetAll("invoiceItems")) {
+        const inv = li.pantry_item_id ? invoices.get(li.invoice_id) : null;
+        if (!inv) continue;
+        const id = parent.get(li.pantry_item_id) ?? li.pantry_item_id, date = inv.invoice_date || "";
+        if (date >= (lastDate.get(id) ?? "")) { lastDate.set(id, date); lastSupplier.set(id, inv.supplier_id); }
+    }
+    return { lastSupplier, orderNames: (await getSetting("order_names", {})) || {} };
+}
+
+export async function setOrderName(pantryId, name) {
+    const names = (await getSetting("order_names", {})) || {};
+    if (name) names[pantryId] = name; else delete names[pantryId];
+    await setSetting("order_names", names);
+    return names;
 }
 
 export async function getOrderBook(supplierId) {

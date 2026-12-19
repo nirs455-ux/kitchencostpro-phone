@@ -27,13 +27,13 @@ export function unitsFor(model, count, ids, stock = new Map()) {
 }
 
 // model: תחזית (buildForecast) שמתחילה בתאריך הראשון של ההזמנה. defaultCount: כמה ימים. counts: { מפתח ספק: ימים } לספק עם טווח משלו ("none" = בלי ספק)
-export function orderGroups({ model, defaultCount, counts = {}, pantry, suppliers, stock }) {
-    const first = groupBySupplier(unitsFor(model, defaultCount, null, stock), pantry, suppliers);
+export function orderGroups({ model, defaultCount, counts = {}, pantry, suppliers, stock, orderOpts }) {
+    const first = groupBySupplier(unitsFor(model, defaultCount, null, stock), pantry, suppliers, orderOpts);
     return first.map((g) => {
         const key = g.supplier ? String(g.supplier.id) : "none";
         const count = counts[key] || defaultCount;
         const ids = new Set(g.lines.map((l) => l.id));
-        const again = groupBySupplier(unitsFor(model, count, ids, stock), pantry, suppliers);
+        const again = groupBySupplier(unitsFor(model, count, ids, stock), pantry, suppliers, orderOpts);
         const lines = again.flatMap((x) => x.lines);
         return { key, supplier: g.supplier, count, lines, from: model.days[0].date, to: model.days[count - 1].date };
     }).filter((g) => g.lines.length);
