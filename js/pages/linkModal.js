@@ -4,6 +4,7 @@ import { dbGetAll } from "../db.js";
 import { getAgentKey } from "../agent.js";
 import { linkKey, localSuggestion } from "../linkIngredients.js";
 import { suggestPantry } from "../scanMatch.js";
+import { guessCategory } from "../guessCategory.js";
 import { getLinks, addLinks, applyLinks, aiLinkSuggestions } from "../repo/linkRepo.js";
 
 export async function openLinkModal({ recipe, gramsOf, describe, onDone }) {
@@ -12,11 +13,16 @@ export async function openLinkModal({ recipe, gramsOf, describe, onDone }) {
     const saved = await getLinks();
     const missing = recipe.draft_ingredients || [];
     const local = missing.map((m) => localSuggestion(m.name, rows, saved));
-    // לכל רכיב מוצגים רק מוצרים קשורים לשם שלו (אותו שם גלם). "הצג את כל המזווה" פותח את הרשימה המלאה. בלי קשורים: הרשימה המלאה
-    const related = missing.map((m) => new Set(suggestPantry(m.name, rows, 15).map((s) => s.id)));
+    // לכל רכיב מוצגים רק מוצרים קשורים לשם שלו. בלי קשורים: רק הקטגוריה המתאימה (פלפל שחור: יבשים). "הצגת כל חומרי הגלם" פותח הכול
+    const shown = missing.map((m) => {
+        const cat = guessCategory(m.name);
+        let near = suggestPantry(m.name, rows, 15).map((s) => rows.find((r) => r.id === s.id));
+        if (cat === "יבשים") near = near.filter((r) => r.category !== "ירקניה"); // לא להציע פלפל טרי לתבלין
+        return new Set((near.length ? near : rows.filter((r) => r.category === cat)).map((r) => r.id));
+    });
     const optionsFor = (i, sel, all) => {
-        const list = all || !related[i].size ? rows : rows.filter((r) => related[i].has(r.id) || r.id === sel);
-        const more = all || list === rows ? "" : '<option value="__all__">הצג את כל המזווה...</option>';
+        const list = all ? rows : rows.filter((r) => shown[i].has(r.id) || r.id === sel);
+        const more = list.length === rows.length ? "" : '<option value="__all__">הצגת כל חומרי הגלם...</option>';
         return `<option value="">לא לשייך</option>${list.map((r) => `<option value="${r.id}"${r.id === sel ? " selected" : ""}>${escapeHtml(r.name)}</option>`).join("")}${more}`;
     };
     const options = (sel, i) => optionsFor(i, sel, false);
