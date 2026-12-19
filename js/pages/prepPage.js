@@ -265,13 +265,11 @@ async function renderEvent(container, mode = "all") {
         if (isSvc && !(parseQty(r.per) > 0)) return "";
         if (!(parseQty(r.per) > 0)) return escapeHtml(legacy ? "יש להזין כמה מנות לסועד" : cnt ? "יש להזין יחידות לסועד" : "יש להזין גרם לסועד");
         if (!qty) return escapeHtml("יש להזין כמות סועדים");
-        // הכמות הסופית כוללת את מרווח הביטחון, והתג מראה מאיפה היא באה: הכמות הנקייה ואחוז התוספת
+        // הכמות הסופית כוללת את מרווח הביטחון, ומוצג רק המספר הכולל
         const mg = Math.max(0, parseQty(plan.margin));
         const withM = qty * (1 + mg / 100);
-        const clean = legacy ? `${fmt(qty)}` : cnt ? `${fmt(qty)}` : qtyText(qty);
         const final = legacy ? `${Math.ceil(Math.round(withM * 1e6) / 1e6)} מנות` : cnt ? `${Math.ceil(Math.round(withM * 1e6) / 1e6)} יחידות` : qtyText(Math.ceil(Math.round(withM * 1e6) / 1e6));
-        const badge = mg > 0 ? ` <span style="display:inline-block;padding:0 7px;border-radius:999px;background:var(--accent-soft,#0001);font-size:.85em;white-space:nowrap;">${escapeHtml(clean)} + ${escapeHtml(fmt(mg) + "%")}</span>` : "";
-        const total = `<b>${escapeHtml('סה"כ ' + (mg > 0 ? final : legacy ? `${fmt(qty)} מנות` : cnt ? `${fmt(qty)} יחידות` : qtyText(qty)))}</b>${badge}`;
+        const total = `<b>${escapeHtml('סה"כ ' + (mg > 0 ? final : legacy ? `${fmt(qty)} מנות` : cnt ? `${fmt(qty)} יחידות` : qtyText(qty)))}</b>`;
         const rec = r.source_type === "recipe" ? ctx.recipes.get(r.source_id) : null;
         const noWeight = rec && !(Number(rec.final_weight) > 0);
         return noWeight ? `${total} · ${escapeHtml("אין משקל סופי במתכון, יש להזין במתכון")}` : total;
