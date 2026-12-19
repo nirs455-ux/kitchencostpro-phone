@@ -96,7 +96,7 @@ export async function renderPantryProducts(container) {
     container.innerHTML = `
         <div class="px-top"><input type="search" id="px-q" placeholder="חיפוש מוצר..." autocomplete="off">
             <div class="seg px-view"><button type="button" data-v="cats" class="${view === "cats" ? "active" : ""}">קטגוריות</button><button type="button" data-v="list" class="${view === "list" ? "active" : ""}">רשימה</button></div></div>
-        <div class="btn-row" style="margin:6px 0;"><button type="button" class="btn btn-secondary btn-small" id="px-sel">מחיקה מרובה</button><button type="button" class="btn btn-secondary btn-small" id="px-dups">כפילויות</button><button type="button" class="btn btn-secondary btn-small" id="px-clean">ניקוי נתונים</button><button type="button" class="btn btn-secondary btn-small" id="px-lnames">שמות במתכונים</button><button type="button" class="btn btn-secondary btn-small" id="px-cats">🗂 קטגוריות</button><button type="button" class="btn btn-secondary btn-small" id="px-all" style="display:none;">בחר את כל המוצגים</button></div>
+        <div class="btn-row" style="margin:6px 0;"><button type="button" class="btn btn-secondary btn-small" id="px-sel">מחיקה מרובה</button><button type="button" class="btn btn-secondary btn-small" id="px-dups">מוצרים זהים</button><button type="button" class="btn btn-secondary btn-small" id="px-clean">ניקוי נתונים</button><button type="button" class="btn btn-secondary btn-small" id="px-lnames">שמות במתכונים</button><button type="button" class="btn btn-secondary btn-small" id="px-cats">🗂 קטגוריות</button><button type="button" class="btn btn-secondary btn-small" id="px-all" style="display:none;">בחר את כל המוצגים</button></div>
         <div id="px-chips"></div>
         <div id="pantry-list"></div>
         <div class="px-bulk" id="px-bulk" style="display:none;"><b id="px-bulk-n"></b><button type="button" class="btn btn-primary btn-small" id="px-bulk-move">העבר לקטגוריה</button><button type="button" class="btn btn-danger btn-small" id="px-bulk-del">מחק</button><button type="button" class="btn btn-secondary btn-small" id="px-bulk-cancel">ביטול</button></div>
@@ -228,7 +228,7 @@ async function openDuplicatesModal(onChange) {
     const overlay = openModal("");
     const box = overlay.querySelector(".modal");
     if (!pairs.length) {
-        box.innerHTML = `<h2>כפילויות</h2><div class="empty-state">לא נמצאו כפילויות</div><div class="modal-actions"><button type="button" class="btn btn-secondary" id="dp-close">סגור</button></div>`;
+        box.innerHTML = `<h2>מוצרים זהים</h2><div class="empty-state">לא נמצאו מוצרים זהים</div><div class="modal-actions"><button type="button" class="btn btn-secondary" id="dp-close">סגור</button></div>`;
         box.querySelector("#dp-close").onclick = () => closeModal();
         return;
     }
@@ -244,7 +244,7 @@ async function openDuplicatesModal(onChange) {
             <button type="button" class="btn btn-secondary btn-small" data-a="swap">החלף מי נשאר</button>
             <button type="button" class="btn btn-secondary btn-small" data-a="diff">אלה מוצרים שונים</button></div></div>`;
     };
-    box.innerHTML = `<h2>כפילויות</h2><div class="muted">אין איחוד בלי לחיצה על אחד</div>${pairs.map(card).join("")}<div class="modal-actions"><button type="button" class="btn btn-secondary" id="dp-close">סגור</button></div>`;
+    box.innerHTML = `<h2>נמצאו מוצרים זהים</h2>${pairs.map(card).join("")}<div class="modal-actions"><button type="button" class="btn btn-secondary" id="dp-close">סגור</button></div>`;
     box.querySelector("#dp-close").onclick = () => closeModal();
     box.querySelectorAll("button[data-a]").forEach((b) => {
         b.onclick = async () => {

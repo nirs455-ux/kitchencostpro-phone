@@ -26,7 +26,7 @@ export async function openCleanupModal(onDone) {
         q("#cl-body").innerHTML = `
             ${pairs.length ? `<h3>ספקים כפולים</h3><div class="hint-warn">יש לסמן רק אם זה אותו ספק. איחוד ספקים לא ניתן לביטול.</div>${pairs.map((p, i) => `<label class="card-row" style="gap:8px;align-items:center;"><input type="checkbox" data-pair="${i}"><span>${escapeHtml(p.drop.name)} ← ${escapeHtml(p.keep.name)}</span></label>`).join("")}` : ""}
             ${names.ok.length ? `<h3>שמות פשוטים</h3>${names.ok.map((p, i) => `<label class="card-row" style="gap:8px;align-items:center;"><input type="checkbox" data-name="${i}" checked><span>${escapeHtml(p.old)} ← <b>${escapeHtml(p.new)}</b></span></label>`).join("")}` : ""}
-            ${names.conflicts.length ? `<div class="hint">${names.conflicts.length} <span>מוצרים נשארו בשמם כי השם הפשוט כבר קיים. אפשר לאחד אותם בכפתור כפילויות.</span></div>` : ""}
+            ${names.conflicts.length ? `<div class="hint">${names.conflicts.length} <span>מוצרים נשארו בשמם כי השם הפשוט כבר קיים. אפשר לאחד אותם בכפתור מוצרים זהים.</span></div>` : ""}
             ${!pairs.length && !names.ok.length ? '<div class="empty-state">אין מה לנקות.</div>' : ""}`;
         q("#cl-apply").style.display = pairs.length || names.ok.length ? "" : "none";
     };
