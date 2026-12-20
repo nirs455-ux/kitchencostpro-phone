@@ -95,7 +95,7 @@ export async function renderRecipesPage(container) {
     let q = "";
 
     container.innerHTML = `
-        <div class="btn-row mgr-only"><button class="btn btn-accent" id="btn-scan-recipe">📷 סריקת מתכון (תמונה / קובץ)</button><button class="btn btn-secondary" id="btn-write-recipe">✍️ כתיבת מתכון</button>${recipes.length ? '<button class="btn btn-secondary" id="btn-share-cat">💬 שיתוף קטגוריה</button>' : ""}<button class="btn btn-secondary" id="btn-manage-cats">🗂 קטגוריות</button></div>
+        <div class="btn-row mgr-only"><button class="btn btn-primary" id="btn-scan-recipe">📷 סריקת מתכון (תמונה / קובץ)</button><button class="btn btn-secondary" id="btn-write-recipe">✍️ כתיבת מתכון</button>${recipes.length ? '<button class="btn btn-secondary" id="btn-share-cat">💬 שיתוף קטגוריה</button>' : ""}<button class="btn btn-secondary" id="btn-manage-cats">🗂 קטגוריות</button></div>
         ${recipes.length ? `<div class="px-top"><input type="search" id="rc-q" placeholder="חיפוש מתכון..." autocomplete="off"></div>` : ""}
         ${recipes.length ? `<div class="fchips mgr-only">
             <button type="button" class="chip ${recipeFilter === "all" ? "active" : ""}" data-rf="all">הכול (${recipes.length})</button>

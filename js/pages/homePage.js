@@ -112,7 +112,7 @@ export async function renderHomePage(container) {
     const sts = await computeStatus();
     if (stale()) return;
     if (sts.agent === "bad") items.unshift({ cls: "danger", icon: "🤖", text: "עוזר ה-AI אינו מחובר, ולכן לא ניתן לסרוק חשבוניות ומתכונים מתמונה", btn: "חבר", fn: () => openWizardAt(1) });
-    if (addonOn("cloud") && sts.cloud === "bad") items.push({ cls: "warn", icon: "☁️", text: sts.cloudAvailable ? "אין גיבוי בענן. הנתונים שמורים רק בטלפון זה" : "אין גיבוי בענן (החיבור עדיין לא הוגדר) - יש לייצא גיבוי ידני", btn: sts.cloudAvailable ? "חבר" : "ייצא", fn: sts.cloudAvailable ? () => openWizardAt(2) : async () => { await downloadExport(); rerender(); } });
+    if (addonOn("cloud") && sts.cloud === "bad" && !items.some((i) => i.icon === "💾")) items.push({ cls: "warn", icon: "☁️", text: sts.cloudAvailable ? "אין גיבוי בענן. הנתונים שמורים רק בטלפון זה" : "אין גיבוי בענן (החיבור עדיין לא הוגדר) - יש לייצא גיבוי ידני", btn: sts.cloudAvailable ? "חבר" : "ייצא", fn: sts.cloudAvailable ? () => openWizardAt(2) : async () => { await downloadExport(); rerender(); } });
     const cst = getCloudStatus();
     if (addonOn("cloud") && cst.enabled && (cst.state === "conflict" || cst.state === "needs-auth" || cst.state === "error")) {
         const text = cst.state === "conflict" ? "בענן קיימת גרסה ממכשיר אחר" : cst.state === "needs-auth" ? "הגיבוי לענן ממתין לאישורך" : "הגיבוי לענן נכשל";

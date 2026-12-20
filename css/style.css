@@ -163,6 +163,12 @@ h2 { font-size: 16px; margin: 18px 16px 8px; font-family: var(--font-heading); }
 }
 .empty-state { text-align: center; color: var(--muted); padding: 40px 16px; font-size: 14px; }
 
+/* שדות ורשימות מחוץ ל-.field: אותו עיצוב כמו בשאר האפליקציה, לא ברירת המחדל של הדפדפן */
+:where(input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]):not([type=color]), select, textarea) {
+    min-height: 36px; padding: 6px 8px; border: 1px solid var(--input-border); border-radius: var(--radius-btn);
+    background: var(--surface); color: var(--text); font-family: inherit; font-size: 14px;
+}
+
 .field { margin-bottom: 12px; }
 .field label { display: block; margin-bottom: 4px; font-size: 13px; color: var(--text-2); }
 .field input, .field select, .field textarea {

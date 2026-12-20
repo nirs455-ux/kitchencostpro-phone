@@ -96,13 +96,21 @@ export async function renderPantryProducts(container) {
     container.innerHTML = `
         <div class="px-top"><input type="search" id="px-q" placeholder="חיפוש מוצר..." autocomplete="off">
             <div class="seg px-view"><button type="button" data-v="cats" class="${view === "cats" ? "active" : ""}">קטגוריות</button><button type="button" data-v="list" class="${view === "list" ? "active" : ""}">רשימה</button></div></div>
-        <div class="btn-row" style="margin:6px 0;"><button type="button" class="btn btn-secondary btn-small" id="px-sel">מחיקה מרובה</button><button type="button" class="btn btn-secondary btn-small" id="px-dups">מוצרים זהים</button><button type="button" class="btn btn-secondary btn-small" id="px-clean">ניקוי נתונים</button><button type="button" class="btn btn-secondary btn-small" id="px-lnames">שמות במתכונים</button><button type="button" class="btn btn-secondary btn-small" id="px-cats">🗂 קטגוריות</button><button type="button" class="btn btn-secondary btn-small" id="px-all" style="display:none;">בחר את כל המוצגים</button></div>
+        <div style="margin:6px 0;"><button type="button" class="btn btn-secondary btn-small" id="px-more" aria-expanded="false">⋯ ניהול</button></div>
+        <div class="btn-row" id="px-tools" style="margin:6px 0;display:none;"><button type="button" class="btn btn-secondary btn-small" id="px-sel">מחיקה מרובה</button><button type="button" class="btn btn-secondary btn-small" id="px-dups">מוצרים זהים</button><button type="button" class="btn btn-secondary btn-small" id="px-clean">ניקוי נתונים</button><button type="button" class="btn btn-secondary btn-small" id="px-lnames">שמות במתכונים</button><button type="button" class="btn btn-secondary btn-small" id="px-cats">🗂 קטגוריות</button><button type="button" class="btn btn-secondary btn-small" id="px-all" style="display:none;">בחר את כל המוצגים</button></div>
         <div id="px-chips"></div>
         <div id="pantry-list"></div>
         <div class="px-bulk" id="px-bulk" style="display:none;"><b id="px-bulk-n"></b><button type="button" class="btn btn-primary btn-small" id="px-bulk-move">העבר לקטגוריה</button><button type="button" class="btn btn-danger btn-small" id="px-bulk-del">מחק</button><button type="button" class="btn btn-secondary btn-small" id="px-bulk-cancel">ביטול</button></div>
         <button class="fab-add" id="btn-add" aria-label="הוסף">+</button>`;
     const list = container.querySelector("#pantry-list");
     const chipsEl = container.querySelector("#px-chips");
+
+    const more = container.querySelector("#px-more");
+    more.onclick = () => {
+        const tools = container.querySelector("#px-tools"), open = tools.style.display === "none";
+        tools.style.display = open ? "flex" : "none";
+        more.setAttribute("aria-expanded", String(open));
+    };
 
     const openItem = (id) => openProductSheet(items.find((i) => i.id === id), kids.get(id) || [], container, root);
     // מצב בחירה: סימון כמה מוצרים ומחיקה שלהם יחד

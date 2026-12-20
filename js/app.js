@@ -11,13 +11,12 @@ import { renderFilesPage, openFilesFolder } from "./pages/filesPage.js";
 import { renderProducerPage } from "./pages/producerPage.js";
 import { openSetupWizard } from "./pages/setupWizard.js";
 import { initLocale } from "./locale.js";
-import { initCloud, getCloudStatus } from "./cloud/cloudGlue.js";
+import { initCloud } from "./cloud/cloudGlue.js";
 import { getSetting, setSetting } from "./repo/settingsRepo.js";
 import { freezeEstimatedLines } from "./repo/pantryRepo.js";
 import { migrateLineYield } from "./repo/lineYieldMigration.js";
 import { loadPantryCategories } from "./repo/pantryCategories.js";
 import { dbGetAll } from "./db.js";
-import { downloadExport } from "./export.js";
 import { applyTheme } from "./theme.js";
 import { info } from "./ui.js";
 import { purgeOldTrash } from "./repo/suppliersRepo.js";
@@ -217,29 +216,6 @@ purgeOldTrash().catch(() => {});
 // אחסון קבוע: מבקש מהדפדפן לא למחוק את הנתונים אוטומטית כשנגמר מקום
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
-// תזכורת גיבוי: אם יש נתונים ולא יוצא גיבוי מעל 7 ימים - מציג פס עליון (פעם אחת בכל פתיחה)
-async function maybeShowBackupBanner() {
-    if (isStaffMode()) return;
-    try {
-        const items = await dbGetAll("pantryItems");
-        const invoices = await dbGetAll("invoices");
-        if (items.length + invoices.length === 0) return;
-        // גיבוי טרי בענן מחליף את התזכורת לגיבוי ידני
-        const cs = getCloudStatus();
-        if (cs.enabled && cs.lastBackup && (Date.now() - new Date(cs.lastBackup).getTime()) / 86400000 < 3) return;
-        const last = await getSetting("last_export");
-        const days = last ? (Date.now() - new Date(last).getTime()) / 86400000 : Infinity;
-        if (days < 7) return;
-        const bar = document.createElement("div");
-        bar.style.cssText = "background:var(--warn-soft);color:var(--text);border-bottom:1px solid var(--warn-border);padding:8px 12px;font-size:13px;display:flex;gap:8px;align-items:center;justify-content:space-between;";
-        bar.innerHTML = `<span>${last ? `לא בוצע גיבוי ${Math.floor(days)} ימים` : "עדיין לא בוצע גיבוי"} - הנתונים והתמונות נשמרים רק בטלפון.</span>
-            <span><button class="btn btn-primary btn-small" id="bk-now">ייצא עכשיו</button> <button class="btn btn-secondary btn-small" id="bk-later">אחר כך</button></span>`;
-        document.body.insertBefore(bar, document.body.firstChild);
-        bar.querySelector("#bk-later").onclick = () => bar.remove();
-        bar.querySelector("#bk-now").onclick = async () => { await downloadExport(); bar.remove(); };
-    } catch (e) { /* תזכורת בלבד - לא קריטי */ }
-}
-maybeShowBackupBanner();
 setTimeout(() => import("./orderReminders.js").then((m) => m.maybeShowOrderPopup()).catch(() => {}), 1500);
 
 if ("serviceWorker" in navigator) {
