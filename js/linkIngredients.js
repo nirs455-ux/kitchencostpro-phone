@@ -1,7 +1,7 @@
 // חיבור בין שם רכיב כפי שכתוב במתכון ("שומן בוקס") לבין מוצר בחומרי הגלם ("שומן בקר B קפוא..."). טהור (בלי DOM/DB/רשת).
-// חיבור שהמשתמש אישר נשמר לפי שם הרכיב ומשמש בפעם הבאה. שום דבר לא מתחבר בלי אישור.
-import { normName, matchPantryName } from "./scanMatch.js";
-import { smartMatch } from "./nameMatch.js";
+// חיבור שהמשתמש אישר נשמר לפי שם הרכיב ומשמש בפעם הבאה. לבד מתחבר רק מה שוודאי (חיבור שמור או אותו שם); דומה: שואלים.
+import { normName, matchPantryName, suggestPantry } from "./scanMatch.js";
+import { smartMatch, formWordConflict } from "./nameMatch.js";
 
 export const linkKey = (name) => normName(name);
 
@@ -56,4 +56,21 @@ export function splitDrafts(drafts, links, byId, gramsOf) {
         items.push({ pantry_item_id: item.id, quantity_g: q });
     }
     return { items, remaining, noQty };
+}
+
+// מה מתחבר לבד: { מפתח-רכיב: מזהה-מוצר } רק לשמות ודאיים
+export function certainLinks(names, pantryRows, saved = {}) {
+    const out = {};
+    for (const name of names) {
+        const s = localSuggestion(name, pantryRows, saved);
+        if (s) out[linkKey(name)] = s.id;
+    }
+    return out;
+}
+
+// אחרי הוספת מוצר: שמות רכיב שדומים לו אבל לא ודאיים, לשאלה. מילות צורה (מיץ, אבקת, זרעי) מפרידות בין מוצרים
+export function similarNames(names, item, pantryRows, saved = {}) {
+    return names.filter((name) => !localSuggestion(name, pantryRows, saved)
+        && !formWordConflict(name, item.name) && !formWordConflict(item.name, name)
+        && (suggestPantry(name, [item]).length > 0 || !!smartMatch(name, [item])));
 }

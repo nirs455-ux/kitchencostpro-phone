@@ -29,6 +29,7 @@ import { allergenLabels } from "../allergens.js";
 import { addonOn } from "../addons.js";
 import { openCleanupModal } from "./cleanupModal.js";
 import { openLabelNamesModal } from "./labelNamesModal.js";
+import { linkAfterAdd } from "./autoLinkModal.js";
 
 // חומרי גלם = לשוניות: מוצרים | ספירת מלאי | ניצולת ופירוק (בתוספת הייעודית) | פחת. מצב עובד רואה רק ספירת מלאי.
 const TABS = [["products", "מוצרים"], ["inventory", "ספירת מלאי"], ["processing", "ניצולת ופירוק"], ["waste", "פחת"], ["deposits", "השכרה / פיקדון"]];
@@ -519,14 +520,16 @@ function openPantryModal(existing, container) {
         if (freeBox.checked) data.free = true;
         // אלרגנים לא מוצגים כאן: מוצר חדש מקבל הצעה אוטומטית לפי השם, ועריכה/אישור נעשים במתכון
         try {
+            let newId = null;
             if (isEdit) {
                 await updatePantryItem(existing.id, data);
             } else {
-                await addPantryItem(data);
+                newId = await addPantryItem(data);
             }
             closeModal();
             toast("נשמר");
             renderPantryProducts(container);
+            if (newId != null) linkAfterAdd(newId, data.name.trim()).catch(() => {}); // עזר בלבד
         } catch (e) {
             const el = overlay.querySelector(".error-msg");
             el.textContent = e.message;

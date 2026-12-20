@@ -49,7 +49,7 @@ import { recipeImageFiles, methodSteps, qtyTextLang, unitsTextLang, SHARE_LANG_L
 import { translateRecipeTexts } from "../repo/translateRepo.js";
 import { langPickerHtml, bindLangPicker, translateForShare, hasForeignText, openWhatsapp } from "../shareLang.js";
 import { openLinkModal } from "./linkModal.js";
-import { getLinks, applyLinks } from "../repo/linkRepo.js";
+import { autoLink } from "../repo/linkRepo.js";
 
 let recipeFilter = "all"; // all | ready | draft
 
@@ -78,7 +78,7 @@ function gramsFromOriginal(um, item) {
 }
 
 // כמות לשורת מתכון בחיבור רכיב למוצר: מוצר ספירה (בלי משקל ליחידה) נשמר ביחידות
-const linkQty = (d, item) => (isCountItem(item) ? (d.unit === "unit" && Number(d.quantity) > 0 ? Number(d.quantity) : null) : gramsFromOriginal(d, item));
+export const linkQty = (d, item) => (isCountItem(item) ? (d.unit === "unit" && Number(d.quantity) > 0 ? Number(d.quantity) : null) : gramsFromOriginal(d, item));
 
 // כמות + יחידה כ-HTML: היחידה בתוך span נפרד כדי שהתרגום (כולל מילים קצרות כמו "כף") יתפוס אותה
 const originalHtml = (d) => `${d.quantity != null ? escapeHtml(d.quantity) + " " : ""}${d.unit ? `<span>${escapeHtml(UNIT_HE[d.unit] || d.unit)}</span>` : ""}`.trim();
@@ -88,6 +88,12 @@ const rcOpen = new Set(); // קטגוריות מתכונים פתוחות כרג
 export function collapseRecipes() { rcOpen.clear(); }
 
 export async function renderRecipesPage(container) {
+    if (!isStaffMode()) {
+        try {
+            const res = await autoLink(linkQty); // מוצרים שנוספו בינתיים (גם מחשבונית) משויכים כאן
+            if (res.lines) toast(`שויכו ${res.lines} רכיבים אוטומטית`);
+        } catch (e) { /* עזר בלבד */ }
+    }
     const recipes = await listRecipesWithItems();
     recipes.sort((a, b) => a.category.localeCompare(b.category, "he") || a.name.localeCompare(b.name, "he"));
     const savedCats = await getRecipeCategories(); // גם קטגוריות ריקות מוצגות, כדי אפשר יהיה להעביר אליהן
@@ -299,13 +305,13 @@ function printLabel(name, text) {
 }
 
 async function openRecipeDetails(r, container, startTab = "recipe") {
-    // חיבורים שכבר אושרו מופעלים לבד על טיוטה (למשל מתכון חדש עם אותו רכיב)
+    // מה שוודאי (שיוך קודם או אותו שם) משויך לבד לטיוטה
     if (r.status === "draft") {
         try {
-            const res = await applyLinks(await getLinks(), linkQty, { onlyId: r.id });
+            const res = await autoLink(linkQty, { onlyId: r.id });
             if (res.lines) {
                 const fresh = (await listRecipesWithItems()).find((x) => x.id === r.id);
-                toast(`שויכו ${res.lines} רכיבים לפי שיוכים קודמים`);
+                toast(`שויכו ${res.lines} רכיבים אוטומטית`);
                 if (fresh) { await renderRecipesPage(container); return openRecipeDetails(fresh, container, startTab); }
             }
         } catch (e) { /* החיבור האוטומטי הוא עזר בלבד: המתכון נפתח כמו שהוא */ }
