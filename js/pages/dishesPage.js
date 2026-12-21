@@ -15,6 +15,8 @@ import { assignAutoSubs, subOf } from "../autoGroups.js";
 import { h, openModal, closeModal, confirmDialog, toast, escapeHtml, money, info, busy, attemptClose, markDirty, cur, curLabel } from "../ui.js";
 import { suggestedPrice } from "../dishPricing.js";
 import { addonOn } from "../addons.js";
+import { loadSalesCtx, todayIso } from "../repo/salesRepo.js";
+import { dishAllergens, weekSales, costChange } from "../dishInfo.js";
 
 async function allSources() {
     const pantry = (await listAllPantryItems()).filter((it) => !NON_FOOD_CATEGORIES.has(it.category));
@@ -135,6 +137,8 @@ async function openDishModal(existing, container) {
     const lastYields = await getLastYields();
     const rowYield = new Map(); // שורה -> { pct, src }: הניצולת שייכת למוצר שנבחר בשורה, והחלפת מוצר מאפסת אותה
     const deals = dealPrices(await dbGetAll("invoices"), await dbGetAll("invoiceItems")); // מחיר לאחר הנחה לפי החשבונית האחרונה
+    const infoCtx = await loadSalesCtx(); // לחישוב אלרגנים של המנה
+    const salesRows = addonOn("stock") ? await dbGetAll("salesLines") : [];
     const rowDeal = new Map(); // שורה -> מקור: הבחירה שייכת למוצר שנבחר בשורה, והחלפת מוצר מבטלת אותה
     let rowCounter = 0;
 
@@ -152,6 +156,7 @@ async function openDishModal(existing, container) {
                 <div class="field"><label>מחיר מכירה (${curLabel()}, לפני מע"מ)</label><input type="number" step="any" id="f-price" value="${existing ? existing.price_before_vat : ""}"></div>
                 <div id="price-suggest"></div>
                 <div id="pricing-preview"></div>
+                <div id="dish-extra"></div>
                 <details class="pg-more"><summary>מכפיל, יעד עלות מזון ומע"מ</summary>
                     <div class="form-row">
                         <div class="field"><label>מכפיל עלות</label><input type="number" step="any" id="f-multiplier" placeholder="לדוגמה: 3.5" value="${existing && existing.multiplier ? existing.multiplier : ""}"></div>
@@ -351,7 +356,31 @@ async function openDishModal(existing, container) {
             const sd = overlay.querySelector("#sell-display");
             if (sd) sd.textContent = "—";
         }
+        drawExtra(total, priceBeforeVat);
         return total;
+    }
+
+    // אלרגנים של המנה, מכירות השבוע האחרון ושינוי עלות. שורה מופיעה רק כשיש לה מה להראות
+    function drawExtra(total, priceBeforeVat) {
+        const el = overlay.querySelector("#dish-extra");
+        if (!el) return;
+        const chosen = [...box.querySelectorAll('select[id^="dish-source-"]')].map((s) => sources[s.value]).filter(Boolean).map((s) => ({ source_type: s.source_type, source_id: s.source_id }));
+        const lines = [];
+        if (chosen.length) {
+            const a = dishAllergens(chosen, infoCtx);
+            if (a.labels.length) lines.push(`<div style="margin:6px 0;font-size:14px;"><b>מכיל:</b> ${a.labels.map(escapeHtml).join(", ")}</div>`);
+            else if (!a.unknown.length) lines.push('<div class="hint" style="margin:6px 0;">לא מכיל אלרגנים מוגדרים</div>');
+            if (a.unknown.length) lines.push(`<div class="hint-warn" style="margin:6px 0;">לא הוגדרו אלרגנים עבור: ${a.unknown.map(escapeHtml).join(", ")}</div>`);
+        }
+        if (existing && addonOn("stock")) {
+            const w = weekSales(salesRows, existing.id, priceBeforeVat, total, todayIso());
+            if (w) lines.push(`<div class="hint" style="margin:6px 0;">נמכרו בשבוע האחרון: <b>${w.sold}</b>${w.profit != null ? ` · רווח כולל: <b>${money(w.profit)}</b>` : ""}</div>`);
+        }
+        if (existing) {
+            const c = costChange(total, existing.cost_at_save);
+            if (c) lines.push(`<div class="hint${c.up ? "-warn" : ""}" style="margin:6px 0;">${c.up ? "העלות עלתה ב-" : "העלות ירדה ב-"}<b>${c.pct}%</b> מאז השמירה האחרונה</div>`);
+        }
+        el.innerHTML = lines.join("");
     }
 
     if (existing) {

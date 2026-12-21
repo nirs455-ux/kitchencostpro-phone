@@ -90,6 +90,7 @@ export async function saveDish(existingId, data) {
     const dishRow = {
         name: clean.name, vat_pct: clean.vat_pct, target_profit_pct: clean.target_profit_pct,
         multiplier: clean.multiplier, selling_price: clean.selling_price, ...pricing,
+        cost_at_save: totalCost, // להשוואה: "העלות עלתה מאז השמירה האחרונה"
     };
     let dishId = existingId;
     if (existingId) dishRow.id = existingId;
