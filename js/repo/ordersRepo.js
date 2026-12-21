@@ -113,6 +113,21 @@ export async function ordersOverview() {
 
 export const lineQtyText = (l) => [txt(l.qty), txt(l.unit)].filter(Boolean).join(" ");
 
+const DAY_MS = 86400000;
+const dayNum = (iso) => { const t = Date.parse(`${iso}T00:00:00Z`); return Number.isFinite(t) ? t / DAY_MS : null; };
+// מקנייות של מוצר: הכמות בקנייה האחרונה, וממוצע שבועי (4 שבועות אחרונים) וחודשי (3 חודשים אחרונים). בתחילת הדרך מחלקים בזמן שעבר בפועל
+export function buyStats(buys, todayIso = localDate(new Date())) {
+    const dated = buys.filter((b) => dayNum(b.date) != null).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.inv - a.inv));
+    if (!dated.length) return { qty: "", last: null, week: null, month: null };
+    const top = dated[0];
+    const last = dated.filter((b) => b.inv === top.inv).reduce((s, b) => s + b.q, 0);
+    const today = dayNum(todayIso), first = Math.min(...dated.map((b) => dayNum(b.date)));
+    const span = Math.max(1, today - first + 1);
+    const within = (days) => dated.filter((b) => today - dayNum(b.date) < days).reduce((s, b) => s + b.q, 0);
+    const week = within(28) / Math.max(1, Math.min(4, span / 7)), month = within(90) / Math.max(1, Math.min(3, span / 30));
+    return { qty: String(fmt(last)), last: fmt(last), week: week > 0 ? fmt(Math.round(week * 10) / 10) : null, month: month > 0 ? fmt(Math.round(month * 10) / 10) : null };
+}
+
 const BASE_UNIT = { weight: 'ק"ג', liter: "ליטר", unit: "יח'" };
 const fmt = (n) => +Number(n).toFixed(3);
 
@@ -132,15 +147,16 @@ export async function suggestOrderLines(supplierId) {
         const base = { name: p ? p.name : name, pantry_item_id: p ? p.id : null, stock_factor: factor };
         if (!base.name) continue;
         const key = lineIdentity(base);
-        const g = groups.get(key) || { ...base, count: 0, sum: 0 };
+        const g = groups.get(key) || { ...base, count: 0, sum: 0, buys: [] };
         g.count++;
         g.sum += Number(it.quantity) || 0;
+        g.buys.push({ inv: inv.id, date: inv.invoice_date || "", q: Number(it.quantity) || 0 });
         const bu = p ? BASE_UNIT[p.unit_type] || "" : "";
         g.unit = factor ? (bu ? `ארגז/אריזה (${fmt(factor)} ${bu})` : "ארגז/אריזה") : bu;
         groups.set(key, g);
     }
     return [...groups.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "he")).map((g) => ({
-        name: g.name, unit: g.unit, qty: String(fmt(g.sum / g.count)), pantry_item_id: g.pantry_item_id, stock_factor: g.stock_factor, count: g.count,
+        name: g.name, unit: g.unit, pantry_item_id: g.pantry_item_id, stock_factor: g.stock_factor, count: g.count, ...buyStats(g.buys),
     }));
 }
 

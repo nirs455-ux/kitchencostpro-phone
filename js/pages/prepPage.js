@@ -6,7 +6,8 @@ import { enhanceSelect } from "../picker.js";
 import { dbGetAll, dbGet } from "../db.js";
 import { openIngredientPicker } from "./ingredientPicker.js";
 import { addPantryItem } from "../repo/pantryRepo.js";
-import { orderOptions, setOrderName } from "../repo/ordersRepo.js";
+import { orderOptions, setOrderName, validEmail } from "../repo/ordersRepo.js";
+import { buildInventoryView } from "../repo/inventoryRepo.js";
 import { loadSalesCtx } from "../repo/salesRepo.js";
 import { planPrep, groupBySupplier, entryQuantity, allergenCheck, parseQty, rowGuests, DEFAULT_MARGIN_PCT } from "../prepPlan.js";
 import { ALLERGENS } from "../allergens.js";
@@ -65,6 +66,9 @@ async function renderEvent(container, mode = "all") {
     const [ctx, suppliers] = await Promise.all([loadSalesCtx(), dbGetAll("suppliers")]);
     let plans = await listPlans();
     const orderOpts = await orderOptions();
+    let inventory = [];
+    try { inventory = await buildInventoryView(); } catch (e) { inventory = []; }
+    let useStock = (await getSetting("order_use_stock", true)) !== false; // אותה בחירה כמו בהזמנה לימים הקרובים
     let histPts = []; // סרוויסים קודמים, להשוואת הגרם לסועד בתפריט למה שהיה בפועל
     if (mode === "service") { try { histPts = historyPoints(await serviceHistoryPlans(plans), ctx.pantry); } catch (e) { histPts = []; } }
     let stdMenu = await getServiceMenu(); // התפריט הקבוע של הסרוויס
@@ -352,7 +356,18 @@ async function renderEvent(container, mode = "all") {
         const prepRecipes = Object.entries(allRecipes).map(([id, g]) => ({ id, name: (ctx.recipes.get(Number(id)) || {}).name || "?", g })).sort((a, b) => a.name.localeCompare(b.name, "he"));
 
         // הזמנות: חישוב לפי ספק + פריטים ידניים שנבחר להם ספק (מצטרפים להזמנה של אותו ספק); בלי ספק -> כרטיס "הוספות ידניות"
-        const groups = groupBySupplier(result.pantry, ctx.pantry, suppliers, orderOpts).map((g) => ({ ...g, extras: [] }));
+        // מלאי שיש (לפי הספירה האחרונה והקניות והמכירות מאז) מופחת מההזמנה
+        const stockOf = new Map();
+        if (useStock) for (const v of inventory) if (v.last_count_date) stockOf.set(v.id, Math.max(0, Number(v.theoretical_quantity) || 0));
+        const orderPantry = {};
+        let inStock = 0;
+        for (const [id, u] of Object.entries(result.pantry)) {
+            const left = u - (stockOf.get(Number(id)) || 0);
+            if (!(left > 0.0001)) { inStock++; continue; }
+            const row = ctx.pantry.get(Number(id));
+            orderPantry[id] = left === u ? u : row && row.unit_type === "unit" ? Math.ceil(Math.round(left * 1000) / 1000) : Math.ceil(Math.round(left * 100000) / 1000) / 100;
+        }
+        const groups = groupBySupplier(orderPantry, ctx.pantry, suppliers, orderOpts).map((g) => ({ ...g, extras: [] }));
         const loose = [];
         for (const c of customOrder) {
             const sup = c.supplier_id ? suppliers.find((s) => s.id === c.supplier_id) : null;
@@ -394,9 +409,10 @@ async function renderEvent(container, mode = "all") {
                 ${customPrep.map(customRow).join("")}
                 <div class="btn-row" style="margin-top:8px;"><button type="button" class="btn btn-secondary btn-small" id="pp-print">🖨️ הדפס צ'ק ליסט</button><button type="button" class="btn btn-secondary btn-small" id="pp-wa">📤 שלח בוואטסאפ</button><select id="pp-lang" class="btn-small" aria-label="שפה">${SHARE_LANG_LIST.map(([c, , n]) => `<option value="${c}">${n}</option>`).join("")}<option value="__other__">אחר...</option></select><input type="text" id="pp-lang-other" class="btn-small" style="display:none;width:9em;" placeholder="שפה" aria-label="שפה"></div>
             </div>` : ""}
-            ${orderKeys.length ? `<div class="card-title" style="margin:14px 4px 4px;">מה להזמין <span class="muted">· הוזמנו ${po.finished} מתוך ${po.total}</span> ${info("מחולק לפי רשימת ההזמנה הקבועה של כל ספק, ובלעדיה לפי הקנייה האחרונה. פריטים ידניים שנבחר להם ספק מצטרפים אליו. כמויות מעוגלות כלפי מעלה, ואריזות שלמות כשהספק מוכר בארגז. ✎ משנה כמות.")}</div>` : ""}
+            ${orderKeys.length || inStock ? `<div class="card-title" style="margin:14px 4px 4px;">מה להזמין <span class="muted">· הוזמנו ${po.finished} מתוך ${po.total}</span> ${info("מחולק לפי רשימת ההזמנה הקבועה של כל ספק, ובלעדיה לפי הקנייה האחרונה. פריטים ידניים שנבחר להם ספק מצטרפים אליו. כמויות מעוגלות כלפי מעלה, ואריזות שלמות כשהספק מוכר בארגז. ✎ משנה כמות.")}</div>
+            <label class="checkbox-field" style="margin:0 4px 6px;"><input type="checkbox" id="pp-stock" ${useStock ? "checked" : ""}><span>הפחת מלאי</span></label>${inStock ? `<div class="muted" style="margin:0 4px 6px;">${inStock} פריטים מכוסים מהמלאי ולא נכללו בהזמנה</div>` : ""}` : ""}
             ${groups.map((g, gi) => `<div class="card">
-                <div class="card-row"><b>${g.supplier ? escapeHtml(g.supplier.name) : "ללא ספק קבוע"}</b>${g.supplier ? `<button type="button" class="btn btn-secondary btn-small" data-copy="${gi}">העתק</button>` : ""}</div>
+                <div class="card-row"><b>${g.supplier ? escapeHtml(g.supplier.name) : "ללא ספק קבוע"}</b>${g.supplier ? `<span><button type="button" class="btn btn-secondary btn-small" data-copy="${gi}">העתק</button> <button type="button" class="btn btn-secondary btn-small" data-mail="${gi}">✉️ מייל</button> <button type="button" class="btn btn-secondary btn-small" data-wa="${gi}">💬 וואטסאפ</button></span>` : ""}</div>
                 ${g.supplier ? "" : '<div class="muted" style="margin:0 0 4px;">אין ספק קבוע לחומרי הגלם האלה. יש להוסיף אותם לרשימת ההזמנה של ספק.</div>'}
                 ${g.lines.map((l) => check(`o${l.id}`, `${escapeHtml(l.name)}${l.cheaper ? `<br><span class="muted cost-only">זול יותר אצל ${escapeHtml(l.cheaper)}</span>` : ""}`, cell(`o${l.id}`, lineQty(l)), { name: l.name, cur: lineQty(l, true) })).join("")}
                 ${g.extras.map(customRow).join("")}
@@ -454,11 +470,27 @@ async function renderEvent(container, mode = "all") {
             }
             if (!openWhatsapp(whatsappUrl(text))) toast("הדפדפן חסם את פתיחת הדף. יש לאפשר חלונות קופצים לאתר ולנסות שוב.");
         };
+        const stockBox = resEl.querySelector("#pp-stock");
+        if (stockBox) stockBox.onchange = async () => { useStock = stockBox.checked; await setSetting("order_use_stock", useStock); drawResult(); };
+        const groupText = (g) => orderText(g.supplier.name, new Date().toLocaleDateString("he-IL"), [...g.lines.map((l) => ({ name: l.name, qty: ov("o" + l.id, lineQty(l, true)) })), ...g.extras.map((c) => ({ name: c.label, qty: c.qty }))]);
+        resEl.querySelectorAll("[data-wa]").forEach((b) => {
+            b.onclick = () => {
+                const g = groups[Number(b.dataset.wa)];
+                if (!g.supplier.phone) toast("אין טלפון לספק. יש לבחור איש קשר, ואפשר להוסיף טלפון בפרטי הספק.");
+                if (!openWhatsapp(whatsappUrl(groupText(g), g.supplier.phone || ""))) toast("הדפדפן חסם את פתיחת הדף. יש לאפשר חלונות קופצים לאתר ולנסות שוב.");
+            };
+        });
+        resEl.querySelectorAll("[data-mail]").forEach((b) => {
+            b.onclick = () => {
+                const g = groups[Number(b.dataset.mail)];
+                if (!validEmail(g.supplier.email)) toast("אין מייל לספק. אפשר להוסיף בפרטי הספק.");
+                window.location.href = mailtoUrl(g.supplier.email || "", `הזמנה ל-${new Date().toLocaleDateString("he-IL")} - ${g.supplier.name}`, groupText(g));
+            };
+        });
         resEl.querySelectorAll("[data-copy]").forEach((b) => {
             b.onclick = async () => {
                 const g = groups[Number(b.dataset.copy)];
-                const lines = [...g.lines.map((l) => ({ name: l.name, qty: ov("o" + l.id, lineQty(l, true)) })), ...g.extras.map((c) => ({ name: c.label, qty: c.qty }))];
-                const text = orderText(g.supplier.name, new Date().toLocaleDateString("he-IL"), lines);
+                const text = groupText(g);
                 try { await navigator.clipboard.writeText(text); toast("ההזמנה הועתקה"); } catch (e) { toast("ההעתקה נכשלה"); }
             };
         });

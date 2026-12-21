@@ -13,10 +13,30 @@ export async function openOrderModal(supplier, onChanged, startTab = "order") {
     let book = await getOrderBook(supplier.id);
     let pantry = [];
     try { pantry = (await listAllPantryItems()).filter((p) => !p.parent_id); } catch (e) { /* ההשלמה האוטומטית היא רק עזר */ }
-    // רשימה ריקה: נבנית אוטומטית מהחשבוניות של הספק (כל מוצר ביחידה שבה נקנה, כמות רגילה = ממוצע הקניות)
+    // רשימה ריקה: נבנית אוטומטית מהחשבוניות של הספק (כל מוצר ביחידה שבה נקנה, כמות = הקנייה האחרונה)
     if (!book.list.length && !book.history.length) {
         try { const seed = (await suggestOrderLines(supplier.id)).slice(0, 60); if (seed.length) { book.list = await saveOrderList(supplier.id, seed); seeded = true; } } catch (e) { /* בונים ידנית */ }
     }
+    // הזמנה אחרונה (מההיסטוריה שנשלחה, ואם אין אז מהחשבונית האחרונה) וממוצע שבועי וחודשי מהחשבוניות
+    const stats = new Map();
+    try { for (const s of await suggestOrderLines(supplier.id)) stats.set(lineIdentity(s), s); } catch (e) { /* עזר בלבד */ }
+    const lastSent = (l) => {
+        for (const o of book.history) { const hit = (o.lines || []).find((x) => x.name === l.name && x.qty); if (hit) return hit; }
+        return null;
+    };
+    const lastText = (l) => {
+        const h = lastSent(l);
+        if (h) return lineQtyText(h);
+        const s = stats.get(lineIdentity(l));
+        if (s && s.last != null) return lineQtyText({ qty: s.last, unit: l.unit || s.unit });
+        return lineQtyText(l);
+    };
+    const lastQty = (l) => { const h = lastSent(l); if (h) return h.qty; const s = stats.get(lineIdentity(l)); return s && s.last != null ? String(s.last) : l.qty; };
+    const avgText = (l) => {
+        const s = stats.get(lineIdentity(l));
+        if (!s || (s.week == null && s.month == null)) return "";
+        return [s.week != null ? `ממוצע שבועי ${s.week}` : "", s.month != null ? `חודשי ${s.month}` : ""].filter(Boolean).join(" · ");
+    };
     let tab = startTab;
     const qtys = new Map(); // key -> כמות להזמנה הנוכחית
     let note = "";
@@ -85,12 +105,12 @@ export async function openOrderModal(supplier, onChanged, startTab = "order") {
     function drawOrder(body) {
         const rows = book.list.map((l) => `
             <div class="item-row-inputs"><div class="top-line">
-                <div style="flex:2;min-width:0;"><div style="font-weight:600;">${escapeHtml(l.name)}</div>${l.qty || l.unit ? `<div class="hint" style="margin:0;">רגיל: ${escapeHtml(lineQtyText(l))}</div>` : ""}</div>
+                <div style="flex:2;min-width:0;"><div style="font-weight:600;">${escapeHtml(l.name)}</div>${lastText(l) ? `<div class="hint" style="margin:0;">הזמנה אחרונה: ${escapeHtml(lastText(l))}</div>` : ""}${avgText(l) ? `<div class="hint" style="margin:0;">${escapeHtml(avgText(l))}</div>` : ""}</div>
                 <input type="text" inputmode="decimal" data-oq="${l.key}" value="${escapeHtml(qtys.get(l.key) || "")}" placeholder="כמות" style="width:74px;">
                 <span style="min-width:34px;font-size:13px;">${escapeHtml(l.unit)}</span>
             </div></div>`).join("");
         body.innerHTML = `
-            ${book.list.length ? `<div class="card-row" style="margin-bottom:6px;"><span class="hint" style="margin:0;">יש למלא כמות רק למה שרוצים להזמין.</span><button type="button" class="btn btn-secondary btn-small" id="oq-fill">מלא כמויות רגילות</button></div><div id="oq-list">${rows}</div>`
+            ${book.list.length ? `<div class="card-row" style="margin-bottom:6px;"><span class="hint" style="margin:0;">יש למלא כמות רק למה שרוצים להזמין.</span><button type="button" class="btn btn-secondary btn-small" id="oq-fill">מלא כמויות מההזמנה האחרונה</button></div><div id="oq-list">${rows}</div>`
                 : `<div class="empty-state">אין עדיין חשבוניות של הספק הזה, ולכן הרשימה ריקה.<br>אפשר להוסיף פריטים ידנית.</div><button type="button" class="btn btn-primary btn-block" id="oq-build">הוספת פריטים</button>`}
             <div class="field" style="margin-top:8px;"><label>הערות או מוצרים נוספים להזמנה הזו</label><textarea id="oq-note" rows="2" style="width:100%;" placeholder="למשל: לספק עד 7 בבוקר">${escapeHtml(note)}</textarea></div>
             <div class="hint" style="margin-top:6px;">${phone || email ? `יישלח אל: ${escapeHtml([phone, email].filter(Boolean).join(" · "))}` : "עוד לא הוזנו טלפון או מייל של הספק. אפשר להוסיף בלשונית פרטי ספק."}</div>`;
@@ -105,7 +125,7 @@ export async function openOrderModal(supplier, onChanged, startTab = "order") {
         const err = foot.querySelector(".error-msg");
         const fail = (m) => { err.textContent = m; err.style.display = "block"; };
         const fill = body.querySelector("#oq-fill");
-        if (fill) fill.onclick = () => { grab(); book.list.forEach((l) => { if (l.qty) qtys.set(l.key, l.qty); }); draw(); };
+        if (fill) fill.onclick = () => { grab(); book.list.forEach((l) => { const v = lastQty(l); if (v) qtys.set(l.key, v); }); draw(); };
         const bld = body.querySelector("#oq-build");
         if (bld) bld.onclick = () => { grab(); tab = "list"; draw(); };
 
@@ -158,11 +178,11 @@ export async function openOrderModal(supplier, onChanged, startTab = "order") {
                 <button type="button" class="btn btn-secondary btn-small" data-down="${i}" ${i === book.list.length - 1 ? "disabled" : ""}>↓</button>
                 <button type="button" class="btn btn-danger btn-small" data-del="${i}" aria-label="מחק">✕</button>
             </div><div class="top-line" style="margin-top:4px;">
-                <input type="text" inputmode="decimal" data-dq="${i}" value="${escapeHtml(l.qty)}" placeholder="כמות רגילה" style="width:42%;">
+                <input type="text" inputmode="decimal" data-dq="${i}" value="${escapeHtml(l.qty)}" placeholder="כמות קבועה" style="width:42%;">
                 <input type="text" data-du="${i}" value="${escapeHtml(l.unit)}" placeholder="יחידה (למשל ארגז)" style="width:50%;">
             </div></div>`).join("");
         body.innerHTML = `
-            <div class="hint">הרשימה נבנתה מהחשבוניות של הספק ונשמרת. הכמות הרגילה היא ממוצע הקניות הקודמות. אפשר לשנות, להוסיף ולסדר.</div>
+            <div class="hint">הרשימה נבנתה מהחשבוניות של הספק ונשמרת. אפשר לשנות, להוסיף ולסדר.</div>
             <div id="oq-rows">${rows || '<div class="empty-state">הרשימה ריקה.</div>'}</div>
             <div class="field" style="margin-top:8px;"><label>הוספת פריט (חומר גלם או שם חופשי)</label>
                 <div class="top-line"><input type="text" id="oq-add" list="oq-pantry-dl" placeholder="התחל להקליד שם" style="flex:1;"><button type="button" class="btn btn-primary btn-small" id="oq-add-btn">הוסף</button></div>
