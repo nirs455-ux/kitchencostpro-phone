@@ -42,8 +42,8 @@ const UNIT_FORM_LABELS = { weight: 'לפי משקל (מחיר לק"ג)', liter: 
 export async function renderPantryPage(container) {
     if (isStaffMode() && !STAFF_TABS.includes(currentTab)) currentTab = "inventory";
     if (currentTab === "processing" && !addonOn("yield")) currentTab = "products"; // תוספת כבויה
-    if (currentTab === "inventory" && !addonOn("count")) currentTab = isStaffMode() ? "waste" : "products"; // תוספת כבויה
-    const tabs = (isStaffMode() ? TABS.filter(([k]) => STAFF_TABS.includes(k)) : TABS).filter(([k]) => (k !== "inventory" || addonOn("count")) && (k !== "processing" || addonOn("yield")));
+    if (currentTab === "inventory" && !addonOn("stock")) currentTab = isStaffMode() ? "waste" : "products"; // תוספת כבויה
+    const tabs = (isStaffMode() ? TABS.filter(([k]) => STAFF_TABS.includes(k)) : TABS).filter(([k]) => (k !== "inventory" || addonOn("stock")) && (k !== "processing" || addonOn("yield")));
     const seg = `<div class="seg" id="pantry-seg">${tabs.map(([k, l]) => `<button type="button" data-tab="${k}" class="${k === currentTab ? "active" : ""}">${l}</button>`).join("")}</div>`;
     container.innerHTML = `${seg}<div id="pantry-tab"></div>`;
     const sub = container.querySelector("#pantry-tab");

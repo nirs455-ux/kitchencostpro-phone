@@ -44,11 +44,11 @@ const weightText = (g) => (g >= 1000 ? `${+(g / 1000).toFixed(2)} ק"ג` : `${g 
 // לשוניות הדף: מנות | מכירות | דוח סטיות
 let dishTab = "dishes";
 const DISH_TABS = [["dishes", "מנות"], ["sales", "מכירות"], ["gap", "דוח סטיות"]];
-const segHtml = () => !addonOn("sales") ? "" : `<div class="seg" id="ds-seg">${DISH_TABS.filter(([k]) => k === "dishes" || addonOn("sales")).map(([k, l]) => `<button type="button" data-tab="${k}" class="${k === dishTab ? "active" : ""}">${l}</button>`).join("")}</div>`;
+const segHtml = () => !addonOn("stock") ? "" : `<div class="seg" id="ds-seg">${DISH_TABS.filter(([k]) => k === "dishes" || addonOn("stock")).map(([k, l]) => `<button type="button" data-tab="${k}" class="${k === dishTab ? "active" : ""}">${l}</button>`).join("")}</div>`;
 function wireSeg(container) { container.querySelectorAll("#ds-seg [data-tab]").forEach((b) => { b.onclick = () => { dishTab = b.dataset.tab; renderDishesPage(container); }; }); }
 
 export async function renderDishesPage(container) {
-    if (dishTab !== "dishes" && !addonOn("sales")) dishTab = "dishes"; // תוספת כבויה
+    if (dishTab !== "dishes" && !addonOn("stock")) dishTab = "dishes"; // תוספת כבויה
     if (dishTab !== "dishes") {
         container.innerHTML = `${segHtml()}<div id="ds-sub"></div>`;
         wireSeg(container);

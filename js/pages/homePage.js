@@ -33,7 +33,7 @@ function renderStaffHome(container) {
         <button class="btn btn-primary btn-big btn-block" id="staff-shoot" style="margin:14px 0 6px;">📷 צלם קבלה</button>
         <div class="hint" style="text-align:center;margin-bottom:14px;">הקבלה נשלחת לבדיקה של המנהל</div>
         <button class="btn btn-secondary btn-big btn-block" id="staff-recipes" style="margin-bottom:10px;">📖 מתכונים</button>
-        ${addonOn("count") ? '<button class="btn btn-secondary btn-big btn-block" id="staff-count">📋 ספירת מלאי</button>' : ""}
+        ${addonOn("stock") ? '<button class="btn btn-secondary btn-big btn-block" id="staff-count">📋 ספירת מלאי</button>' : ""}
         <button class="btn btn-secondary btn-big btn-block" id="staff-waste" style="margin-top:10px;">🗑 רישום פחת</button>
         <div id="staff-sent" class="hint" style="text-align:center;margin-top:14px;"></div>`;
     const input = container.querySelector("#staff-file");
@@ -85,7 +85,7 @@ export async function renderHomePage(container) {
         <div class="qa-grid">
             <button type="button" class="qa-tile" id="qa-waste"><span class="qa-ic">🗑</span>רישום פחת</button>
             <button type="button" class="qa-tile" id="qa-recipe"><span class="qa-ic">📖</span>מתכון חדש</button>
-            ${addonOn("count") ? '<button type="button" class="qa-tile" id="qa-count"><span class="qa-ic">📋</span>ספירת מלאי</button>' : ""}
+            ${addonOn("stock") ? '<button type="button" class="qa-tile" id="qa-count"><span class="qa-ic">📋</span>ספירת מלאי</button>' : ""}
             <button type="button" class="qa-tile" id="qa-files"><span class="qa-ic">📁</span>קבצים</button>
         </div>
         <div class="sec-title">פעילות אחרונה</div>
@@ -108,7 +108,7 @@ export async function renderHomePage(container) {
     const cloudNow = getCloudStatus();
     const cloudFresh = cloudNow.enabled && cloudNow.lastBackup && daysSince(cloudNow.lastBackup) < 3; // גיבוי טרי בענן מחליף תזכורת לגיבוי ידני
     if (pantry.length + invoices.length > 0 && !cloudFresh && daysSince(lastExport) >= 7) items.push({ cls: "warn", icon: "💾", text: lastExport ? `לא בוצע גיבוי ${daysSince(lastExport)} ימים` : "עדיין לא בוצע גיבוי", btn: "ייצא", fn: async () => { await downloadExport(); rerender(); } });
-    if (addonOn("count") && counts.length && daysSince(lastCount) >= 14) items.push({ cls: "warn", icon: "📋", text: `ספירת המלאי האחרונה לפני ${daysSince(lastCount)} ימים`, btn: "לספירה", fn: () => go("inventory") });
+    if (addonOn("stock") && counts.length && daysSince(lastCount) >= 14) items.push({ cls: "warn", icon: "📋", text: `ספירת המלאי האחרונה לפני ${daysSince(lastCount)} ימים`, btn: "לספירה", fn: () => go("inventory") });
     const sts = await computeStatus();
     if (stale()) return;
     if (sts.agent === "bad") items.unshift({ cls: "danger", icon: "🤖", text: "עוזר ה-AI אינו מחובר, ולכן לא ניתן לסרוק חשבוניות ומתכונים מתמונה", btn: "חבר", fn: () => openWizardAt(1) });

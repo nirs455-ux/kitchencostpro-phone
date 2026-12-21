@@ -4,13 +4,12 @@ import { dbGetAll } from "./db.js";
 import { getSetting, setSetting } from "./repo/settingsRepo.js";
 
 export const ADDONS = [
-    { key: "count", icon: "📋", label: "ספירת מלאי", desc: "ספירה, דף ספירה להדפסה, צילום דף והקראה בקול, והתראת ספירה בבית." },
+    { key: "stock", icon: "📋", label: "מלאי ומכירות", desc: "ספירת מלאי, דיווח מכירות ודוח סטיות." },
     { key: "prep", icon: "📝", label: "מיז אן פלאס", desc: "תפריט וסועדים: מה להכין ומה להזמין, צ'ק ליסט להדפסה ולשליחה לטבחים." },
-    { key: "sales", icon: "📈", label: "מכירות ודוח סטיות", desc: "דיווח מכירות, צריכה תיאורטית מול ספירה בפועל." },
     { key: "scan", icon: "🧾", label: "סריקת חשבוניות והנהלת חשבונות", desc: "צילום חשבונית שנקראת אוטומטית, וייצוא לאקסל." },
     { key: "nutrition", icon: "🥗", label: "תזונה ואלרגנים", desc: "אלרגנים וערכים תזונתיים למתכונים (USDA, ברקוד, צילום תווית)." },
     { key: "producer", icon: "🏭", label: "יצרן ומדבקות", desc: "מוצרים באריזה ומדבקות להדפסה." },
-    { key: "pct", icon: "％", label: "כמות באחוזים בשורת מתכון", desc: "כמות באחוז מהבסיס או מהמסה, לבצקים ולרטבים." },
+    { key: "pct", icon: "％", label: "מתכון אופים", desc: "כמות באחוז מהבסיס או מהמסה, לבצקים ולרטבים." },
     { key: "est", icon: "🍋", label: "יחידות לפי משקל ממוצע", desc: "כמות ביחידות או במ\"ל מיץ, והמערכת מחשבת גרמים לפי משקל יחידה ממוצע." },
     { key: "yield", icon: "🔪", label: "ניצולת ופירוק", desc: "לשונית בחומרי הגלם: ניצולת וקפוא לכל מוצר, ופירוק מוצר שלם לתוצרים. ניצולת בשורת מתכון זמינה תמיד." },
     // "service" (סרוויסים, הפשרות וכרטיס היום) הוסר מהרשימה: נבנה למסעדה אחת. הקוד נשאר, ובלי המפתח הוא כבוי לכולם
@@ -29,7 +28,8 @@ export function initialAddons({ hasData, producerMode = false } = {}) {
 // ערך שמור (מגיבוי ישן/פגום) -> קבוצה תקינה של מפתחות מוכרים בלבד
 export function parseAddons(raw) {
     if (!Array.isArray(raw)) return null;
-    return new Set(raw.filter((k) => ADDON_KEYS.includes(k)));
+    const keys = raw.map((k) => (k === "count" || k === "sales" ? "stock" : k)); // "ספירת מלאי" ו"מכירות" אוחדו לתוספת אחת
+    return new Set(keys.filter((k) => ADDON_KEYS.includes(k)));
 }
 
 let enabled = null; // Set אחרי הטעינה. לפני כן הכול מוצג (כדי לא להסתיר דבר בטעות)

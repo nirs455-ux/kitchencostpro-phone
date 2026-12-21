@@ -77,7 +77,7 @@ async function navigate(pageKey) {
     crumb("navigate " + pageKey);
     await ensureCostsFresh(); // שינוי מחיר בחומרי הגלם שעדיין מחושב מחדש במתכונים/מנות: ממתינים כדי שלא יוצג מספר ישן
     if (!PAGES[pageKey]) pageKey = "home";
-    if ((pageKey === "prep" && !addonOn("prep")) || (pageKey === "inventory" && !addonOn("count"))) pageKey = "home"; // תוספת כבויה
+    if ((pageKey === "prep" && !addonOn("prep")) || (pageKey === "inventory" && !addonOn("stock"))) pageKey = "home"; // תוספת כבויה
     // הגדרות מוגנות בקוד מנהל (אם הוגדר). יצרן לא רואה מנות.
     if (pageKey === "settings" && (await hasPin()) && !settingsUnlocked()) {
         guardSettings(() => navigate("settings"), () => { if (location.hash === "#settings") navigate("home"); });
