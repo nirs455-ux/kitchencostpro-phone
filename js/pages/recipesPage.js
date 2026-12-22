@@ -316,7 +316,7 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
             }
         } catch (e) { /* החיבור האוטומטי הוא עזר בלבד: המתכון נפתח כמו שהוא */ }
     }
-    if (!addonOn("nutrition") && (startTab === "label" || startTab === "nutri")) startTab = "recipe"; // תוספת כבויה
+    if (!addonOn("producer") && startTab === "nutri") startTab = "recipe"; // תוספת כבויה
     const rows = await dbGetAll("pantryItems");
     const byId = new Map(rows.map((p) => [p.id, p]));
     let nutriDb = await getNutritionDb();
@@ -569,17 +569,18 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
             </div>` : '<div class="hint-warn">יש להזין מקדם או משקל גדולים מ-0.</div>'}`;
         } else {
             body = `
-            <div class="card-title" style="margin:6px 0 4px;">רשימת רכיבים לתווית ${info("רכיבים לפי משקל יורד, והצהרת אלרגנים מצטברת מהרכיבים. זו טיוטה לעזר - האחריות לתיוג ולתקנות היא של בעל העסק. רכיב שלא הוגדרו לו אלרגנים מסומן כ'לא הוגדר' ולא כ'ללא אלרגנים'.")}</div>
-            <div class="card" style="white-space:pre-wrap;font-size:14px;line-height:1.6;">${escapeHtml(labelText)}</div>
+            ${addonOn("producer") ? `<div class="card-title" style="margin:6px 0 4px;">רשימת רכיבים לתווית ${info("רכיבים לפי משקל יורד, והצהרת אלרגנים מצטברת מהרכיבים. זו טיוטה לעזר - האחריות לתיוג ולתקנות היא של בעל העסק. רכיב שלא הוגדרו לו אלרגנים מסומן כ'לא הוגדר' ולא כ'ללא אלרגנים'.")}</div>
+            <div class="card" style="white-space:pre-wrap;font-size:14px;line-height:1.6;">${escapeHtml(labelText)}</div>` : `<div class="card" style="font-size:14px;line-height:1.6;">${label.allergens.length ? `<b>מכיל:</b> ${label.allergens.map(escapeHtml).join(", ")}` : label.unknown.length || !label.ingredients.length ? "לא הוגדרו אלרגנים ברכיבים." : "לא מכיל אלרגנים מוגדרים"}</div>
+            ${label.unknown.length ? `<div class="hint-warn">לא הוגדרו אלרגנים עבור: ${label.unknown.map(escapeHtml).join(", ")}</div>` : ""}`}
             <div class="card-title" style="margin:10px 0 4px;">אלרגנים לפי רכיב ${info("כאן מאשרים או מתקנים אילו אלרגנים יש בכל רכיב. השינוי נשמר במוצר ומשפיע על כל המתכונים שמשתמשים בו. ההצעה האוטומטית לפי שם המוצר היא רק עזר.")}</div>
             ${allergenRows().map((x) => `<div class="card-row" style="padding:6px 0;border-bottom:1px solid var(--border,#0001);"><span><b>${escapeHtml(x.name)}</b><br><span class="muted">${x.text}</span></span><button type="button" class="btn btn-secondary btn-small mgr-only" data-al-edit="${x.id}">ערוך</button></div>`).join("")}
-            <div class="checkbox-field" style="margin:10px 0 8px;"><input type="checkbox" id="d-pct" ${showPercent ? "checked" : ""}><label for="d-pct">הצגת אחוזים</label></div>
+            ${addonOn("producer") ? `<div class="checkbox-field" style="margin:10px 0 8px;"><input type="checkbox" id="d-pct" ${showPercent ? "checked" : ""}><label for="d-pct">הצגת אחוזים</label></div>
             <div class="btn-row">
                 <button type="button" class="btn btn-secondary btn-small" id="d-copy">📋 העתק</button>
                 <button type="button" class="btn btn-secondary btn-small" id="d-share">📤 שתף</button>
                 <button type="button" class="btn btn-secondary btn-small" id="d-print">🖨 הדפס</button>
                 <button type="button" class="btn btn-secondary btn-small" id="d-sticker">🏷 מדבקה</button>
-            </div>`;
+            </div>` : ""}`;
         }
 
         const overlay = openModal(`
@@ -589,8 +590,8 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
             <div class="seg" id="d-seg">
                 <button type="button" data-t="recipe" class="${tab === "recipe" ? "active" : ""}">מתכון</button>
                 <button type="button" data-t="percent" class="${tab === "percent" ? "active" : ""}">באחוזים</button>
-                ${addonOn("nutrition") ? `<button type="button" data-t="label" class="${tab === "label" ? "active" : ""}">אלרגנים</button>
-                <button type="button" data-t="nutri" class="${tab === "nutri" ? "active" : ""}">תזונה</button>` : ""}
+                <button type="button" data-t="label" class="${tab === "label" ? "active" : ""}">אלרגנים</button>
+                ${addonOn("producer") ? `<button type="button" data-t="nutri" class="${tab === "nutri" ? "active" : ""}">תזונה</button>` : ""}
                 <button type="button" data-t="gen" class="${tab === "gen" ? "active" : ""}">התאמת כמויות</button>
             </div>
             ${body}

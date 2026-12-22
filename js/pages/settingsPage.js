@@ -169,7 +169,7 @@ export async function renderSettingsPage(container) {
     // המתג הישן של מודול יצרן וכפתור הקיצור: נשארים רק כשהתוספת פעילה (המתג עצמו עבר לתוספות)
     container.querySelector("#f-producer-mode").closest(".card").hidden = true;
     if (!addonOn("producer")) container.querySelector("#btn-producer").closest(".card").hidden = true;
-    if (!addonOn("nutrition")) container.querySelector("#f-usdakey").closest(".card").hidden = true;
+    if (!addonOn("producer")) container.querySelector("#f-usdakey").closest(".card").hidden = true;
     container.querySelector("#btn-tour").onclick = async () => openTour({ role: (await getSetting("role")) || "manager" });
     container.querySelector("#set-qty").onchange = async (e) => { await saveQtyMode(e.target.value); toast("נשמר"); };
     container.querySelector("#btn-wizard").onclick = () => openSetupWizard({ onDone: () => location.reload() });
