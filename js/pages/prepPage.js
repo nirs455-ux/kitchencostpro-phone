@@ -114,12 +114,6 @@ async function renderEvent(container, mode = "all") {
                 <div class="field"><label>כמות סועדים</label><input type="text" inputmode="numeric" id="pp-guests" placeholder="80"></div>
                 <div class="field"><label>מרווח ביטחון באחוזים ${info("תוספת על הכמות המחושבת, כדי לא להישאר בלי. בבופה כדאי עשרה עד חמישה עשר. תבלינים לא תמיד גדלים ביחס ישר, לכן אפשר להוריד.")}</label><input type="text" inputmode="decimal" id="pp-margin"></div>
             </div>
-            <div class="field"><label>העדפות של הסועדים ${info("כשר, צמחוני וטבעוני. אחרי סימון אלרגיה או העדפה מזינים כמה סועדים, וכך רואים כמה מנות להכין.")}</label><div id="pp-diet" class="btn-row" style="flex-wrap:wrap;"></div></div>
-            <div id="pp-need-d"></div>
-            <details id="pp-alg-det"${isSvc ? "" : " open"}><summary style="cursor:pointer;margin:6px 0;font-weight:600;">אלרגנים</summary>
-            <div class="field"><label>אלרגנים של הסועדים ${info("מסמנים אלרגנים שיש בין הסועדים. האפליקציה רושמת אותם בתכנון ומזהירה על פריטים בתפריט שמכילים אותם, לפי הגדרות האלרגנים במערכת. פריט ידני ופריט בלי הגדרות לא נבדקים.")}</label><div id="pp-alg" class="btn-row" style="flex-wrap:wrap;"></div></div>
-            <div id="pp-need-a"></div></details>
-            <div class="field"><label>הערות לאירוע ${info("מקום חופשי לכל מה שלא קשור לאוכל: סידורים, הכרות, ארגון, שעות, ציוד. ההערות מופיעות במסמך האירוע.")}</label><textarea id="pp-note" rows="3" style="width:100%;" placeholder="סידורים, הכרות, ארגון, מה שצריך לזכור"></textarea></div>
         </div>
         <div class="card">
             ${isSvc ? '<details id="pp-menu-det"><summary class="card-title" style="margin:0 0 6px;cursor:pointer;">תפריט <span id="pp-menu-n" class="muted"></span></summary>' : '<div class="card-title" style="margin:0 0 6px;">תפריט</div>'}
@@ -127,6 +121,16 @@ async function renderEvent(container, mode = "all") {
             <button type="button" class="btn btn-secondary btn-block" id="pp-pick">＋ הוספת פריטים מהמערכת</button>
             <div id="pp-menu"></div>
             ${isSvc ? "</details>" : ""}
+        </div>
+        <div class="card">
+            <details id="pp-more"><summary class="card-title" style="margin:0;cursor:pointer;">העדפות, אלרגנים והערות</summary>
+            <div class="field"><label>העדפות של הסועדים ${info("כשר, צמחוני וטבעוני. אחרי סימון אלרגיה או העדפה מזינים כמה סועדים, וכך רואים כמה מנות להכין.")}</label><div id="pp-diet" class="btn-row" style="flex-wrap:wrap;"></div></div>
+            <div id="pp-need-d"></div>
+            <details id="pp-alg-det"><summary style="cursor:pointer;margin:6px 0;font-weight:600;">אלרגנים</summary>
+            <div class="field"><label>אלרגנים של הסועדים ${info("מסמנים אלרגנים שיש בין הסועדים. האפליקציה רושמת אותם בתכנון ומזהירה על פריטים בתפריט שמכילים אותם, לפי הגדרות האלרגנים במערכת. פריט ידני ופריט בלי הגדרות לא נבדקים.")}</label><div id="pp-alg" class="btn-row" style="flex-wrap:wrap;"></div></div>
+            <div id="pp-need-a"></div></details>
+            <div class="field"><label>הערות לאירוע ${info("מקום חופשי לכל מה שלא קשור לאוכל: סידורים, הכרות, ארגון, שעות, ציוד. ההערות מופיעות במסמך האירוע.")}</label><textarea id="pp-note" rows="3" style="width:100%;" placeholder="סידורים, הכרות, ארגון, מה שצריך לזכור"></textarea></div>
+            </details>
         </div>
         <div class="card" id="sv-card" style="display:none;">
             <div class="card-title" style="margin:0 0 6px;">דף סרוויס ${info("לכל נתח בתפריט מזינים בקילו כמה יצא לסרוויס, כמה חזר, כמה נזרק וכמה פחת. האפליקציה מחשבת את הצריכה בפועל ואת הגרם לסועד. בשר שבושל ושומש שוב נספר כחזר.")}</div>
@@ -190,6 +194,7 @@ async function renderEvent(container, mode = "all") {
         });
         }
         if (plan.allergens.length) q("#pp-alg-det").open = true;
+        if (plan.allergens.length || plan.diets.length || plan.note) q("#pp-more").open = true;
     }
     const bind = (sel, key) => { q(sel).oninput = async (e) => { plan[key] = e.target.value; if (isSvc && key === "date") plan.name = svcName(plan); drawMenu(); drawResult(); updAll(); await persist(); }; };
     q("#pp-note").oninput = async (e) => { plan.note = e.target.value; await persist(); };

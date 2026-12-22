@@ -34,9 +34,9 @@ export async function renderSettingsPage(container) {
 
     container.innerHTML = `
         <div class="px-sec set-sec" data-sec="addons">
-            <div class="px-sh"><span class="px-ic" style="background:var(--brand-soft);">🧩</span><b>Add-ons</b><span class="px-chev">${setOpen.has("addons") ? "▾" : "◂"}</span></div>
+            <div class="px-sh"><span class="px-ic" style="background:var(--brand-soft);">🧩</span><b>תוספות</b><span class="px-chev">${setOpen.has("addons") ? "▾" : "◂"}</span></div>
             <div class="set-body" ${setOpen.has("addons") ? "" : "hidden"}>
-                <div class="hint" style="margin-bottom:6px;">בוחרים אילו Add-ons פועלים אצלך. הבסיס תמיד פעיל: חומרי גלם, מתכונים, מנות, פחת, ספקים והזמנות. Add-on כבוי נעלם מהמסכים ולא מוחק נתונים, והפעלה מחדש מחזירה הכול.</div>
+                <div class="hint" style="margin-bottom:6px;">תוספת כבויה נעלמת מהמסכים, והנתונים נשמרים.</div>
                 ${ADDONS.map((a) => `<div class="card"><div class="checkbox-field"><input type="checkbox" id="ad-${a.key}" data-addon="${a.key}" ${addonOn(a.key) ? "checked" : ""}><label for="ad-${a.key}"><b>${a.icon} ${a.label}</b><br><span class="muted">${a.desc}</span></label></div></div>`).join("")}
             </div>
         </div>

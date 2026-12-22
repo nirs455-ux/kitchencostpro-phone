@@ -71,7 +71,23 @@ const STAFF_PAGES = new Set(["home", "recipes", "inventory", "waste"]); // מצ�
 const view = document.getElementById("view");
 let selfHash = null; // מעבר ש-navigate עצמו כתב לכתובת (ה-hashchange שלו לא מצייר שוב)
 const pageTitle = document.getElementById("page-title");
-const navButtons = document.querySelectorAll("#bottom-nav button");
+const navButtons = document.querySelectorAll("#bottom-nav button[data-page]");
+
+// בטלפון: עד חמישה כפתורים בתפריט התחתון. כשיש יותר, ארבעה ראשונים ו"עוד"
+function layoutNav() {
+    const more = document.getElementById("nav-more");
+    const shown = [...navButtons].filter((b) => b.style.display !== "none");
+    navButtons.forEach((b) => b.classList.remove("nav-over"));
+    const over = shown.length > 5 ? shown.slice(4) : [];
+    over.forEach((b) => b.classList.add("nav-over"));
+    more.style.display = over.length ? "" : "none";
+    more.classList.toggle("active", over.some((b) => b.classList.contains("active")));
+}
+document.getElementById("nav-more").addEventListener("click", () => {
+    const over = [...navButtons].filter((b) => b.classList.contains("nav-over"));
+    const ov = openModal(`<div class="btn-row" style="flex-direction:column;">${over.map((b) => `<button type="button" class="btn btn-secondary btn-block" data-go="${b.dataset.page}">${b.innerHTML}</button>`).join("")}</div>`);
+    ov.querySelectorAll("[data-go]").forEach((b) => { b.onclick = () => { closeModal(); navigate(b.dataset.go); }; });
+});
 
 async function navigate(pageKey) {
     crumb("navigate " + pageKey);
@@ -97,7 +113,9 @@ async function navigate(pageKey) {
     const shown = inPantry ? PAGES.pantry : PAGES[pageKey];
     const navKey = inPantry && !isStaffMode() ? "pantry" : pageKey === "waste" ? "inventory" : pageKey;
     navButtons.forEach((b) => b.classList.toggle("active", b.dataset.page === navKey));
-    pageTitle.textContent = (restaurantTitle() || "KitchenCostPro") + " - " + shown.title; // עם כמה מסעדות, השם תמיד מוצג בכותרת
+    layoutNav();
+    const rest = restaurantTitle();
+    pageTitle.textContent = pageKey === "home" ? rest || "KitchenCostPro" : rest ? rest + " - " + shown.title : shown.title; // עם כמה מסעדות, השם תמיד מוצג בכותרת
     document.getElementById("page-info").innerHTML = shown.info ? info(shown.info) : "";
     view.innerHTML = '<div class="empty-state">טוען...</div>';
     renderStatusIcons();
@@ -176,7 +194,8 @@ const refreshPrepNav = () => {
 await refreshProducerNav();
 refreshPrepNav();
 window.addEventListener("kcp-nav-refresh", refreshProducerNav);
-document.addEventListener("kcp-addons", () => { refreshProducerNav(); refreshPrepNav(); renderStatusIcons(); });
+document.addEventListener("kcp-addons", async () => { await refreshProducerNav(); refreshPrepNav(); layoutNav(); renderStatusIcons(); });
+window.addEventListener("kcp-nav-refresh", () => setTimeout(layoutNav, 100));
 await initCloud().catch(() => {}); // גיבוי אוטומטי לענן (אם מחובר)
 try { if (sessionStorage.getItem("kcp_pulled")) { sessionStorage.removeItem("kcp_pulled"); toast("עודכן מהענן ✓"); } } catch (e) { /* לא קריטי */ }
 // פתיחה בלי כתובת (למשל אחרי שהטלפון סגר את האפליקציה ברקע, או חזרה ממצלמה/בורר קבצים): חוזרים לדף האחרון ולא לבית

@@ -121,16 +121,13 @@ export async function renderRecipesPage(container) {
         if (recipes.length === 0) { list.innerHTML = '<div class="empty-state">אין עדיין מתכונים. יש ללחוץ על +.</div>'; return; }
         if (!shown.length) { list.innerHTML = `<div class="empty-state">${q ? "לא נמצא מתכון תואם." : "אין מתכונים בקטגוריה הזו."}</div>`; return; }
         const searching = !!normalize(q);
-        const showEmpty = !searching && recipeFilter === "all" && !isStaffMode();
         // קטגוריות עם מתכונים קודם, מהרבה לפחות; הריקות בסוף. בתוך אותו מספר: הסדר הרגיל
-        const baseOrder = orderCategories([...shown.map((r) => r.category), ...(showEmpty ? savedCats : [])]);
+        const baseOrder = orderCategories(shown.map((r) => r.category));
         const cnt = new Map(baseOrder.map((c) => [c, shown.filter((r) => r.category === c).length]));
         const rank = new Map(baseOrder.map((c, i) => [c, i]));
         const groups = [...baseOrder].sort((a, b) => (cnt.get(b) > 0) - (cnt.get(a) > 0) || cnt.get(b) - cnt.get(a) || rank.get(a) - rank.get(b)).map((cat) => {
             const inCat = shown.filter((r) => r.category === cat);
-            const empty = document.createElement("div");
-            empty.className = "empty-state"; empty.style.padding = "8px 14px"; empty.textContent = "אין מתכונים בקטגוריה הזו.";
-            return { key: "rc:" + cat, title: cat, ic: "📖", tint: "var(--brand-soft)", count: inCat.length, dim: inCat.length === 0, rows: inCat.length ? inCat.map((r) => renderRecipeRow(r, container)) : [empty] };
+            return { key: "rc:" + cat, title: cat, ic: "📖", tint: "var(--brand-soft)", count: inCat.length, rows: inCat.map((r) => renderRecipeRow(r, container)) };
         });
         list.appendChild(groupsEl(groups, rcOpen, searching, (k) => { if (rcOpen.has(k)) rcOpen.delete(k); else rcOpen.add(k); draw(); }));
     };
@@ -488,7 +485,7 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
             ${eggNotes.map((e) => `<div class="hint-warn" style="background:var(--brand-soft);color:var(--text);">${escapeHtml(eggSummaryText(e))}</div>`).join("")}
             ${r.method ? `<div class="card-title" style="margin:12px 0 4px;">הוראות הכנה</div><div style="white-space:pre-wrap;font-size:14px;">${escapeHtml(r.method)}</div>` : ""}
             ${r.notes ? `<div class="card-title" style="margin:12px 0 4px;">הערות</div><div style="white-space:pre-wrap;font-size:14px;">${escapeHtml(r.notes)}</div>` : ""}
-            <div class="btn-row"><button type="button" class="btn btn-secondary btn-small" id="d-print-recipe">🖨 הדפסת מתכון</button><button type="button" class="btn btn-secondary btn-small" id="d-wa-recipe">💬 שליחה בוואטסאפ</button><select id="d-wa-lang" class="btn-small" aria-label="שפה">${SHARE_LANG_LIST.map(([c, , n]) => `<option value="${c}">${n}</option>`).join("")}<option value="__other__">אחר...</option></select><input type="text" id="d-wa-lang-other" class="btn-small" style="display:none;width:9em;" placeholder="שפה" aria-label="שפה"><button type="button" class="btn btn-secondary btn-small" id="d-wa-text">💬 שליחה כטקסט</button><button type="button" class="btn btn-secondary btn-small mgr-only" id="d-make-product">🏷 מוצר ומדבקה</button>${r.source_file ? '<button type="button" class="btn btn-accent btn-small" id="d-source">📎 המסמך המקורי</button>' : ""}</div>`;
+            <details class="share-box"><summary class="btn btn-secondary btn-small">📤 שליחה והדפסה</summary><div class="btn-row"><button type="button" class="btn btn-secondary btn-small" id="d-print-recipe">🖨 הדפסת מתכון</button><button type="button" class="btn btn-secondary btn-small" id="d-wa-recipe">💬 שליחה בוואטסאפ</button><select id="d-wa-lang" class="btn-small" aria-label="שפה">${SHARE_LANG_LIST.map(([c, , n]) => `<option value="${c}">${n}</option>`).join("")}<option value="__other__">אחר...</option></select><input type="text" id="d-wa-lang-other" class="btn-small" style="display:none;width:9em;" placeholder="שפה" aria-label="שפה"><button type="button" class="btn btn-secondary btn-small" id="d-wa-text">💬 שליחה כטקסט</button></div></details><div class="btn-row"><button type="button" class="btn btn-secondary btn-small mgr-only" id="d-make-product">🏷 מוצר ומדבקה</button>${r.source_file ? '<button type="button" class="btn btn-accent btn-small" id="d-source">📎 המסמך המקורי</button>' : ""}</div>`;
         } else if (tab === "percent") {
             const pv = pctView();
             body = pv ? `
