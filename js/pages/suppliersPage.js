@@ -54,6 +54,7 @@ export async function renderSuppliersPage(container) {
     const trashCount = (await listInvoicesWithItems({ trashed: true })).length;
     const months = [...new Set(invoices.map((i) => (i.invoice_date || "").slice(0, 7)).filter(Boolean))].sort().reverse();
 
+    if (uiTab === "orders" && !addonOn("orders")) uiTab = "invoices"; // תוספת כבויה
     container.innerHTML = `
         <div class="sup-actions">
             ${addonOn("scan") ? '<button class="btn btn-primary btn-big" id="btn-scan">📷 סריקת חשבונית</button>' : ""}
@@ -64,7 +65,7 @@ export async function renderSuppliersPage(container) {
             <button data-tab="invoices">חשבוניות <span class="seg-n">${invoices.length}</span></button>
             <button data-tab="summary">סיכום</button>
             <button data-tab="suppliers">ספקים <span class="seg-n">${suppliers.length}</span></button>
-            <button data-tab="orders">הזמנות</button>
+            ${addonOn("orders") ? '<button data-tab="orders">הזמנות</button>' : ""}
         </div>
         <div id="tab-body"></div>
     `;
@@ -291,7 +292,7 @@ export async function renderSuppliersPage(container) {
                     <h2>${escapeHtml(s.name)}</h2>
                     ${kegs.get(s.id) ? `<div class="card-row"><span>חביות אצלך</span><b>${kegs.get(s.id).count} · ${money(kegs.get(s.id).value)}</b></div><button type="button" class="btn btn-secondary btn-block" id="s-keg" style="margin-bottom:8px;">↩ החזרתי חביות</button>` : ""}
                     <div class="modal-actions" style="flex-wrap:wrap;">
-                        <button type="button" class="btn btn-primary" id="s-order">📦 הזמנות</button>
+                        ${addonOn("orders") ? '<button type="button" class="btn btn-primary" id="s-order">📦 הזמנות</button>' : ""}
                         <button type="button" class="btn btn-secondary" id="s-show">הצגת חשבוניות</button>
                         ${suppliers.length > 1 ? '<button type="button" class="btn btn-secondary" id="s-merge">אחד עם ספק אחר</button>' : ""}
                         <button type="button" class="btn btn-danger" id="s-del">מחק ספק</button>
@@ -300,7 +301,7 @@ export async function renderSuppliersPage(container) {
                 overlay.querySelector("#s-close").onclick = closeModal;
                 const kegBtn = overlay.querySelector("#s-keg");
                 if (kegBtn) kegBtn.onclick = () => { closeModal(); openKegReturnModal(s, kegs.get(s.id), rerender); };
-                overlay.querySelector("#s-order").onclick = () => { closeModal(); openOrderModal(s, rerender); };
+                if (addonOn("orders")) overlay.querySelector("#s-order").onclick = () => { closeModal(); openOrderModal(s, rerender); };
                 overlay.querySelector("#s-show").onclick = () => { closeModal(); uiFilter = { q: "", mode: "all", month: "", supplier: String(s.id) }; uiTab = "invoices"; rerender(); };
                 const mergeBtn = overlay.querySelector("#s-merge");
                 if (mergeBtn) mergeBtn.onclick = () => { closeModal(); openMergeModal(s, suppliers, rerender); };

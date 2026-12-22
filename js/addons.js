@@ -5,6 +5,7 @@ import { getSetting, setSetting } from "./repo/settingsRepo.js";
 
 export const ADDONS = [
     { key: "stock", icon: "📋", label: "מלאי ומכירות", desc: "ספירת מלאי, דיווח מכירות ודוח סטיות." },
+    { key: "orders", icon: "📦", label: "הזמנות לספקים", desc: "רשימת הזמנה, שליחה בוואטסאפ ובמייל, היסטוריה ותזכורות." },
     { key: "prep", icon: "📝", label: "מיז אן פלאס", desc: "תפריט וסועדים: מה להכין ומה להזמין, צ'ק ליסט להדפסה ולשליחה לטבחים." },
     { key: "scan", icon: "🧾", label: "סריקת חשבוניות והנהלת חשבונות", desc: "צילום חשבונית שנקראת אוטומטית, וייצוא לאקסל." },
     { key: "producer", icon: "🏭", label: "יצרן ומדבקות", desc: "מוצרים באריזה, מדבקות וערכים תזונתיים." },
@@ -47,6 +48,12 @@ export async function loadAddons() {
             if (!advWasOff) SPLIT_FROM_ADV.forEach((k) => stored.add(k));
             await setSetting(SETTING, [...stored]);
         }
+        // "הזמנות לספקים" עברה מהבסיס לתוספת: מי שכבר משתמש באפליקציה מקבל אותה דלוקה, פעם אחת
+        if (!(await getSetting("addon_orders_seen", false))) {
+            await setSetting("addon_orders_seen", true);
+            stored.add("orders");
+            await setSetting(SETTING, [...stored]);
+        }
         enabled = stored; return enabled;
     }
     let hasData = false;
@@ -55,6 +62,7 @@ export async function loadAddons() {
     await setSetting(SETTING, [...enabled]);
     await setSetting("addon_adv_seen", true);
     await setSetting("addon_split_seen", true);
+    await setSetting("addon_orders_seen", true);
     return enabled;
 }
 

@@ -1,12 +1,14 @@
 // תזכורות הזמנה לפי ימי החלוקה של הספקים: פופאפ בפתיחת האפליקציה (פעם ביום) ושורות במסך הבית.
 import { openModal, closeModal, escapeHtml } from "./ui.js";
 import { getSetting, setSetting } from "./repo/settingsRepo.js";
+import { addonOn } from "./addons.js";
 import { dueOrders, localDate } from "./repo/ordersRepo.js";
 import { openOrderModal } from "./pages/orderModal.js";
 import { isStaffMode } from "./staff.js";
 
 // שורות להצגה במסך הבית: { cls, icon, text, btn, fn }
 export async function orderAttnItems(onChanged) {
+    if (!addonOn("orders")) return [];
     if (isStaffMode()) return [];
     const due = await dueOrders();
     const open = (s) => () => openOrderModal(s, onChanged);
@@ -18,7 +20,7 @@ export async function orderAttnItems(onChanged) {
 // פופאפ בפתיחה: רק אם יש הזמנות להיום, ופעם אחת ביום
 export async function maybeShowOrderPopup() {
     try {
-        if (isStaffMode()) return;
+        if (!addonOn("orders") || isStaffMode()) return;
         const due = await dueOrders();
         if (!due.today.length) return;
         const today = localDate(new Date());
