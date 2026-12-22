@@ -119,7 +119,7 @@ export async function renderSalesTab(container) {
     drawPending();
 
     // היסטוריה: קבוצות סגורות לפי תאריך
-    const lines = await listSalesLines();
+    const lines = (await listSalesLines()).filter((l) => l.line_type !== "prep_made"); // הכנות מנוהלות ברשימת ההכנות
     const histEl = container.querySelector("#sl-history");
     if (!lines.length) { histEl.innerHTML = '<div class="empty-state">עדיין לא דווחו מכירות.</div>'; return; }
     const dates = [...new Set(lines.map((l) => l.report_date))];

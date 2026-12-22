@@ -20,7 +20,7 @@ export const parseLines = (text) => String(text || "").split(/\r?\n/).map(parseL
 // יום חדש: סימוני הביצוע מתאפסים, המשימות והכמויות נשארות
 export function rollDay(list, today) {
     if (list.day === today) return list;
-    return { ...list, day: today, items: (list.items || []).map((i) => ({ ...i, done: false })) };
+    return { ...list, day: today, items: (list.items || []).map(({ log_id, ...i }) => ({ ...i, done: false })) };
 }
 
 // מה שנשלח: כמות 0 = לא מכינים היום

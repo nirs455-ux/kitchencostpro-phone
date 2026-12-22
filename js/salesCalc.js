@@ -7,7 +7,7 @@ import { isEggProduct, eggSizeOf, partGrams } from "./eggs.js";
 import { rowForLine, dishLineRow } from "./yieldKb.js";
 
 export const SALES_LINE_TYPES = ["sold", "staff_meal", "cancelled_returned", "cancelled_consumed"];
-export const SALES_LINE_LABELS = { sold: "נמכר", staff_meal: "ארוחת צוות", cancelled_returned: "בוטל - חזר למלאי", cancelled_consumed: "בוטל - נצרך/נזרק" };
+export const SALES_LINE_LABELS = { sold: "נמכר", staff_meal: "ארוחת צוות", cancelled_returned: "בוטל - חזר למלאי", cancelled_consumed: "בוטל - נצרך/נזרק", prep_made: "הכנה" };
 // שורות שצורכות חומר גלם. "בוטל - חזר למלאי" לא צורך כלום.
 // דף המכירות היומי: מנה וליד כל אחת כמות. ריק או 0 מדולגים, ערך לא תקין מוחזר ב-bad
 export function dayLines(dishes, values) {
@@ -22,7 +22,10 @@ export function dayLines(dishes, values) {
     return { lines, bad };
 }
 
-export const CONSUMING_TYPES = new Set(["sold", "staff_meal", "cancelled_consumed"]);
+export const CONSUMING_TYPES = new Set(["sold", "staff_meal", "cancelled_consumed", "prep_made"]);
+
+// מתכון שמוכן מראש יורד מהמלאי כשמסמנים "בוצע" בהכנות (מהתאריך prep_since), ולכן מכירה ופחת לא מורידים אותו שוב
+export const prepSkipped = (recipe, date) => !!(recipe && recipe.prep_since && date && date >= recipe.prep_since);
 
 const round3 = (n) => Math.round((Number(n) || 0) * 1000) / 1000;
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
@@ -47,12 +50,13 @@ const topId = (row) => row.parent_id || row.id;
 function addUnits(out, id, units) { out[id] = (out[id] || 0) + units; }
 
 // מפרק גרמים של מתכון (לפי משקל סופי) לחומרי גלם ביחידות קנייה. תת-מתכונים נפרשים לרכיביהם.
-function explodeRecipe(ctx, recipeId, grams, pantryOut) {
+function explodeRecipe(ctx, recipeId, grams, pantryOut, date = "") {
     const recipe = ctx.recipes.get(recipeId);
     if (!recipe || !(Number(recipe.final_weight) > 0) || !(grams > 0)) return;
     const factor = grams / recipe.final_weight; // אותה חלוקה במשקל הסופי שבה עלות לגרם מחושבת
     const rows = ctx.recipeItems.get(recipeId) || [];
-    const flat = flattenRecipeItems(rows, ctx.recipes, (id) => ctx.recipeItems.get(id) || []);
+    const byId = { get: (id) => { const r = ctx.recipes.get(id); return prepSkipped(r, date) ? undefined : r; } }; // תת-מתכון שהוכן מראש כבר ירד
+    const flat = flattenRecipeItems(rows, byId, (id) => ctx.recipeItems.get(id) || []);
     const eggs = new Map(); // מזהה ביצה -> { white, yolk } בגרמים. חלבון וחלמון מאותן ביצים, ולכן לוקחים את המקסימום
     for (const it of flat) {
         const row = it.pantry_item_id != null ? ctx.pantry.get(it.pantry_item_id) : null;
@@ -85,7 +89,7 @@ export function explodeSale(line, ctx) {
         if (row) addUnits(pantry, topId(row), gramsToPurchaseUnits(row, qty));
     } else if (line.source_type === "recipe") {
         recipes[line.source_id] = (recipes[line.source_id] || 0) + qty;
-        explodeRecipe(ctx, line.source_id, qty, pantry);
+        if (line.line_type === "prep_made" || !prepSkipped(ctx.recipes.get(line.source_id), line.report_date)) explodeRecipe(ctx, line.source_id, qty, pantry, line.report_date);
     } else {
         for (const it of ctx.dishItems.get(line.source_id) || []) {
             const grams = (Number(it.quantity_g) || 0) * qty;
@@ -94,7 +98,7 @@ export function explodeSale(line, ctx) {
                 if (row) addUnits(pantry, topId(row), gramsToPurchaseUnits(dishLineRow(row, it.line_yield), grams));
             } else if (it.source_type === "recipe") {
                 recipes[it.source_id] = (recipes[it.source_id] || 0) + grams;
-                explodeRecipe(ctx, it.source_id, grams, pantry);
+                if (!prepSkipped(ctx.recipes.get(it.source_id), line.report_date)) explodeRecipe(ctx, it.source_id, grams, pantry, line.report_date);
             }
         }
     }
@@ -110,7 +114,7 @@ export function explodeWaste(log, ctx) {
     if (log.source_type === "recipe") {
         const grams = log.unit === "kg" ? qty * 1000 : qty;
         recipes[log.source_id] = grams;
-        explodeRecipe(ctx, log.source_id, grams, pantry);
+        if (!prepSkipped(ctx.recipes.get(log.source_id), log.date)) explodeRecipe(ctx, log.source_id, grams, pantry, log.date);
         return { pantry, recipes };
     }
     const row = ctx.pantry.get(log.source_id);

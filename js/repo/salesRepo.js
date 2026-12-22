@@ -59,6 +59,21 @@ export async function importSalesLines(lines) {
     return n;
 }
 
+// הכנה שבוצעה: שורת צריכה של מתכון (בגרם). מהיום הזה המתכון יורד מהמלאי בהכנה ולא במכירה
+export async function addPrepLine(recipeId, grams, date = todayIso()) {
+    const r = await dbGet("recipes", recipeId);
+    if (!r) throw new Error("המתכון לא נמצא");
+    if (lacksWeight(r)) throw new Error(noWeightMessage(r.name));
+    if (!r.prep_since || date < r.prep_since) await dbPut("recipes", { ...r, prep_since: date });
+    const line = { report_date: date, source_type: "recipe", source_id: recipeId, source_name: r.name, quantity: grams, line_type: "prep_made" };
+    const id = await dbPut("salesLines", line);
+    return { id, line: { ...line, id } };
+}
+export async function setTrayWeight(recipeId, trayG) {
+    const r = await dbGet("recipes", recipeId);
+    if (r) await dbPut("recipes", { ...r, tray_g: trayG > 0 ? trayG : null });
+}
+
 export async function listSalesLines() {
     return (await dbGetAll("salesLines")).sort((a, b) => b.report_date.localeCompare(a.report_date) || b.id - a.id);
 }

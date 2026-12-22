@@ -10,6 +10,11 @@ import { getSetting, setSetting } from "../repo/settingsRepo.js";
 import { getAgentKey } from "../agent.js";
 import { whatsappUrl } from "../shareText.js";
 import { todayIso } from "../repo/prepPlansRepo.js";
+import { dbGetAll } from "../db.js";
+import { prepGrams } from "../prepStock.js";
+import { addPrepLine, setTrayWeight, deleteSalesLine, loadSalesCtx } from "../repo/salesRepo.js";
+import { explodeSale } from "../salesCalc.js";
+import { buildInventoryView } from "../repo/inventoryRepo.js";
 import { FILE_ACCEPT } from "../filePrep.js";
 
 let currentId = null;
@@ -23,6 +28,8 @@ export async function renderPrepLists(container, onBack) {
     const save = () => savePrepLists(lists);
     const redraw = () => renderPrepLists(container, onBack);
     await save();
+    const recipes = (await dbGetAll("recipes")).filter((r) => r.status !== "draft" && Number(r.final_weight) > 0).sort((a, b) => a.name.localeCompare(b.name, "he"));
+    const recipeById = new Map(recipes.map((r) => [r.id, r]));
 
     const addList = async () => {
         const l = { id: newId(), name: lists.length ? `הכנות ${lists.length + 1}` : "הכנות", day: today, items: [] };
@@ -42,7 +49,7 @@ export async function renderPrepLists(container, onBack) {
             <div class="btn-row"><button type="button" class="btn btn-secondary btn-small" id="pl-new">＋ רשימה חדשה</button><button type="button" class="btn btn-secondary btn-small" id="pl-del">מחק רשימה</button></div>
         </div>
         <div class="card">
-            ${list.items.map((i, n) => `<div class="card-row" style="gap:6px;align-items:center;${i.done ? "opacity:.55;" : ""}"><input type="checkbox" data-done="${n}" aria-label="בוצע"${i.done ? " checked" : ""} style="width:22px;height:22px;flex:none;"><input type="text" data-label="${n}" aria-label="משימה" value="${escapeHtml(i.label)}" style="flex:1;min-width:0;"><input type="text" data-qty="${n}" aria-label="כמות" value="${escapeHtml(i.qty)}" placeholder="כמות" style="width:80px;flex:none;"><button type="button" class="btn btn-secondary btn-small" data-rm="${n}">✕</button></div>`).join("")}
+            ${list.items.map((i, n) => `<div class="card-row" style="gap:6px;align-items:center;${i.done ? "opacity:.55;" : ""}"><input type="checkbox" data-done="${n}" aria-label="בוצע"${i.done ? " checked" : ""} style="width:22px;height:22px;flex:none;"><input type="text" data-label="${n}" aria-label="משימה" value="${escapeHtml(i.label)}" style="flex:1;min-width:0;"><input type="text" data-qty="${n}" aria-label="כמות" value="${escapeHtml(i.qty)}" placeholder="כמות" style="width:80px;flex:none;"><button type="button" class="btn btn-secondary btn-small" data-rm="${n}">✕</button></div><div style="margin:0 0 6px;"><button type="button" class="btn-link" data-link="${n}">${recipeById.has(i.recipe_id) ? "📖 " + escapeHtml(recipeById.get(i.recipe_id).name) : "🔗 קישור למתכון"}</button></div>`).join("")}
             <div class="card-row" style="gap:6px;align-items:center;margin-top:8px;"><input type="text" id="pl-add-label" placeholder="משימה חדשה" style="flex:1;min-width:0;"><input type="text" id="pl-add-qty" placeholder="כמות" style="width:80px;flex:none;"><button type="button" class="btn btn-primary btn-small" id="pl-add">＋</button></div>
             <button type="button" class="btn btn-secondary btn-block" id="pl-import" style="margin-top:8px;">⬆ העלאת רשימה (קובץ, צילום או טקסט)</button>
         </div>
@@ -69,7 +76,30 @@ export async function renderPrepLists(container, onBack) {
         await save();
         await redraw();
     };
-    container.querySelectorAll("[data-done]").forEach((c) => { c.onchange = async () => { list.items[c.dataset.done].done = c.checked; await save(); await redraw(); }; });
+    // סימון "בוצע" בשורה שמקושרת למתכון מוריד את חומרי הגלם מהמלאי; ביטול הסימון מחזיר אותם
+    container.querySelectorAll("[data-done]").forEach((c) => { c.onchange = async () => {
+        const item = list.items[c.dataset.done];
+        const recipe = recipeById.get(item.recipe_id);
+        if (!c.checked) {
+            if (item.log_id) { await deleteSalesLine(item.log_id); delete item.log_id; toast("הוחזר למלאי"); }
+        } else if (recipe) {
+            const { grams, needTray } = prepGrams(item.qty, recipe.tray_g);
+            if (!grams) {
+                c.checked = false;
+                toast(needTray ? "יש להזין משקל מגש בקישור למתכון" : "יש להזין כמות במגשים, בקילו או בגרם");
+                return;
+            }
+            try {
+                const res = await addPrepLine(recipe.id, grams, today);
+                item.log_id = res.id;
+                await showPulled(res.line);
+            } catch (e) { c.checked = false; toast(e.message); return; }
+        }
+        item.done = c.checked;
+        await save();
+        await redraw();
+    }; });
+    container.querySelectorAll("[data-link]").forEach((b) => { b.onclick = () => openLink(list.items[b.dataset.link], recipes, async () => { await save(); await redraw(); }); });
     container.querySelectorAll("[data-label]").forEach((c) => { c.onchange = async () => { list.items[c.dataset.label].label = c.value.trim(); await save(); }; });
     container.querySelectorAll("[data-qty]").forEach((c) => { c.onchange = async () => { list.items[c.dataset.qty].qty = c.value.trim(); await save(); }; });
     container.querySelectorAll("[data-rm]").forEach((b) => { b.onclick = async () => { list.items.splice(Number(b.dataset.rm), 1); await save(); await redraw(); }; });
@@ -170,5 +200,46 @@ function openImport(append) {
         if (!rows.length) { fail("אין משימות להוספה"); return; }
         closeModal();
         await append(rows);
+    };
+}
+
+// כמה נמשך מהמלאי ומה נשאר
+async function showPulled(line) {
+    const ctx = await loadSalesCtx();
+    const units = explodeSale(line, ctx).pantry;
+    const stock = new Map((await buildInventoryView()).map((p) => [p.id, p]));
+    const unitName = (t) => (t === "weight" ? 'ק"ג' : t === "liter" ? "ליטר" : "יח'");
+    const num = (v) => +Number(v).toFixed(2);
+    const rows = Object.entries(units).map(([id, q]) => {
+        const row = ctx.pantry.get(Number(id));
+        if (!row) return "";
+        const s = stock.get(row.id);
+        const left = !s || !s.last_count_date ? '<span class="muted">לא נספר</span>' : `<span class="${s.theoretical_quantity < 0 ? "tag tag-danger" : ""}">נשאר <b>${num(s.theoretical_quantity)}</b></span>`;
+        return `<div class="card-row" style="padding:5px 0;border-bottom:1px solid var(--border,#0001);"><span><b>${escapeHtml(row.name)}</b><br><span class="muted">${num(q)} ${unitName(row.unit_type)}</span></span>${left}</div>`;
+    }).join("");
+    const ov = openModal(`<h2>נמשך מהמלאי</h2>${rows || '<div class="hint">אין במתכון חומרי גלם שמקושרים למזווה.</div>'}<div class="modal-actions"><button type="button" class="btn btn-primary" id="pl-ok">סגור</button></div>`);
+    ov.querySelector("#pl-ok").onclick = () => closeModal();
+}
+
+// קישור שורת הכנה למתכון, ומשקל של מגש אחד
+function openLink(item, recipes, done) {
+    const ov = openModal(`<h2>קישור למתכון</h2>
+        <div class="field"><label>מתכון</label><select id="pl-rc"><option value="">ללא קישור</option>${recipes.map((r) => `<option value="${r.id}"${r.id === item.recipe_id ? " selected" : ""}>${escapeHtml(r.name)}</option>`).join("")}</select></div>
+        <div class="field"><label>משקל מגש אחד בגרם ${info("שוקלים פעם אחת מגש מוכן. אחר כך כותבים בשורה כמה מגשים. ללא שקילה אפשר לכתוב בקילו.")}</label><input type="text" inputmode="numeric" id="pl-tray"></div>
+        <div class="modal-actions"><button type="button" class="btn btn-secondary" id="pl-no">ביטול</button><button type="button" class="btn btn-primary" id="pl-yes">שמור</button></div>`);
+    const sel = ov.querySelector("#pl-rc"), tray = ov.querySelector("#pl-tray");
+    const fill = () => { const r = recipes.find((x) => x.id === Number(sel.value)); tray.value = r && r.tray_g ? r.tray_g : ""; };
+    fill();
+    sel.onchange = fill;
+    ov.querySelector("#pl-no").onclick = () => closeModal();
+    ov.querySelector("#pl-yes").onclick = async () => {
+        const id = Number(sel.value) || null;
+        if (id) {
+            item.recipe_id = id;
+            const g = Number(String(tray.value).replace(",", ".")) || 0;
+            await setTrayWeight(id, g);
+        } else delete item.recipe_id;
+        closeModal();
+        await done();
     };
 }

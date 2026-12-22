@@ -176,6 +176,8 @@ export async function saveRecipe(existingId, data) {
             if (data.source_file === undefined && prev.source_file) recipeRow.source_file = prev.source_file;
             if (!data.source_text && prev.source_text) recipeRow.source_text = prev.source_text;
             if (data.notes === undefined && prev.notes) recipeRow.notes = prev.notes;
+            if (prev.tray_g) recipeRow.tray_g = prev.tray_g;
+            if (prev.prep_since) recipeRow.prep_since = prev.prep_since;
         }
         recipeRow.id = existingId;
     }
