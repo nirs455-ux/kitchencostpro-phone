@@ -30,7 +30,7 @@ import { installErrorHandlers, crumb } from "./errorLog.js";
 import { openScanModal } from "./pages/scanModal.js";
 import { scanRecipeFile } from "./pages/recipesPage.js";
 import { restaurantTitle, offerPendingRestore } from "./pages/restaurantPicker.js";
-import { openModal, closeModal, dropLayers, toastAction, escapeHtml } from "./ui.js";
+import { openModal, closeModal, dropLayers, toast, toastAction, escapeHtml } from "./ui.js";
 import { openDB } from "./db.js";
 import { loadAddons, addonOn } from "./addons.js";
 
@@ -178,6 +178,7 @@ refreshPrepNav();
 window.addEventListener("kcp-nav-refresh", refreshProducerNav);
 document.addEventListener("kcp-addons", () => { refreshProducerNav(); refreshPrepNav(); renderStatusIcons(); });
 await initCloud().catch(() => {}); // גיבוי אוטומטי לענן (אם מחובר)
+try { if (sessionStorage.getItem("kcp_pulled")) { sessionStorage.removeItem("kcp_pulled"); toast("עודכן מהענן ✓"); } } catch (e) { /* לא קריטי */ }
 // פתיחה בלי כתובת (למשל אחרי שהטלפון סגר את האפליקציה ברקע, או חזרה ממצלמה/בורר קבצים): חוזרים לדף האחרון ולא לבית
 let lastPage = "";
 try { lastPage = localStorage.getItem("kcp_last_page") || ""; } catch (e) { /* לא קריטי */ }

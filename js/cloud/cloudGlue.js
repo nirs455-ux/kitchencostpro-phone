@@ -41,7 +41,11 @@ function loadGis() {
     return gisPromise;
 }
 
-let tokenState = { token: null, expiresAt: 0 };
+// הטוקן נשמר לאורך הלשונית בלבד (לשעה לכל היותר), כדי שטעינה מחדש אחרי משיכה לא תבקש התחברות שוב
+const TOKEN_KEY = "kcp_drive_token";
+const readToken = () => { try { const t = JSON.parse(sessionStorage.getItem(TOKEN_KEY)); if (t && t.token) return t; } catch (e) { /* אין אחסון */ } return { token: null, expiresAt: 0 }; };
+const writeToken = (t) => { try { if (t.token) sessionStorage.setItem(TOKEN_KEY, JSON.stringify(t)); else sessionStorage.removeItem(TOKEN_KEY); } catch (e) { /* לא קריטי */ } };
+let tokenState = readToken();
 // מבקש טוקן מ-Google. interactive=true רק מתוך לחיצה של המשתמש (דפדפנים חוסמים חלון קופץ אחרת)
 function requestToken({ interactive }) {
     return new Promise(async (resolve, reject) => {
@@ -56,6 +60,7 @@ function requestToken({ interactive }) {
                     clearTimeout(timer);
                     if (resp.error || !resp.access_token) return reject(new DriveAuthError(resp.error_description || "ההתחברות ל-Google נדחתה"));
                     tokenState = { token: resp.access_token, expiresAt: Date.now() + (Number(resp.expires_in) || 3600) * 1000 };
+                    writeToken(tokenState);
                     resolve(tokenState.token);
                 },
                 error_callback: (e) => { clearTimeout(timer); reject(new DriveAuthError(e && e.type === "popup_closed" ? "החלון נסגר לפני שהסתיימה ההתחברות" : "ההתחברות ל-Google נכשלה")); },
@@ -179,6 +184,7 @@ export async function connectCloud() {
 export async function disconnectCloud() {
     await cloud.disconnect();
     tokenState = { token: null, expiresAt: 0 };
+    writeToken(tokenState);
     await refreshStatus();
     setState("idle");
 }
@@ -191,6 +197,37 @@ export async function restoreFromCloud() {
     setState("idle"); // הנתונים עכשיו זהים לענן: מנקה התנגשות/שגיאה קודמת
     return res;
 }
+// משיכה מהענן כשמכשיר אחר שמר גרסה חדשה יותר. מחזיר { pulled } | { conflict } | { needsAuth } | { skipped }
+const noModalOpen = () => !document.querySelector("#modal-root")?.children.length;
+export async function syncFromCloud({ interactive = false } = {}) {
+    await refreshStatus();
+    if (!status.enabled || status.state === "backing") return { skipped: true };
+    setState("backing");
+    try {
+        const run = () => cloud.pull({ canApply: noModalOpen });
+        const res = await (interactive ? withInteractive(run) : run());
+        if (res.pulled) { await setSetting("cloud_dirty", false); try { sessionStorage.setItem("kcp_pulled", "1"); } catch (e) { /* לא קריטי */ } }
+        await refreshStatus();
+        setState("idle");
+        return res;
+    } catch (e) {
+        if (e instanceof CloudConflict) { setState("conflict", e.message); return { conflict: true }; }
+        if (e instanceof DriveAuthError) { setState("needs-auth", e.message); return { needsAuth: true }; }
+        logError("cloud-pull", e);
+        setState("idle"); // אין רשת וכדומה: ננסה בפעם הבאה
+        return { error: e };
+    }
+}
+
+// בפתיחה ובחזרה לאפליקציה. לא מחליף נתונים כשחלון פתוח
+let lastPull = 0;
+async function autoPull() {
+    if (!status.enabled || !noModalOpen() || Date.now() - lastPull < 60000) return;
+    lastPull = Date.now();
+    const res = await syncFromCloud();
+    if (res.pulled) location.reload();
+}
+
 export async function localHasData() {
     for (const n of ["pantryItems", "recipes", "invoices", "dishes"]) if ((await dbGetAll(n)).length) return true;
     return false;
@@ -201,7 +238,10 @@ export async function initCloud() {
     onDbChange((store) => { if (!restoring) markDirty(); });
     document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "hidden" && status.enabled && timer) { clearTimeout(timer); runBackup({ auto: true }); }
+        else if (document.visibilityState === "visible") autoPull();
     });
+    // יש שינויים שלא עלו: מגבים (והגיבוי מזהה התנגשות). אחרת בודקים אם יש בענן משהו חדש, בלי לעכב את הפתיחה
     if (status.enabled && (await getSetting("cloud_dirty"))) runBackup({ auto: true });
+    else autoPull();
     emit();
 }

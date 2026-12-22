@@ -14,6 +14,13 @@ export class CloudConflict extends Error {
 
 // deps: { drive, getStores(): Promise<{store:[rows]}>, setStores(stores): Promise<void>, settings: { get(key), set(key, value) }, now(): Date, meta(): object,
 //   rootPath: ["KitchenCostPro", ...] תיקיית השורש של המסעדה (ברירת מחדל: KitchenCostPro), restaurantId: מזהה המסעדה להגנה מפני שחזור שגוי }
+// מה לעשות בפתיחה: "pull" (להוריד) | "conflict" (שני הצדדים השתנו) | "none"
+export function pullDecision({ remote, lastRemote, dirty }) {
+    if (!remote || !remote.exists || !remote.modifiedTime || !lastRemote) return "none"; // עוד לא סונכרן: מסך החיבור מטפל בזה
+    if (remote.modifiedTime === lastRemote) return "none";
+    return dirty ? "conflict" : "pull";
+}
+
 export function createCloud(deps) {
     const { drive, getStores, setStores, settings } = deps;
     const now = deps.now || (() => new Date());
@@ -161,7 +168,8 @@ export function createCloud(deps) {
     }
 
     // שחזור מלא מהענן: מוריד, מאמת, ורק אז מחליף את הנתונים המקומיים
-    async function restore() {
+    // canApply: נבדק רגע לפני ההחלפה (אחרי ההורדה). false = לא מחליפים עכשיו
+    async function restore({ unlessDirty = false, canApply = null } = {}) {
         const ids = await ensureFolders();
         const f = await drive.findOne(DATA_FILE, ids.root, "file");
         if (!f) throw new Error("לא נמצא גיבוי בענן");
@@ -183,7 +191,11 @@ export function createCloud(deps) {
             const f = await drive.findOne(fileName, parent, "file");
             return f ? f.id : null;
         };
+        const local = new Map(); // תמונות שכבר במכשיר (אותו מזהה וגודל): לא מורידים שוב
+        for (const [key, info] of packForCloud(await getStores(), {}).blobs) local.set(key, info.blob);
         const { stores, meta } = await unpackFromCloud(text, async (ref, folderKey) => {
+            const have = local.get(ref.__cloud);
+            if (have && have.size === ref.size && (have.type || "") === (ref.type || "")) return have;
             let id = ref.path ? await findInPath(folderKey, ref.path, ref.fileName) : null;
             if (!id) { // בלי תיקיות משנה (גיבוי ישן) או אחרי שהקובץ הוזז ידנית: חיפוש לפי השם הישן בתיקייה הראשית
                 const map = await listFolder(folderKey);
@@ -194,6 +206,9 @@ export function createCloud(deps) {
             return blob.type || !ref.type ? blob : new Blob([blob], { type: ref.type });
         });
         if (deps.restaurantId && meta && meta.restaurant_id && meta.restaurant_id !== deps.restaurantId) throw new Error("הגיבוי בענן שייך למסעדה אחרת. השחזור בוטל.");
+        // שינוי שנעשה במכשיר בזמן ההורדה: לא דורסים אותו
+        if (unlessDirty && (await settings.get("cloud_dirty"))) throw new CloudConflict(f.modifiedTime);
+        if (canApply && !canApply()) return { skipped: true };
         await setStores(stores);
         if (meta && meta.organized) await settings.set("cloud_organized", true); // מכשיר שמשחזר מגיבוי מסודר ממשיך לסדר, ולא מחזיר שמות ישנים
         await settings.set("cloud_remote_mtime", f.modifiedTime || null);
@@ -201,6 +216,22 @@ export function createCloud(deps) {
         // מפת הקבצים נבנית מחדש בגיבוי הבא
         await settings.set("cloud_files", {});
         return { rows: Object.values(stores).reduce((n, r) => n + r.length, 0) };
+    }
+
+    // משיכה אוטומטית: אם בענן יש גרסה חדשה יותר ובמכשיר אין שינויים שלא עלו - מורידים. אם שניהם השתנו - התנגשות
+    async function pull({ canApply = null } = {}) {
+        if (running) return { pulled: false };
+        running = true;
+        try {
+            const remote = await remoteInfo();
+            const action = pullDecision({ remote, lastRemote: await settings.get("cloud_remote_mtime"), dirty: !!(await settings.get("cloud_dirty")) });
+            if (action === "conflict") throw new CloudConflict(remote.modifiedTime);
+            if (action !== "pull") return { pulled: false };
+            const res = await restore({ unlessDirty: true, canApply });
+            return { pulled: !res.skipped };
+        } finally {
+            running = false;
+        }
     }
 
     // שמירת דוח (HTML) בתיקייה ייעודית: KitchenCostPro / folder / sub... / name. אותו שם = מעדכן את אותו קובץ
@@ -233,5 +264,5 @@ export function createCloud(deps) {
         return out;
     }
 
-    return { ensureFolders, remoteInfo, connect, disconnect, backup, restore, isOrganized, saveReport, listRestaurants, needsAgain: () => again };
+    return { ensureFolders, remoteInfo, connect, disconnect, backup, restore, pull, isOrganized, saveReport, listRestaurants, needsAgain: () => again };
 }

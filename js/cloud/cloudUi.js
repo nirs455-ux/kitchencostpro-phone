@@ -1,6 +1,6 @@
 // מסכי הענן: זרימת חיבור (כולל שאלה מה לעשות אם כבר יש גיבוי), כרטיס הגדרות, וטקסטים משותפים.
 import { openModal, closeModal, toast, escapeHtml } from "../ui.js";
-import { connectCloud, disconnectCloud, restoreFromCloud, runBackup, localHasData, getCloudStatus, isCloudAvailable, getClientId, setClientId, isCloudOrganized } from "./cloudGlue.js";
+import { connectCloud, disconnectCloud, restoreFromCloud, runBackup, syncFromCloud, localHasData, getCloudStatus, isCloudAvailable, getClientId, setClientId, isCloudOrganized } from "./cloudGlue.js";
 
 export const fmtWhen = (iso) => {
     if (!iso) return "עדיין לא";
@@ -59,6 +59,10 @@ export async function resolveCloudIssue() {
         if (c === "restore") { try { await restoreFromCloud(); toast("שוחזר מהענן ✓"); } catch (e) { toast("השחזור נכשל: " + e.message); } }
         else if (c === "overwrite") { try { await runBackup({ interactive: true, force: true }); toast("הענן עודכן ✓"); } catch (e) { toast(e.message); } }
     } else {
+        const p = await syncFromCloud({ interactive: true }); // קודם מורידים אם מכשיר אחר שמר, ורק אז מגבים
+        if (p.pulled) { location.reload(); return; }
+        if (p.conflict) return resolveCloudIssue();
+        if (p.needsAuth) { toast("ההתחברות לא הושלמה"); return; }
         try { const r = await runBackup({ interactive: true }); toast(r && r.needsAuth ? "ההתחברות לא הושלמה" : "הגיבוי נשמר ✓"); } catch (e) { toast(e.message); }
     }
 }
