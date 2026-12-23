@@ -18,6 +18,7 @@ export async function renderInventoryPage(container) {
 
     container.innerHTML = `
         <div class="field"><label>תאריך הספירה</label><input type="date" id="count-date" value="${todayLocal()}"></div>
+        <div class="field"><label>מועד הספירה</label><select id="count-when"><option value="start"${new Date().getHours() < 12 ? " selected" : ""}>בתחילת היום, לפני סחורה והכנות</option><option value="end"${new Date().getHours() < 12 ? "" : " selected"}>בסוף היום</option></select></div>
         <div class="btn-row" style="margin:4px 0 8px;">
             <button type="button" class="btn btn-secondary" id="ca-sheet" style="flex:1;">🖨️ דף ספירה</button>
             <button type="button" class="btn btn-secondary" id="ca-photo" style="flex:1;">📷 צילום דף</button>
@@ -139,7 +140,7 @@ export async function renderInventoryPage(container) {
             counts.push({ pantry_item_id, counted_quantity: Number.isNaN(n) ? "x" : String(Math.round(n * (parseFloat(input.dataset.factor) || 1) * 10000) / 10000) });
         });
         try {
-            await saveInventoryCounts(countDate, counts);
+            await saveInventoryCounts(countDate, counts, container.querySelector("#count-when").value === "start");
             toast("נשמר");
             renderInventoryPage(container);
         } catch (e) {

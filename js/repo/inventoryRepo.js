@@ -1,7 +1,7 @@
 // לוגיקת ספירת מלאי - תרגום מדויק של inventory_page / save_inventory_counts.
 import { dbGetAll, dbGet, dbAtomic } from "../db.js";
 import { loadSalesCtx } from "./salesRepo.js";
-import { consumptionEvents, consumedBetween, theoreticalStock } from "../salesCalc.js";
+import { consumptionEvents, consumedBetween, theoreticalStock, countCutoff } from "../salesCalc.js";
 import { serviceConsumptionEvents } from "./serviceRepo.js";
 
 function lastCountOf(rows) {
@@ -47,9 +47,9 @@ export async function buildInventoryView() {
         const last = lastCountOf(countsByPantry.get(p.id));
         const lastCountedQuantity = last ? last.counted_quantity : 0;
         const lastCountDate = last ? last.count_date : null;
-        const purchased = purchasedSince(itemsByPantry.get(p.id), invoiceById, lastCountDate);
-        const soldConsumed = consumedBetween(events, p.id, lastCountDate || "", "", ["sale"]);
-        const wasted = consumedBetween(events, p.id, lastCountDate || "", "", ["waste"]);
+        const purchased = purchasedSince(itemsByPantry.get(p.id), invoiceById, countCutoff(last) || null);
+        const soldConsumed = consumedBetween(events, p.id, countCutoff(last), "", ["sale"]);
+        const wasted = consumedBetween(events, p.id, countCutoff(last), "", ["waste"]);
         const theoretical = theoreticalStock({ lastCounted: lastCountedQuantity, purchased, soldConsumed, wasted });
         out.push({
             id: p.id, name: p.name, category: p.category, subcategory: p.subcategory || "", unit_type: p.unit_type, pkg_size: p.pkg_size || 0,
@@ -60,7 +60,7 @@ export async function buildInventoryView() {
     return out;
 }
 
-export async function saveInventoryCounts(countDate, counts) {
+export async function saveInventoryCounts(countDate, counts, atStart = false) {
     if (!countDate) throw new Error("יש לבחור תאריך ספירה");
     if (!counts || counts.length === 0) throw new Error("יש להזין כמות שנספרה לפחות למוצר אחד");
     // קודם מאמתים הכול, ורק אז כותבים בטרנזקציה אחת: ערך לא תקין באמצע לא משאיר ספירה חלקית (ושמירה חוזרת לא יוצרת כפילויות)
@@ -72,7 +72,7 @@ export async function saveInventoryCounts(countDate, counts) {
         if (countedQuantity < 0) throw new Error("כמות שנספרה לא יכולה להיות שלילית");
         const item = await dbGet("pantryItems", pantryItemId);
         if (!item) throw new Error(`מוצר לא נמצא (מזהה ${pantryItemId})`);
-        rows.push({ pantry_item_id: pantryItemId, count_date: countDate, counted_quantity: countedQuantity });
+        rows.push({ pantry_item_id: pantryItemId, count_date: countDate, counted_quantity: countedQuantity, ...(atStart ? { at_start: true } : {}) });
     }
     await dbAtomic(["inventoryCounts"], (t) => { for (const r of rows) t.objectStore("inventoryCounts").put(r); });
 }

@@ -180,6 +180,15 @@ export function consumedBetween(events, pantryId, after = "", upto = "", kinds =
     return round3(total);
 }
 
+// עד איזה תאריך (כולל) הספירה כבר משקפת את מה שקרה: ספירת בוקר לא כוללת את אותו יום
+export function countCutoff(c) {
+    if (!c || !c.count_date) return "";
+    if (!c.at_start) return c.count_date;
+    const d = new Date(`${c.count_date}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - 1);
+    return d.toISOString().slice(0, 10);
+}
+
 // מלאי תיאורטי = ספירה אחרונה + קניות - צריכה (מכירות) - פחת, מאז הספירה
 export function theoreticalStock({ lastCounted = 0, purchased = 0, soldConsumed = 0, wasted = 0 }) {
     return round3(lastCounted + purchased - soldConsumed - wasted);
@@ -198,13 +207,13 @@ export function gapReport({ from, to, products, counts, purchases, events, sales
         const start = [...list].reverse().find((c) => c.count_date <= from);
         const end = [...list].reverse().find((c) => c.count_date <= to && (!start || c.count_date > start.count_date));
         if (!start || !end) { missing.push(p); continue; }
-        const bought = purchases.filter((x) => x.pantry_item_id === p.id && x.date > start.count_date && x.date <= end.count_date).reduce((n, x) => n + x.qty, 0);
+        const bought = purchases.filter((x) => x.pantry_item_id === p.id && x.date > countCutoff(start) && x.date <= countCutoff(end)).reduce((n, x) => n + x.qty, 0);
         const actual = round3(start.counted_quantity + bought - end.counted_quantity);
-        const sales = consumedBetween(events, p.id, start.count_date, end.count_date, ["sale"]);
-        const waste = consumedBetween(events, p.id, start.count_date, end.count_date, ["waste"]);
+        const sales = consumedBetween(events, p.id, countCutoff(start), countCutoff(end), ["sale"]);
+        const waste = consumedBetween(events, p.id, countCutoff(start), countCutoff(end), ["waste"]);
         const theoretical = round3(sales + waste);
         const price = Number(p.price) || 0;
-        rows.push({ id: p.id, name: p.name, unit_type: p.unit_type, start: start.count_date, end: end.count_date, actual, sales, waste, theoretical, gap: round3(actual - theoretical), actualCost: round2(actual * price), theoreticalCost: round2(theoretical * price), gapValue: round2((actual - theoretical) * price) });
+        rows.push({ id: p.id, name: p.name, unit_type: p.unit_type, start: start.count_date, end: end.count_date, startCut: countCutoff(start), endCut: countCutoff(end), actual, sales, waste, theoretical, gap: round3(actual - theoretical), actualCost: round2(actual * price), theoreticalCost: round2(theoretical * price), gapValue: round2((actual - theoretical) * price) });
     }
     // ההכנסה נספרת באותה תקופה כמו העלות: לפי תאריכי הספירות ששימשו ברוב המוצרים, ולא לפי מה שהוקלד
     const common = (key, fallback) => {
@@ -214,9 +223,10 @@ export function gapReport({ from, to, products, counts, purchases, events, sales
         return best ? best[0] : fallback;
     };
     const period = { from: common("start", from), to: common("end", to) };
+    const cut = { from: common("startCut", from), to: common("endCut", to) };
     let revenue = 0, unpricedUnits = 0;
     for (const l of salesLines) {
-        if (l.line_type !== "sold" || l.report_date <= period.from || l.report_date > period.to) continue;
+        if (l.line_type !== "sold" || l.report_date <= cut.from || l.report_date > cut.to) continue;
         const d = l.source_type === "dish" ? dishes.get(l.source_id) : null;
         const price = d ? Number(d.price_before_vat) : Number(l.unit_revenue);
         if (price > 0) revenue += (Number(l.quantity) || 0) * price;

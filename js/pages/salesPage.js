@@ -21,6 +21,9 @@ function existsChoice(message) {
 const open = new Set(); // תאריכים פתוחים ברשימת ההיסטוריה
 
 // ---------------- לשונית מכירות ----------------
+// מזינים בבוקר את המכירות של אתמול, ולכן זו ברירת המחדל
+const yesterdayIso = () => { const d = new Date(); d.setDate(d.getDate() - 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+
 export async function renderSalesTab(container) {
     const dishes = (await dbGetAll("dishes")).sort((a, b) => a.name.localeCompare(b.name, "he"));
     const recipes = (await dbGetAll("recipes")).filter((r) => r.status !== "draft").sort((a, b) => a.name.localeCompare(b.name, "he"));
@@ -29,7 +32,7 @@ export async function renderSalesTab(container) {
         <div class="hint" style="margin-bottom:8px;">מזינים מה נמכר באותו יום. האפליקציה מפרקת כל מנה לחומרי הגלם שלה, ומורידה אותם מהמלאי התיאורטי. בדוח הסטיות היא משווה לספירה האמיתית.</div>
         ${dishes.length || recipes.length ? `
         <div class="card">
-            <div class="field"><label>תאריך</label><input type="date" id="sl-date" value="${todayIso()}"></div>
+            <div class="field"><label>תאריך</label><input type="date" id="sl-date" value="${yesterdayIso()}"></div>
             ${dishes.map((d) => `<label class="card-row" style="padding:6px 0;gap:8px;align-items:center;border-bottom:1px solid var(--border,#0001);"><span style="flex:1;min-width:0;">${escapeHtml(d.name)}</span><input type="text" inputmode="decimal" data-day="${d.id}" placeholder="0" style="width:80px;text-align:center;"></label>`).join("")}
             ${dishes.length ? `<div class="error-msg" id="sl-day-err"></div>
             <button type="button" class="btn btn-primary btn-block" id="sl-day-save" style="margin-top:10px;">שמירה</button>` : ""}
