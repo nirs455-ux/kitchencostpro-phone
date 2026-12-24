@@ -208,6 +208,7 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
         if (!file) return;
         scannedFile = file;
         scannedAttachment = null;
+        overlay.querySelector("#btn-scan-anyway")?.remove();
         overlay.querySelector("#scan-results").style.display = "none";
         overlay.querySelector("#scan-upload-area").style.display = "none";
         overlay.querySelector("#scan-loading").style.display = "block";
@@ -292,7 +293,12 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
                     if (onDone) onDone();
                 };
             }
-            if (!overlay.querySelector("#btn-scan-retry")) {
+            if (err.notInvoice) {
+                overlay.querySelector("#btn-scan-retry")?.remove();
+                const ab = h(`<button type="button" class="btn btn-secondary btn-block" id="btn-scan-anyway" style="margin-top:8px;">זו חשבונית, להמשיך</button>`);
+                el.after(ab);
+                ab.onclick = () => { ab.remove(); scannedFile.forceInvoice = true; processFile(scannedFile); };
+            } else if (!overlay.querySelector("#btn-scan-retry")) {
                 const rb = h(`<button type="button" class="btn btn-primary btn-block" id="btn-scan-retry" style="margin-top:8px;">🔄 ניסיון חוזר עם אותה תמונה</button>`);
                 el.after(rb);
                 rb.onclick = () => { rb.remove(); processFile(scannedFile); };

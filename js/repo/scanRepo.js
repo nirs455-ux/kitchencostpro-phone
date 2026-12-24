@@ -15,7 +15,7 @@ import { recipeScanPrompt, buildRecipeDraft } from "../recipeParse.js";
 import { readFileContent } from "../fileText.js";
 import { TITLES_PROMPT, batchPrompt, parseTitles, chunkTitles, parseBatch, BATCH_SIZE, MULTI_MIN_CHARS, MULTI_MIN_PDF_BYTES } from "../recipesBatch.js";
 import { getRecipeCategories } from "./recipeCategories.js";
-import { invoicePromptWithPantry, mergeDiscountLines, computeStockFactor, toFloat, cleanVatTotals, detectDeposit, depositFromKind, parseUnplaced, parsePageInfo, applyNetTotals, totalsReference } from "../invoiceParse.js";
+import { invoicePromptWithPantry, DOC_KIND_PROMPT, mergeDiscountLines, computeStockFactor, toFloat, cleanVatTotals, detectDeposit, depositFromKind, parseUnplaced, parsePageInfo, applyNetTotals, totalsReference } from "../invoiceParse.js";
 import { LABEL_SCAN_PROMPT, parseLabelAnswer } from "../labelParse.js";
 import { COUNT_SCAN_PROMPT } from "../countAssist.js";
 import { THAW_SCAN_PROMPT, parseThawAnswer } from "../thaw.js";
@@ -62,7 +62,7 @@ export async function scanInvoiceImage(apiKey, file, onRetry) {
     let response;
     try {
         const pantryAll = (await dbGetAll("pantryItems")).filter((r) => !r.parent_id);
-        response = await geminiFetch(apiKey, { contents: [{ parts: [{ text: invoicePromptWithPantry(pantryAll.map((r) => r.name), (await dbGetAll("suppliers")).filter((s) => !s.deleted_at).map((s) => s.name)) }, ...prepared.parts] }] }, {
+        response = await geminiFetch(apiKey, { contents: [{ parts: [{ text: invoicePromptWithPantry(pantryAll.map((r) => r.name), (await dbGetAll("suppliers")).filter((s) => !s.deleted_at).map((s) => s.name)) + DOC_KIND_PROMPT }, ...prepared.parts] }] }, {
             fast: false, // חשבוניות: חשיבה מופעלת לדיוק בטבלאות (לא מצב מהיר)
             onRetry: (i) => { if (onRetry) onRetry(i.attempt, 3, i.model); },
         });
@@ -96,6 +96,14 @@ export async function scanInvoiceImage(apiKey, file, onRetry) {
         parsed = JSON.parse(text.trim());
     } catch (e) {
         throw new Error(unreadableMessage(e));
+    }
+
+    if (!file.forceInvoice && (parsed.doc_kind === "recipe" || parsed.doc_kind === "other")) {
+        const err = new Error(parsed.doc_kind === "recipe"
+            ? "המסמך נראה כמו מתכון ולא חשבונית. מתכון מעלים בלשונית מתכונים."
+            : "המסמך לא נראה כמו חשבונית.");
+        err.notInvoice = true;
+        throw err;
     }
 
     const pantryRows = (await dbGetAll("pantryItems")).filter((r) => !r.parent_id);
