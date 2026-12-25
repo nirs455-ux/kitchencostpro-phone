@@ -51,7 +51,7 @@ export async function renderPrepTab(container) {
         container.querySelectorAll("#pv-seg button").forEach((b) => b.classList.toggle("active", b.dataset.v === v));
         // כל לשונית מציירת לתוך אלמנט משלה, כדי שציור שמסתיים באיחור לא ידרוס לשונית אחרת
         const view = document.createElement("div");
-        body.replaceChildren(view);
+        body.replaceChildren(view); container.querySelector("#pv-event").hidden = v !== "today"; // כפתור האירוע רק בלשונית היום
         await (v === "service" ? renderEvent(view, "service") : v === "stock" ? renderMiseStock(view) : renderPrepLists(view));
     };
     container.querySelectorAll("#pv-seg button").forEach((b) => { b.onclick = () => show(b.dataset.v); });
