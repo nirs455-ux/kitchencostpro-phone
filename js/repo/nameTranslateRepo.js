@@ -2,7 +2,7 @@
 import { geminiFetch } from "./gemini.js";
 import { getSetting, setSetting } from "./settingsRepo.js";
 import { getLang } from "../i18n.js";
-import { translationKey, buildSimpleNamePrompt, parseNameTranslations } from "../nameTranslate.js";
+import { withEggSize, translationKey, buildSimpleNamePrompt, parseNameTranslations } from "../nameTranslate.js";
 
 const CACHE_KEY = "name_simple";
 
@@ -29,6 +29,7 @@ export async function translateForeignNames(apiKey, items) {
     }
     for (const it of need) {
         const tr = cache[translationKey(it.name, lang)];
-        if (tr && tr.trim() !== it.name.trim()) { it.foreign_name = it.name; it.name = tr; }
+        const next = tr ? withEggSize(tr.trim(), it.name) : "";
+        if (next && next !== it.name.trim()) { it.foreign_name = it.name; it.name = next; }
     }
 }

@@ -26,7 +26,8 @@ export async function resolveDishItems(items, { cache = null } = {}) {
     for (const it of items) {
         const sourceType = it.source_type;
         const sourceId = parseInt(it.source_id, 10);
-        const qty = parseFloat(it.quantity_g);
+        let qty = parseFloat(it.quantity_g);
+        let yieldQty = 0;
         if (Number.isNaN(sourceId) || Number.isNaN(qty)) throw new Error("מרכיב עם נתונים לא תקינים");
         if (qty <= 0) throw new Error("כמות חייבת להיות גדולה מ-0");
 
@@ -44,12 +45,17 @@ export async function resolveDishItems(items, { cache = null } = {}) {
             if (!row) throw new Error("מתכון לא נמצא");
             ppg = row.cost_per_gram;
             sourceName = row.name;
+            // שורה ביחידות: הגרמים נגזרים מהמתכון, כך ששינוי במתכון מתעדכן במנה
+            if (Number(it.yield_qty) > 0 && row.yield_units > 0 && row.final_weight > 0) {
+                yieldQty = Number(it.yield_qty);
+                qty = (yieldQty * row.final_weight) / row.yield_units;
+            }
         } else {
             throw new Error("סוג מרכיב לא תקין");
         }
         const cost = calcItemCost(ppg, qty);
         totalCost += cost;
-        resolved.push({ source_type: sourceType, source_id: sourceId, source_name: sourceName, quantity_g: qty, price_per_gram: ppg, item_cost: cost, ...(countLine ? { unit_count: true } : {}), ...(lineYield ? { line_yield: lineYield } : {}), ...(sourceType === "pantry" && it.use_deal ? { use_deal: true } : {}) });
+        resolved.push({ source_type: sourceType, source_id: sourceId, source_name: sourceName, quantity_g: qty, price_per_gram: ppg, item_cost: cost, ...(yieldQty ? { yield_qty: yieldQty } : {}), ...(countLine ? { unit_count: true } : {}), ...(lineYield ? { line_yield: lineYield } : {}), ...(sourceType === "pantry" && it.use_deal ? { use_deal: true } : {}) });
     }
     return { resolved, totalCost };
 }

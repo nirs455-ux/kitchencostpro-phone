@@ -12,6 +12,13 @@ export function needsTranslation(name, lang = "he") {
 
 export const translationKey = (name, lang) => `${lang}|${String(name ?? "").trim().toLowerCase().replace(/\s+/g, " ")}`;
 
+// אות הגודל של ביצים ("ביצים L") נשארת בשם המוצר גם כשהעוזר קיצר אותו
+const EGG_LETTER = /(^|[^A-Za-z])(XL|L|M|S)(?![A-Za-z])/;
+export function withEggSize(name, printed) {
+    const m = String(printed || "").match(EGG_LETTER);
+    return m && /ביצ/.test(name) && !EGG_LETTER.test(name) ? `${name} ${m[2]}` : name;
+}
+
 export function buildNameTranslatePrompt(names, lang = "he") {
     return `Translate these product names from a restaurant supplier invoice into ${LANG_NAMES[lang] || "Hebrew"}.
 Use the plain name a professional kitchen would use for the raw ingredient (for example "red onion peeled" -> the common name of a peeled red onion). Keep numbers, sizes and units. Do not add words.

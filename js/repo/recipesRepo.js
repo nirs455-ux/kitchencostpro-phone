@@ -158,11 +158,14 @@ export async function saveRecipe(existingId, data) {
     const { finalWeight, isAutoWeight } = computeWeight(data.final_weight, rawWeight);
     const costPerGram = recipeCostPerGram(totalCost, finalWeight);
 
+    const units = parseFloat(data.yield_units) > 0 ? parseFloat(data.yield_units) : 0;
+    if (units && !(finalWeight > 0) && totalCost > 0) throw new Error("לא ניתן לחשב עלות ליחידה: לרכיבים אין משקל");
     const recipeRow = {
         name, category: data.category, final_weight: finalWeight, is_auto_weight: isAutoWeight,
         total_cost: Math.round(totalCost * 100) / 100, cost_per_gram: costPerGram,
         status: draftIngredients.length ? "draft" : "ready",
         draft_ingredients: draftIngredients,
+        ...(units ? { yield_units: units } : {}),
         method: (data.method || "").trim() || null,
         ...(data.notes !== undefined ? { notes: String(data.notes || "").trim() || null } : {}),
     };
@@ -178,6 +181,7 @@ export async function saveRecipe(existingId, data) {
             if (data.notes === undefined && prev.notes) recipeRow.notes = prev.notes;
             if (prev.tray_g) recipeRow.tray_g = prev.tray_g;
             if (prev.prep_since) recipeRow.prep_since = prev.prep_since;
+            if (data.yield_units === undefined && prev.yield_units) recipeRow.yield_units = prev.yield_units;
         }
         recipeRow.id = existingId;
     }

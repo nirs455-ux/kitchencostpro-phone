@@ -96,15 +96,15 @@ async function recalcDishes(cache) {
         }
         let resolved = { resolved: [], totalCost: 0 };
         try {
-            if (live.length) resolved = await resolveDishItems(live.map((r) => ({ source_type: r.source_type, source_id: r.source_id, quantity_g: r.quantity_g, line_yield: r.line_yield, use_deal: r.use_deal })), { cache });
+            if (live.length) resolved = await resolveDishItems(live.map((r) => ({ source_type: r.source_type, source_id: r.source_id, quantity_g: r.quantity_g, yield_qty: r.yield_qty, line_yield: r.line_yield, use_deal: r.use_deal })), { cache });
         } catch (e) { continue; } // מתכון שחזר להיות טיוטה וכו': משאירים
         const total = resolved.totalCost + ghosts.reduce((n, r) => n + (Number(r.item_cost) || 0), 0);
         const pricing = computeDishPricing(total, dish.selling_price, dish.vat_pct);
         let rowChanged = false;
         for (let i = 0; i < live.length; i++) {
             const n = resolved.resolved[i];
-            if (differs(live[i].item_cost, n.item_cost) || differs(live[i].price_per_gram, n.price_per_gram) || live[i].source_name !== n.source_name) {
-                await patchRow("dishItems", live[i].id, { item_cost: n.item_cost, price_per_gram: n.price_per_gram, source_name: n.source_name });
+            if (differs(live[i].item_cost, n.item_cost) || differs(live[i].price_per_gram, n.price_per_gram) || live[i].source_name !== n.source_name || differs(live[i].quantity_g, n.quantity_g)) {
+                await patchRow("dishItems", live[i].id, { quantity_g: n.quantity_g, item_cost: n.item_cost, price_per_gram: n.price_per_gram, source_name: n.source_name });
                 rowChanged = true;
             }
         }

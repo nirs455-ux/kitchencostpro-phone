@@ -2,7 +2,7 @@ import { dealPrices, withDeal } from "../deals.js";
 import { bindUnitChoice } from "../unitChoice.js";
 // ספר מתכונים: מתכון נשמר גם כשחסרים רכיבים (טיוטה שאפשר להשלים אחר כך), המסמך המקורי נשמר איתו,
 // ויש תצוגת פרטים עם רשימת רכיבים לתווית והצהרת אלרגנים.
-import { isWaterName } from "../freeItems.js";
+import { isWaterName, needsWeighing } from "../freeItems.js";
 import { listRecipesWithItems, saveRecipe, deleteRecipe, recipeDishCount, recipeParentCount, listSubRecipeOptions, setRecipeBase, replaceIngredientWithSubRecipe } from "../repo/recipesRepo.js";
 import { listAllPantryItems, addPantryItem, setLineYield, setEstimatedYield, setItemAllergens, clearItemAllergens, setEggSize, setPieceWeight, pieceGrams } from "../repo/pantryRepo.js";
 import { getLabelNames, setLabelName } from "../repo/labelNamesRepo.js";
@@ -479,6 +479,7 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
             </tbody></table>
             ${r.status === "draft" ? `<div class="hint-warn">העלות חלקית, מחושבת רק מהרכיבים שיש במערכת. יש ללחוץ "ערוך" כדי להוסיף את החסרים.</div>${missing.length ? '<div class="btn-row mgr-only"><button type="button" class="btn btn-accent btn-small" id="d-link">🔗 שיוך מוצרים</button></div>' : ""}`
                 : `<div class="card-row cost-only" style="font-weight:700;margin:8px 0;"><span>עלות מתכון ${(r.price_missing_names || []).length ? "חלקית " : ""}${money(r.total_cost)}</span></div>
+                ${r.yield_units ? `<div class="card-row cost-only" style="margin:-4px 0 8px;">עלות ליחידה: <b>${money(r.total_cost / r.yield_units)}</b>, ${r.yield_units} יחידות</div>` : ""}
                 ${(r.price_missing_names || []).length ? `<div class="hint-warn">ממתין למחיר: ${r.price_missing_names.map(escapeHtml).join(", ")}. הרכיבים האלה עדיין לא נספרים בעלות. יש להזין מחיר בחומרי הגלם.</div>` : ""}
                 <div class="hint" style="margin:-4px 0 8px;">${r.final_weight > 0 && !r.is_auto_weight ? `משקל גולמי ${Math.round(r.direct_items.reduce((n, i) => n + (i.unit_count ? 0 : Number(i.quantity_g) || 0), 0))} גרם · <b>משקל סופי ${Math.round(r.final_weight)} גרם</b>. העלות לגרם מחושבת על המשקל הסופי.` : "המשקל הוא סכום הרכיבים הגולמיים. אם יש ירידה בבישול או בסינון, יש להוסיף נתון משקל סופי בעריכת המתכון."}</div>`}
             ${r.direct_items.some((i) => !exists(i)) ? `<div class="hint-warn mgr-only">רכיב נמחק. העלות שלו נשארת כפי שהייתה בפעם האחרונה ואינה מתעדכנת. יש לערוך את המתכון ולהחליף אותו.</div>` : ""}
@@ -990,7 +991,10 @@ async function openRecipeModal(existing, container, draft = null) {
             <details class="pg-more"><summary>הוראות הכנה</summary><textarea id="f-method" rows="5" style="width:100%;">${src && src.method ? escapeHtml(src.method) : ""}</textarea></details>
             <details class="pg-more"><summary>הערות</summary><textarea id="f-notes" rows="3" style="width:100%;" placeholder="חיי מדף, ציוד, דגשי הגשה. לא משפיע על העלות">${existing && existing.notes ? escapeHtml(existing.notes) : ""}</textarea></details>
             <div class="card-pg" style="margin-top:10px;">
-                <div class="field" style="margin:0;"><label>${isGramMode() ? "משקל סופי אחרי בישול וסינון, גרם, לא חובה" : 'משקל סופי אחרי בישול וסינון, ק"ג, לא חובה'} ${info('ריק = סכום הרכיבים הגולמיים. אם המתכון מתבשל, מתמצה או מסונן והמשקל יורד, למשל מ-0.733 ל-0.550, יש להוסיף נתון משקל סופי. העלות לגרם והעלות לק"ג יחושבו על המשקל הסופי, כך שהם מדויקים.')}</label>
+                <div class="hint" style="margin:0 0 4px;">איך נמדד מה שיוצא?</div>
+                <div class="seg" id="yield-mode" style="margin-bottom:8px;"><button type="button" data-ym="weight" class="${src && src.yield_units ? "" : "active"}">משקל</button><button type="button" data-ym="units" class="${src && src.yield_units ? "active" : ""}">יחידות</button></div>
+                <div class="field" id="units-box" style="margin:0;${src && src.yield_units ? "" : "display:none;"}"><label>כמה יחידות יוצאות</label><input type="text" inputmode="decimal" id="f-units" value="${src && src.yield_units ? src.yield_units : ""}" placeholder="למשל 62"><div class="hint" id="f-unit-cost"></div></div>
+                <div class="field" id="weight-box" style="margin:0;${src && src.yield_units ? "display:none;" : ""}"><label>${isGramMode() ? "משקל סופי אחרי בישול וסינון, גרם, לא חובה" : 'משקל סופי אחרי בישול וסינון, ק"ג, לא חובה'} ${info('ריק = סכום הרכיבים הגולמיים. אם המתכון מתבשל, מתמצה או מסונן והמשקל יורד, למשל מ-0.733 ל-0.550, יש להוסיף נתון משקל סופי. העלות לגרם והעלות לק"ג יחושבו על המשקל הסופי, כך שהם מדויקים.')}</label>
                     <input type="text" inputmode="decimal" id="f-manual-weight" value="${existing ? (existing.is_auto_weight ? "" : gramsToKgText(existing.final_weight)) : draft && draft.final_weight > 0 ? gramsToKgText(draft.final_weight) : ""}" placeholder="${isGramMode() ? "למשל 550" : "למשל 0.550"}">
                     <div class="hint" id="f-weight-echo"></div></div>
             </div>
@@ -1005,6 +1009,7 @@ async function openRecipeModal(existing, container, draft = null) {
     `, { page: true });
 
     const box = overlay.querySelector("#ingredients-box");
+    const unitsMode = () => overlay.querySelector("#yield-mode .active").dataset.ym === "units";
     const subOpts = await listSubRecipeOptions(existing ? existing.id : null); // מתכונים שאפשר להוסיף כתת-מתכון
     const selectOptions = (selectedId) => sources.map((s) => `<option value="${s.id}" ${String(selectedId) === String(s.id) ? "selected" : ""}>${s.indent ? "↳ " : ""}${escapeHtml(s.name)}</option>`).join("")
         + subOpts.map((s) => `<option value="r${s.id}" ${String(selectedId) === "r" + s.id ? "selected" : ""}>📖 ${escapeHtml(s.name)}</option>`).join("");
@@ -1342,6 +1347,14 @@ async function openRecipeModal(existing, container, draft = null) {
     }
 
     overlay.querySelector("#f-manual-weight").addEventListener("input", () => recalc());
+    overlay.querySelector("#f-units").addEventListener("input", () => recalc());
+    overlay.querySelectorAll("#yield-mode [data-ym]").forEach((b) => { b.onclick = () => {
+        overlay.querySelectorAll("#yield-mode [data-ym]").forEach((x) => x.classList.toggle("active", x === b));
+        overlay.querySelector("#units-box").style.display = b.dataset.ym === "units" ? "" : "none";
+        overlay.querySelector("#weight-box").style.display = b.dataset.ym === "units" ? "none" : "";
+        markDirty(overlay);
+        recalc();
+    }; });
 
     // אחוזים: שורה במצב אחוז מחושבת מהשורות שהוקלדו בגרמים (הבסיס). base = אחוז מהבסיס. total = אחוז מהמסה הסופית כולל השורה עצמה.
     function rowEst(id) {
@@ -1534,6 +1547,8 @@ async function openRecipeModal(existing, container, draft = null) {
             if (egg) eggLines.push({ pantry_item_id: egg.s.id, quantity_g: egg.grams, egg_part: egg.part, egg_size: egg.size });
         });
         overlay.querySelector("#egg-note").innerHTML = recipeEggSummary(eggLines, sources.map((x) => x.item)).map((e) => escapeHtml(eggSummaryText(e))).join("<br>");
+        const nUnits = textToCount(overlay.querySelector("#f-units").value) || 0;
+        overlay.querySelector("#f-unit-cost").textContent = nUnits > 0 && total > 0 ? `עלות ליחידה: ${money(total / nUnits)}` : "";
         overlay.querySelector("#partial-note").style.display = hasUnmatched ? "block" : "none";
         overlay.querySelector("#btn-add-missing").style.display = hasUnmatched ? "block" : "none";
         return total;
@@ -1674,11 +1689,15 @@ async function openRecipeModal(existing, container, draft = null) {
             items,
             draft_ingredients: draftIngredients,
             method: overlay.querySelector("#f-method").value,
+            yield_units: unitsMode() ? textToCount(overlay.querySelector("#f-units").value) || 0 : 0,
             notes: overlay.querySelector("#f-notes").value,
-            final_weight: String(textToGrams(overlay.querySelector("#f-manual-weight").value) ?? ""),
+            final_weight: unitsMode() ? "" : String(textToGrams(overlay.querySelector("#f-manual-weight").value) ?? ""),
         };
+        if (unitsMode() && !data.yield_units) { el.textContent = "יש להזין כמה יחידות יוצאות"; el.style.display = "block"; return; }
         if (!isEdit && draft && draft.source_file) data.source_file = draft.source_file;
         if (draftIngredients.length && !window.confirm(`${draftIngredients.length} רכיבים לא במערכת:\n${draftIngredients.map((d) => d.name).join(", ")}\n\nלשמור כטיוטה ולהשלים אותם אחר כך?`)) return;
+        const ingNames = items.map((i) => String((sources.find((x) => String(x.id) === String(i.pantry_item_id)) || {}).name || ""));
+        if (!unitsMode() && !textToGrams(data.final_weight) && !draftIngredients.length && needsWeighing(data.method, ingNames) && !window.confirm("לא הוזן משקל סופי. אם יש ירידה בבישול או בסינון, העלות לקילו תצא נמוכה מדי.\n\nלשמור בלי משקל סופי?")) return;
         try {
             for (const [eggId, size] of eggSizeChanges) await setEggSize(eggId, size);
             const savedId = await saveRecipe(existing ? existing.id : null, data);

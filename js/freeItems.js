@@ -3,3 +3,7 @@
 const WATER = /^(?:מים|קרח)(?: (?:פושרים|חמים|קרים|רותחים|רותחין|קרח|מהברז|מסוננים|קרירים|צוננים))?$/u;
 export const isWaterName = (name) => WATER.test(String(name || "").replace(/["'`׳״]/g, "").replace(/[(),.\-\/\|:;]/g, " ").replace(/\s+/g, " ").trim());
 export const isFreeItem = (row) => !!(row && row.free);
+
+// מתכון שיש בו מים או בישול: בלי משקל סופי העלות לקילו עלולה לצאת נמוכה מדי
+const COOKING = /מבשל|לבשל|בישול|רתיח|מרתיח|צמצ|מסנן|מסננים|סינון|אופים|לאפות|אפיי?ה|מטגנ|טיגון|צולים|צלייה|מאדים/;
+export const needsWeighing = (method, names = []) => COOKING.test(String(method || "")) || names.some((n) => isWaterName(n));

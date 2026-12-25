@@ -43,6 +43,14 @@ export function parseNum(v) {
     return parseFloat(/^\d{1,3}(,\d{3})+$/.test(s) ? s.replace(/,/g, "") : s.replace(",", "."));
 }
 
+// "משקל סופי: 10 ק\"ג" בטקסט המתכון: נקרא גם כשהעוזר לא החזיר אותו. בלי יחידה לא מנחשים.
+export function finalWeightFromText(text) {
+    const m = String(text || "").match(/משקל\s+ה?סופי[^\d\n]{0,25}?(\d+(?:[.,]\d+)?)\s*(ק["״'׳]{0,2}ג|קילו|kg|גרם|גר['׳]|ג['׳])/i);
+    if (!m) return null;
+    const n = parseNum(m[1]) * (/ק|kg/i.test(m[2]) ? 1000 : 1);
+    return n > 0 ? Math.round(n) : null;
+}
+
 // העוזר לפעמים מחזיר רשימת חלקים (דף עם "כבד קצוץ" ו"מסה"): מאחדים למתכון אחד. הרכיבים ברצף, ההוראות עם כותרת לכל שלב.
 export function mergeParts(parsed) {
     let parts = Array.isArray(parsed) ? parsed : parsed && Array.isArray(parsed.recipes) ? parsed.recipes : parsed && Array.isArray(parsed.parts) ? parsed.parts : null;
@@ -73,7 +81,7 @@ export function buildRecipeDraft(parsed, pantryItems, categories = RECIPE_CATEGO
     const name = String(parsed.name || "").trim();
     const category = categories.includes(parsed.category) ? parsed.category : "כללי";
     let finalWeight = parseNum(parsed.final_weight_g);
-    finalWeight = Number.isFinite(finalWeight) && finalWeight > 0 ? finalWeight : null;
+    finalWeight = Number.isFinite(finalWeight) && finalWeight > 0 ? finalWeight : finalWeightFromText(parsed.transcript);
 
     const ingredients = [];
     for (const ing of parsed.ingredients || []) {

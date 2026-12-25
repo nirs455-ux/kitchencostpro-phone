@@ -7,6 +7,7 @@ import { dealPrices, withDeal } from "../deals.js";
 import { NON_FOOD_CATEGORIES } from "../constants.js";
 import { pricePerGram, itemCost as calcItemCost, computeDishPricing, isCountItem, lacksWeight } from "../formulas.js";
 import { textToGrams, gramsToKgText, describeQty, qtyWarning, textToCount, countToText, describeCount, countWarning, isGramMode } from "../qty.js";
+import { needsWeighing } from "../freeItems.js";
 import { bindPickerButton, refreshPickerButton, resetPickerMemory } from "./ingredientPicker.js";
 import { attachBulk } from "../bulkSelect.js";
 import { listRow, matchesDeep } from "./listKit.js";
@@ -29,15 +30,18 @@ async function allSources() {
         }
     }
     const recipes = await dbGetAll("recipes");
+    const recipeRows = await dbGetAll("recipeItems");
     for (const r of recipes.sort((a, b) => a.name.localeCompare(b.name, "he"))) {
         const partial = r.status === "draft" || lacksWeight(r); // טיוטה אפשר להוסיף למנה, מסומנת "חלקי"
-        out.push({ source_type: "recipe", source_id: r.id, partial, name: `📖 ${r.name}${partial ? ", חלקי" : ""}`, plainName: r.name, indent: false, ppgSource: null, recipeCostPerGram: r.cost_per_gram, category: r.category || "מתכונים", subcategory: "" });
+        out.push({ source_type: "recipe", source_id: r.id, partial, name: `📖 ${r.name}${partial ? ", חלקי" : ""}`, plainName: r.name, indent: false, ppgSource: null, recipeCostPerGram: r.cost_per_gram, unitG: r.yield_units > 0 && r.final_weight > 0 ? r.final_weight / r.yield_units : 0, unweighed: !r.yield_units && !!r.is_auto_weight && needsWeighing(r.method, recipeRows.filter((x) => x.recipe_id === r.id).map((x) => x.ingredient_name)), category: r.category || "מתכונים", subcategory: "" });
     }
     return out;
 }
 
 // מוצר חומרי גלם ביחידות בלי משקל: הכמות במנה היא מספר יחידות
 const isCountSrc = (src) => !!src && src.source_type === "pantry" && isCountItem(src.ppgSource);
+const unitGOf = (src) => (src && src.source_type === "recipe" && src.unitG) || 0; // מתכון שנמדד ביחידות
+const qtyOf = (src, raw) => (isCountSrc(src) ? textToCount(raw) : unitGOf(src) ? (textToCount(raw) || 0) * unitGOf(src) : textToGrams(raw)) || 0;
 function ppgFor(src, lineYield, useDeal, deals) {
     return src.source_type === "recipe" ? src.recipeCostPerGram : pricePerGram(dishLineRow(withDeal(src.ppgSource, useDeal, deals), lineYield));
 }
@@ -104,7 +108,7 @@ export function showUnderpricedDialog(list, onDone) {
         const d = x.dish;
         await saveDish(d.id, {
             name: d.name,
-            items: d.items.map((it) => ({ source_type: it.source_type, source_id: it.source_id, quantity_g: it.quantity_g, line_yield: it.line_yield, use_deal: it.use_deal })),
+            items: d.items.map((it) => ({ source_type: it.source_type, source_id: it.source_id, quantity_g: it.quantity_g, yield_qty: it.yield_qty, line_yield: it.line_yield, use_deal: it.use_deal })),
             selling_price: x.suggested * (1 + (Number(d.vat_pct) || 0) / 100),
             vat_pct: d.vat_pct, multiplier: d.multiplier, target_profit_pct: d.target_profit_pct,
         });
@@ -195,7 +199,7 @@ async function openDishModal(existing, container) {
                         <option value="">בחר מרכיב/מתכון...</option>
                         ${sources.map((s, i) => `<option value="${i}" ${selected && sources[i] === selected ? "selected" : ""}>${s.indent ? "↳ " : ""}${escapeHtml(s.name)}</option>`).join("")}
                     </select>
-                    <input type="text" inputmode="decimal" id="dish-qty-${id}" placeholder="${isGramMode() ? "גרם" : 'ק"ג'}" style="width:80px;" value="${prefill ? (selected && isCountSrc(selected) ? countToText(prefill.quantity_g) : gramsToKgText(prefill.quantity_g)) : ""}">
+                    <input type="text" inputmode="decimal" id="dish-qty-${id}" placeholder="${isGramMode() ? "גרם" : 'ק"ג'}" style="width:80px;" value="${prefill ? (selected && isCountSrc(selected) ? countToText(prefill.quantity_g) : unitGOf(selected) ? countToText(Math.round((prefill.yield_qty || prefill.quantity_g / selected.unitG) * 100) / 100) : gramsToKgText(prefill.quantity_g)) : ""}">
                     <button type="button" class="remove-row-btn" data-remove="${id}" aria-label="הסר שורה">✕</button>
                 </div>
                 <div class="line-total" id="dish-line-${id}"></div>
@@ -209,7 +213,7 @@ async function openDishModal(existing, container) {
             button: row.querySelector(`#dish-pick-${id}`), select: row.querySelector(`#dish-source-${id}`), title: "בחר מרכיב או מתכון", keyOf: (it) => String(it.id),
             tabs: [{ key: "pantry", label: "מוצרים" }, { key: "recipe", label: "מתכונים" }],
             getItems: () => {
-                const hintOf = (s) => (s.source_type === "recipe" ? `${money(s.recipeCostPerGram * 1000)} / ק"ג` : `${money(s.ppgSource.price)} / ${s.ppgSource.unit_type === "unit" ? "יחידה" : s.ppgSource.unit_type === "liter" ? "ליטר" : 'ק"ג'}`);
+                const hintOf = (s) => (s.source_type === "recipe" ? (s.unitG ? `${money(s.recipeCostPerGram * s.unitG)} / יחידה` : `${money(s.recipeCostPerGram * 1000)} / ק"ג`) : `${money(s.ppgSource.price)} / ${s.ppgSource.unit_type === "unit" ? "יחידה" : s.ppgSource.unit_type === "liter" ? "ליטר" : 'ק"ג'}`);
                 const out = [];
                 assignAutoSubs(sources.filter((s) => s.source_type === "pantry" && !s.indent).map((s) => s.ppgSource));
                 const subFor = (s) => (s.source_type === "pantry" && s.ppgSource ? subOf(s.indent ? sources.find((p) => p.source_type === "pantry" && !p.indent && p.ppgSource.id === s.ppgSource.parent_id)?.ppgSource : s.ppgSource) : s.subcategory);
@@ -274,9 +278,10 @@ async function openDishModal(existing, container) {
             const id = row.id.replace("dish-row-", "");
             const idx = overlay.querySelector(`#dish-source-${id}`).value;
             const rawText = overlay.querySelector(`#dish-qty-${id}`).value;
-            const countSrc = idx !== "" && isCountSrc(sources[idx]);
+            const unitG = idx !== "" ? unitGOf(sources[idx]) : 0;
+            const countSrc = idx !== "" && (isCountSrc(sources[idx]) || unitG > 0);
             overlay.querySelector(`#dish-qty-${id}`).placeholder = countSrc ? "יחידות" : isGramMode() ? "גרם" : 'ק"ג';
-            const qty = (countSrc ? textToCount(rawText) : textToGrams(rawText)) || 0;
+            const qty = idx !== "" ? qtyOf(sources[idx], rawText) : textToGrams(rawText) || 0;
             const lineEl = overlay.querySelector(`#dish-line-${id}`);
             refreshPickerButton(overlay.querySelector(`#dish-pick-${id}`), overlay.querySelector(`#dish-source-${id}`));
             const echoEl = overlay.querySelector(`#dish-echo-${id}`);
@@ -310,7 +315,7 @@ async function openDishModal(existing, container) {
             if (idx !== "" && qty > 0) {
                 const src = sources[idx];
                 const cost = calcItemCost(ppgFor(src, ly ? ly.pct : null, rowDeal.has(id), deals), qty);
-                lineEl.textContent = money(cost);
+                lineEl.textContent = money(cost) + (src.unweighed ? ", המשקל לא נשקל" : "");
                 total += cost;
             } else {
                 lineEl.textContent = "";
@@ -407,11 +412,11 @@ async function openDishModal(existing, container) {
             const id = row.id.replace("dish-row-", "");
             const idx = overlay.querySelector(`#dish-source-${id}`).value;
             const rawQ = overlay.querySelector(`#dish-qty-${id}`).value;
-            const qty = (idx !== "" && isCountSrc(sources[idx]) ? textToCount(rawQ) : textToGrams(rawQ)) || "";
+            const qty = (idx !== "" ? qtyOf(sources[idx], rawQ) : textToGrams(rawQ)) || "";
             if (idx !== "" && qty) {
                 const src = sources[idx];
                 const ly = rowYield.get(id);
-                items.push({ source_type: src.source_type, source_id: src.source_id, quantity_g: qty, ...(ly && ly.src === idx ? { line_yield: ly.pct } : {}), ...(rowDeal.get(id) === idx ? { use_deal: true } : {}) });
+                items.push({ source_type: src.source_type, source_id: src.source_id, quantity_g: qty, ...(unitGOf(src) ? { yield_qty: textToCount(rawQ) } : {}), ...(ly && ly.src === idx ? { line_yield: ly.pct } : {}), ...(rowDeal.get(id) === idx ? { use_deal: true } : {}) });
             }
         });
         const priceBeforeVat = parseFloat(overlay.querySelector("#f-price").value) || 0;

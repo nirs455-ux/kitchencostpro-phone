@@ -11,7 +11,7 @@ import { compressImage } from "../imageUtil.js";
 import { prepareParts } from "../filePrep.js";
 import { buildBasePrompt, parseBaseAnswer } from "../bakers.js";
 import { NON_FOOD_CATEGORIES } from "../constants.js";
-import { recipeScanPrompt, buildRecipeDraft } from "../recipeParse.js";
+import { recipeScanPrompt, buildRecipeDraft, finalWeightFromText } from "../recipeParse.js";
 import { readFileContent } from "../fileText.js";
 import { TITLES_PROMPT, batchPrompt, parseTitles, chunkTitles, parseBatch, BATCH_SIZE, MULTI_MIN_CHARS, MULTI_MIN_PDF_BYTES } from "../recipesBatch.js";
 import { getRecipeCategories } from "./recipeCategories.js";
@@ -21,12 +21,8 @@ import { COUNT_SCAN_PROMPT } from "../countAssist.js";
 import { THAW_SCAN_PROMPT, parseThawAnswer } from "../thaw.js";
 import { nextSupplierPrice, knownSupplierIds } from "../supplierPrices.js";
 import { translateForeignNames } from "./nameTranslateRepo.js";
-
-// אות הגודל של ביצים ("ביצים L") נשארת בשם המוצר גם כשהעוזר קיצר אותו
-export function withEggSize(name, printed) {
-    const m = String(printed || "").match(/(?:^|[^A-Za-z])(XL|L|M|S)(?![A-Za-z])/);
-    return m && /ביצ/.test(name) && !/(^|[^A-Za-z])(XL|L|M|S)(?![A-Za-z])/.test(name) ? `${name} ${m[1]}` : name;
-}
+import { withEggSize } from "../nameTranslate.js";
+export { withEggSize };
 
 function fileToBase64(file) {
     return new Promise((resolve, reject) => {
@@ -162,6 +158,12 @@ export async function scanInvoiceImage(apiKey, file, onRetry) {
         const fixedId = readSupplierId ? fixes[fixKey(readSupplierId, it.foreign_name || name)] ?? null : null;
         let { match, auto, fixed } = matchPantryName(name, pantryRows, aliases, it.pantry_match, fixedId);
         if (!match && it.foreign_name) ({ match, auto } = matchPantryName(it.foreign_name, pantryRows, aliases, it.pantry_match));
+        // ביצים עם אות גודל מול מוצר ביצים בלי אות: אותו מוצר, כדי לא ליצור כפול
+        const sized = !match && /ביצ/.test(name) ? withEggSize(name, it.foreign_name).match(/^(.*?)\s*(?:^|\s)(XL|L|M|S)$/) : null;
+        if (sized) {
+            const plain = matchPantryName(sized[1].trim(), pantryRows, aliases).match;
+            if (plain && (!plain.egg_size || plain.egg_size === sized[2])) { match = plain; auto = true; }
+        }
 
         enrichedItems.push({
             name: fixed ? match.name : match ? name : withEggSize(name, it.foreign_name), orig_name: it.foreign_name || name, translated_from: it.foreign_name || null, quantity, unit_price: unitPrice, qty_fixed: !!it.qty_fixed, line_mismatch: !!it.line_mismatch, printed_total: it.printed_total ?? null, deposit: detectDeposit(name),
@@ -379,6 +381,7 @@ export async function scanRecipeImage(apiKey, file) {
     const draft = buildRecipeDraft(parsed, pantry, categories);
     if (!draft.ingredients.length) throw new Error("לא נמצאו רכיבים בתמונה. יש לצלם שוב ישר ובאור טוב, כשכל הרשימה בפריים.");
     // המקור נשמר עם המתכון ("מתכון כפי שהוא"): הקובץ המקורי (תמונה מכווצת / PDF / מסמך), ואם הוא מסמך טקסט - גם הטקסט שחולץ
+    if (!draft.final_weight) draft.final_weight = finalWeightFromText(filePart.map((x) => x.text || "").join("\n"));
     draft.source_file = prepared.attachment || null; draft.model = (response.headers && response.headers.get && response.headers.get("X-Model")) || "";
     return draft;
 }
