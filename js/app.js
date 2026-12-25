@@ -43,7 +43,7 @@ const PAGES = {
     recipes: { title: "מתכונים", render: renderRecipesPage,
         info: "מתכוני בסיס, רטבים, מרקים וכו', שמשמשים כמרכיבים במנות." },
     dishes: { title: "מנות ורווחיות", render: renderDishesPage,
-        info: "מנות תפריט: מחיר מכירה, עלות, ואחוז רווח ופוד-קוסט בפועל." },
+        info: "מנות תפריט: מחיר מכירה, עלות, ואחוז רווח ופודקוסט בפועל." },
     prep: { title: "מיז אן פלאס ומשימות", render: renderPrepTab,
         info: "ההכנות של היום ומלאי מיז אן פלאס. תכנון אירוע נמצא בכפתור בתחתית הדף." },
     suppliers: { title: "ספקים וחשבוניות", render: renderSuppliersPage,

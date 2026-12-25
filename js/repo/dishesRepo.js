@@ -98,6 +98,9 @@ export async function saveDish(existingId, data) {
         multiplier: clean.multiplier, selling_price: clean.selling_price, ...pricing,
         cost_at_save: totalCost, // להשוואה: "העלות עלתה מאז השמירה האחרונה"
     };
+    // שמירה שלא שולחת קטגוריה (עדכון מחיר) משאירה את הקיימת
+    const category = data.category !== undefined ? String(data.category).trim() : existingId ? (((await dbGet("dishes", existingId)) || {}).category || "") : "";
+    if (category) dishRow.category = category;
     let dishId = existingId;
     if (existingId) dishRow.id = existingId;
     // המנה והרכיבים נשמרים בטרנזקציה אחת: קריסה באמצע לא משאירה מנה בלי רכיבים

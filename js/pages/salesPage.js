@@ -1,4 +1,4 @@
-// מכירות ודוח סטיות (בתוך דף המנות): מזינים מה נמכר, והאפליקציה מפרקת לחומרי גלם ומשווה לספירת המלאי: עלות מזון בפועל מול תיאורטית.
+// מכירות ודוח סטיות (בתוך דף המנות): מזינים מה נמכר, והאפליקציה מפרקת לחומרי גלם ומשווה לספירת המלאי: פודקוסט בפועל מול תיאורטית.
 import { openModal, closeModal, confirmDialog, toast, escapeHtml, money, info, busy } from "../ui.js";
 import { dbGetAll } from "../db.js";
 import { dayLines } from "../salesCalc.js";
@@ -219,8 +219,8 @@ export async function renderGapTab(container) {
                 <div class="card">
                     ${r.rows.length ? `<div class="card-row"><span>תקופת הדוח, בין ספירות מלאי</span><b>${shortDate(r.period.from)} - ${shortDate(r.period.to)}</b></div>` : ""}
                     <div class="card-row"><span>הכנסה ממכירות, לפני מע"מ</span><b>${money(t.revenue)}</b></div>
-                    <div class="card-row"><span>עלות מזון תיאורטית</span><b>${cost(t.theoreticalCost)} · ${pct(r.rows.length ? t.theoreticalPct : null)}</b></div>
-                    <div class="card-row"><span>עלות מזון בפועל</span><b>${cost(t.actualCost)} · ${pct(r.rows.length ? t.actualPct : null)}</b></div>
+                    <div class="card-row"><span>פודקוסט תיאורטי</span><b>${cost(t.theoreticalCost)} · ${pct(r.rows.length ? t.theoreticalPct : null)}</b></div>
+                    <div class="card-row"><span>פודקוסט בפועל</span><b>${cost(t.actualCost)} · ${pct(r.rows.length ? t.actualPct : null)}</b></div>
                     <div class="card-row"><span>סטייה, בפועל פחות תיאורטי</span><b style="color:${t.gapValue > 0.5 ? "var(--danger)" : t.gapValue < -0.5 ? "var(--ok)" : "inherit"};">${t.gapValue > 0 ? "+" : ""}${money(t.gapValue)}</b></div>
                 </div>
                 ${!r.salesCount ? '<div class="hint-warn">לא דווחו מכירות בתקופה הזאת, ולכן העלות התיאורטית היא אפס. יש להזין מכירות בלשונית "מכירות".</div>' : ""}

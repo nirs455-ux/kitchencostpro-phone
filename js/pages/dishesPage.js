@@ -10,7 +10,10 @@ import { textToGrams, gramsToKgText, describeQty, qtyWarning, textToCount, count
 import { needsWeighing } from "../freeItems.js";
 import { bindPickerButton, refreshPickerButton, resetPickerMemory } from "./ingredientPicker.js";
 import { attachBulk } from "../bulkSelect.js";
-import { listRow, matchesDeep } from "./listKit.js";
+import { matchesDeep, groupsEl, orderCategories } from "./listKit.js";
+import { dishCard, DISH_STYLES } from "./dishCard.js";
+import { getSetting, setSetting } from "../repo/settingsRepo.js";
+import { pickOption } from "../picker.js";
 import { renderSalesTab, renderGapTab } from "./salesPage.js";
 import { assignAutoSubs, subOf } from "../autoGroups.js";
 import { h, openModal, closeModal, confirmDialog, toast, escapeHtml, money, info, busy, attemptClose, markDirty, cur, curLabel } from "../ui.js";
@@ -49,6 +52,9 @@ const weightText = (g) => (g >= 1000 ? `${+(g / 1000).toFixed(2)} ק"ג` : `${g 
 
 // לשוניות הדף: מנות | מכירות | דוח סטיות
 let dishTab = "dishes";
+const openDishCats = new Set(); // קטגוריות פתוחות ברשימת המנות
+const DISH_CATS = ["ראשונות", "עיקריות", "תוספות", "קינוחים", "שתייה"];
+const NO_CAT = "כללי";
 const DISH_TABS = [["dishes", "מנות"], ["sales", "מכירות"], ["gap", "דוח סטיות"]];
 const segHtml = () => !addonOn("stock") ? "" : `<div class="seg" id="ds-seg">${DISH_TABS.filter(([k]) => k === "dishes" || addonOn("stock")).map(([k, l]) => `<button type="button" data-tab="${k}" class="${k === dishTab ? "active" : ""}">${l}</button>`).join("")}</div>`;
 function wireSeg(container) { container.querySelectorAll("#ds-seg [data-tab]").forEach((b) => { b.onclick = () => { dishTab = b.dataset.tab; renderDishesPage(container); }; }); }
@@ -64,38 +70,49 @@ export async function renderDishesPage(container) {
     }
     const dishes = await listDishesWithItems();
     dishes.sort((a, b) => a.name.localeCompare(b.name, "he"));
-    let q = "";
-    container.innerHTML = `${segHtml()}${dishes.length ? `<div class="px-top"><input type="search" id="ds-q" placeholder="חיפוש מנה..." autocomplete="off"></div>` : ""}<div id="dishes-list"></div><button class="fab-add" id="btn-add">+</button>`;
+    let q = "", selecting = false;
+    let style = (await getSetting("dish_card_style", "bar")) === "color" ? "color" : "bar";
+    container.innerHTML = `${segHtml()}${dishes.length ? `<div class="px-top" style="flex-direction:row;align-items:center;"><input type="search" id="ds-q" placeholder="חיפוש מנה..." autocomplete="off" style="flex:1;min-width:0;"><button type="button" class="btn btn-secondary btn-small" id="ds-style" aria-label="תצוגה" style="flex:none;">🎨</button><span id="ds-bulk"></span></div>` : ""}<div id="dishes-list"></div><button class="fab-add" id="btn-add">+</button>`;
     wireSeg(container);
     const list = container.querySelector("#dishes-list");
-    if (dishes.length) attachBulk({ host: list, listEl: list, rowSel: ".px-row", idOf: (r) => r.dataset.bid ?? null, nameOf: (r) => (r.querySelector(".px-name") || {}).textContent, noun: "מנות", remove: async (ids) => { for (const id of ids) await deleteDish(Number(id)); }, refresh: () => renderDishesPage(container) });
+    if (dishes.length) {
+        const slot = container.querySelector("#ds-bulk");
+        attachBulk({ host: slot, listEl: list, rowSel: ".px-row", idOf: (r) => r.dataset.bid ?? null, nameOf: (r) => (r.querySelector(".px-name") || {}).textContent, noun: "מנות", remove: async (ids) => { for (const id of ids) await deleteDish(Number(id)); }, refresh: () => renderDishesPage(container) });
+        slot.previousElementSibling.style.margin = "0";
+    }
     const draw = () => {
         list.innerHTML = "";
         if (!dishes.length) { list.innerHTML = '<div class="empty-state">אין עדיין מנות - יש ללחוץ על + כדי להוסיף.</div>'; return; }
         const shown = dishes.filter((d) => matchesDeep({ name: d.name }, q));
         if (!shown.length) { list.innerHTML = '<div class="empty-state">לא נמצאה מנה תואמת.</div>'; return; }
-        for (const d of shown) {
-            const fc = Number(d.food_cost_pct) || 0;
-            const tone = fc > 33 ? "danger" : fc > 30 ? "warn" : "ok";
-            const tint = tone === "danger" ? "var(--danger-soft)" : tone === "warn" ? "var(--warn-soft)" : "var(--ok-soft)";
-            list.appendChild(listRow({
-                id: d.id, ic: "🍽️", tint, name: d.name,
-                meta: d.partial ? `מחיר ${money(d.selling_price)} · עלות חלקית ${money(d.total_cost)}` : `מחיר ${money(d.selling_price)} · עלות ${money(d.total_cost)} · רווח ${Number(d.profit_pct).toFixed(0)}%`,
-                end: d.partial ? `<span class="tag tag-warn">חלקי</span><small>חסרים רכיבים</small>` : `<span class="tag ${tone === "danger" ? "tag-danger" : tone === "warn" ? "tag-warn" : ""}">${fc.toFixed(1)}%</span><small>עלות מזון</small>`,
-                onClick: () => openDishModal(d, container),
-            }));
-        }
+        const catOf = (d) => d.category || NO_CAT;
+        const cats = orderCategories(shown.map(catOf));
+        const groups = cats.map((c) => ({ key: c, title: c, rows: shown.filter((d) => catOf(d) === c).map((d) => dishCard(d, style, () => openDishModal(d, container))) }));
+        // בחיפוש, בבחירה וכשיש קטגוריה אחת בלבד הכול פתוח
+        list.appendChild(groupsEl(groups, openDishCats, !!q || selecting || groups.length === 1, (k) => { if (openDishCats.has(k)) openDishCats.delete(k); else openDishCats.add(k); draw(); }));
     };
     const qEl = container.querySelector("#ds-q");
     if (qEl) qEl.oninput = () => { q = qEl.value; draw(); };
     draw();
+    // במצב בחירה כל הקטגוריות פתוחות, כדי ש"בחר הכול" יכלול את כל המנות
+    const onBtn = container.querySelector('[data-b="on"]'), offBtn = container.querySelector('[data-b="off"]');
+    if (onBtn) onBtn.addEventListener("click", () => { selecting = true; draw(); });
+    if (offBtn) offBtn.addEventListener("click", () => { selecting = false; draw(); });
+    const styleBtn = container.querySelector("#ds-style");
+    if (styleBtn) styleBtn.onclick = async () => {
+        const v = await pickOption({ title: "תצוגה", options: DISH_STYLES.map(([value, label]) => ({ value, label })), value: style });
+        if (!v) return;
+        style = v;
+        await setSetting("dish_card_style", v);
+        draw();
+    };
     container.querySelector("#btn-add").onclick = () => openDishModal(null, container);
 }
 
 // חלון מדף הבית: מנות שהמחיר שלהן נמוך מהמומלץ לפי המכפיל/היעד. עדכון רק בלחיצה - לכל מנה או לכולן.
 export function showUnderpricedDialog(list, onDone) {
     const overlay = openModal(`
-        <h2>מנות מתחת למחיר המומלץ ${info("העלות עלתה מאז שנקבע המחיר. המחיר המומלץ מחושב מהמכפיל או מיעד עלות המזון של המנה. שום מחיר לא משתנה בלי אישור.")}</h2>
+        <h2>מנות מתחת למחיר המומלץ ${info("העלות עלתה מאז שנקבע המחיר. המחיר המומלץ מחושב מהמכפיל או מיעד הפודקוסט של המנה. שום מחיר לא משתנה בלי אישור.")}</h2>
         <div id="up-list">${list.map((x, i) => `
             <div class="card-row" data-i="${i}"><span><b>${escapeHtml(x.dish.name)}</b><br><small class="muted">${money(x.current)} ← ${money(x.suggested)}</small></span>
                 <button type="button" class="btn btn-secondary" data-up="${i}">עדכן</button></div>`).join("")}</div>
@@ -152,6 +169,7 @@ async function openDishModal(existing, container) {
             ${existing ? '<button type="button" class="pg-del" id="btn-del-dish">מחיקה</button>' : ""}</div>
         <div class="pg-body">
             <div class="field"><label>שם המנה</label><input type="text" id="f-name" value="${existing ? escapeHtml(existing.name) : ""}"></div>
+            <div class="field"><label>קטגוריה</label><input type="text" id="f-category" maxlength="30" value="${existing ? escapeHtml(existing.category || "") : ""}"><div class="pk-chips" id="dish-cats" style="flex-wrap:wrap;margin-top:6px;"></div></div>
             <div class="pg-sec">מרכיבים</div>
             <div id="ingredients-box"></div>
             <button type="button" class="pg-add" id="btn-add-row">＋ הוסף מרכיב או מתכון</button>
@@ -161,10 +179,10 @@ async function openDishModal(existing, container) {
                 <div id="price-suggest"></div>
                 <div id="pricing-preview"></div>
                 <div id="dish-extra"></div>
-                <details class="pg-more"><summary>מכפיל, יעד עלות מזון ומע"מ</summary>
+                <details class="pg-more"><summary>מכפיל, יעד פודקוסט ומע"מ</summary>
                     <div class="form-row">
                         <div class="field"><label>מכפיל עלות</label><input type="number" step="any" id="f-multiplier" placeholder="לדוגמה: 3.5" value="${existing && existing.multiplier ? existing.multiplier : ""}"></div>
-                        <div class="field"><label>יעד עלות מזון % ${info("יעד 25% = מכפיל ×4. המחיר למעלה מתמלא כשמזינים מכפיל או יעד. הקלדת מחיר ידנית מנקה אותם. כשהעלות משתנה המחיר לא משתנה מעצמו - מוצע מחיר חדש לאישור.")}</label><input type="number" step="any" id="f-target" placeholder="לדוגמה: 25" value="${existing && existing.target_profit_pct ? existing.target_profit_pct : ""}"></div>
+                        <div class="field"><label>יעד פודקוסט % ${info("יעד 25% = מכפיל ×4. המחיר למעלה מתמלא כשמזינים מכפיל או יעד. הקלדת מחיר ידנית מנקה אותם. כשהעלות משתנה המחיר לא משתנה מעצמו - מוצע מחיר חדש לאישור.")}</label><input type="number" step="any" id="f-target" placeholder="לדוגמה: 25" value="${existing && existing.target_profit_pct ? existing.target_profit_pct : ""}"></div>
                     </div>
                     <div class="field"><label>מע"מ %</label><input type="number" step="any" id="f-vat" value="${existing ? existing.vat_pct : 18}"></div>
                 </details>
@@ -185,6 +203,10 @@ async function openDishModal(existing, container) {
     };
 
     const box = overlay.querySelector("#ingredients-box");
+    const usedCats = (await dbGetAll("dishes")).map((d) => d.category).filter(Boolean);
+    const catBox = overlay.querySelector("#dish-cats");
+    catBox.innerHTML = [...new Set([...DISH_CATS, ...usedCats])].map((c) => `<button type="button" class="chip" data-c="${escapeHtml(c)}">${escapeHtml(c)}</button>`).join("");
+    catBox.querySelectorAll("[data-c]").forEach((b) => { b.onclick = () => { const el = overlay.querySelector("#f-category"); el.value = b.dataset.c; el.dispatchEvent(new Event("input", { bubbles: true })); }; });
 
     function addRow(prefill) {
         const id = rowCounter++;
@@ -351,7 +373,7 @@ async function openDishModal(existing, container) {
                     <div class="pr-row"><span>עלות המנה</span><b>${money(total)}</b></div>
                     <div class="pr-row"><span>רווח, לפני מע"מ</span><b>${money(r.profit_amount)} · ${r.profit_pct.toFixed(1)}%</b></div>
                     <div class="gauge"><i style="width:${Math.min(100, Math.max(2, r.food_cost_pct)).toFixed(0)}%;background:${tone};"></i></div>
-                    <div class="pr-row"><span>עלות מזון</span><b style="color:${tone};">${r.food_cost_pct.toFixed(1)}%</b></div>
+                    <div class="pr-row"><span>פודקוסט</span><b style="color:${tone};">${r.food_cost_pct.toFixed(1)}%</b></div>
                 </div>
             `;
             const sd = overlay.querySelector("#sell-display");
@@ -422,7 +444,7 @@ async function openDishModal(existing, container) {
         const priceBeforeVat = parseFloat(overlay.querySelector("#f-price").value) || 0;
         const vatPct = parseFloat(overlay.querySelector("#f-vat").value) || 0;
         const data = {
-            name: overlay.querySelector("#f-name").value,
+            name: overlay.querySelector("#f-name").value, category: overlay.querySelector("#f-category").value,
             items,
             // הבקאנד מצפה למחיר כולל מע"מ - מחשבים אותו כאן מהמחיר לפני מע"מ שהוזן, כמו בגרסת המחשב
             selling_price: priceBeforeVat * (1 + vatPct / 100),

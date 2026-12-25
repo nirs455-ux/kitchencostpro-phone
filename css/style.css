@@ -537,3 +537,23 @@ input[type=number], input[type=tel], input[type=email], input[type=url], input[i
 
 .bottom-nav .icon svg, #modal-root .icon svg { width: 22px; height: 22px; display: block; }
 #modal-root .btn .icon { display: inline-block; vertical-align: middle; margin-inline-end: 8px; }
+
+/* כרטיס מנה */
+.px-row.dc .px-name { margin-bottom: 6px; }
+.dc-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; text-align: center; }
+.dc-cell { padding: 3px 0; border-radius: 8px; }
+.dc-cell small { display: block; color: var(--muted); font-size: 11px; }
+.dc-cell b { font-size: 14px; white-space: nowrap; }
+.dc-ok b, .dc-ok small { color: var(--ok); }
+.dc-warn b, .dc-warn small { color: var(--warn-border); }
+.dc-bad b, .dc-bad small { color: var(--danger); }
+.dc-price b, .dc-price small { color: var(--accent); }
+.dc-box.dc-price { background: var(--surface-2); }
+.dc-box.dc-ok { background: var(--ok-soft); }
+.dc-box.dc-warn { background: var(--warn-soft); }
+.dc-box.dc-bad { background: var(--danger-soft); }
+.dc-bar { height: 6px; border-radius: 3px; background: var(--surface-2); margin-top: 7px; overflow: hidden; }
+.dc-bar i { display: block; height: 6px; }
+.dc-bar .dc-ok { background: var(--ok); }
+.dc-bar .dc-warn { background: var(--warn-border); }
+.dc-bar .dc-bad { background: var(--danger); }
