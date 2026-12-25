@@ -32,6 +32,10 @@ export async function renderPrepLists(container, onBack) {
     await save();
     const recipes = (await dbGetAll("recipes")).filter((r) => r.status !== "draft" && Number(r.final_weight) > 0).sort((a, b) => a.name.localeCompare(b.name, "he"));
     const recipeById = new Map(recipes.map((r) => [r.id, r]));
+    const stock = new Map((await buildMiseStock()).map((r) => [r.id, r]));
+    // כמה כבר מוכן מהמתכון שהשורה מקושרת אליו
+    const have = (id) => miseQtyText(stock.get(id) || { unitG: unitGrams(recipeById.get(id)), grams: 0 });
+    const qtyHint = (id) => (!recipeById.has(id) ? "כמות" : unitGrams(recipeById.get(id)) ? "יחידות" : 'ק"ג');
 
     const addList = async () => {
         const l = { id: newId(), name: lists.length ? `הכנות ${lists.length + 1}` : "הכנות", day: today, items: [] };
@@ -42,7 +46,7 @@ export async function renderPrepLists(container, onBack) {
     };
 
     container.innerHTML = `
-        <button type="button" class="btn btn-secondary btn-small" id="pl-back">→ חזרה</button>
+        ${onBack ? '<button type="button" class="btn btn-secondary btn-small" id="pl-back">→ חזרה</button>' : ""}
         <div class="sec-title">רשימות הכנות ${info("רשימה קבועה: בונים פעם אחת. בכל יום חדש סימוני הביצוע מתאפסים והמשימות נשארות. כמות 0 = לא נשלחת היום.")}</div>
         ${list ? `
         <div class="card">
@@ -51,8 +55,9 @@ export async function renderPrepLists(container, onBack) {
             <div class="btn-row"><button type="button" class="btn btn-secondary btn-small" id="pl-new">＋ רשימה חדשה</button><button type="button" class="btn btn-secondary btn-small" id="pl-del">מחק רשימה</button></div>
         </div>
         <div class="card">
-            ${list.items.map((i, n) => `<div class="card-row" style="gap:6px;align-items:center;${i.done ? "opacity:.55;" : ""}"><input type="checkbox" data-done="${n}" aria-label="בוצע"${i.done ? " checked" : ""} style="width:22px;height:22px;flex:none;"><input type="text" data-label="${n}" aria-label="משימה" value="${escapeHtml(i.label)}" style="flex:1;min-width:0;"><input type="text" data-qty="${n}" aria-label="כמות" value="${escapeHtml(i.qty)}" placeholder="כמות" style="width:80px;flex:none;"><button type="button" class="btn btn-secondary btn-small" data-rm="${n}">✕</button></div><div style="margin:0 0 6px;"><button type="button" class="btn-link" data-link="${n}">${recipeById.has(i.recipe_id) ? "📖 " + escapeHtml(recipeById.get(i.recipe_id).name) : "🔗 קישור למתכון"}</button></div>`).join("")}
+            ${list.items.map((i, n) => `<div class="card-row" style="gap:6px;align-items:center;${i.done ? "opacity:.55;" : ""}"><input type="checkbox" data-done="${n}" aria-label="בוצע"${i.done ? " checked" : ""} style="width:22px;height:22px;flex:none;"><input type="text" data-label="${n}" aria-label="משימה" value="${escapeHtml(i.label)}" style="flex:1;min-width:0;"><input type="text" data-qty="${n}" aria-label="כמות" value="${escapeHtml(i.qty)}" placeholder="${escapeHtml(qtyHint(i.recipe_id))}" style="width:80px;flex:none;"><button type="button" class="btn btn-secondary btn-small" data-rm="${n}">✕</button></div><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 8px;"><button type="button" class="btn-link" style="width:auto;margin:0;" data-link="${n}">${recipeById.has(i.recipe_id) ? "📖 " + escapeHtml(recipeById.get(i.recipe_id).name) : "🔗 קישור למתכון"}</button>${recipeById.has(i.recipe_id) ? ` <span class="muted">יש <b>${escapeHtml(have(i.recipe_id))}</b></span>` : ""}</div>`).join("")}
             <div class="card-row" style="gap:6px;align-items:center;margin-top:8px;"><input type="text" id="pl-add-label" placeholder="משימה חדשה" style="flex:1;min-width:0;"><input type="text" id="pl-add-qty" placeholder="כמות" style="width:80px;flex:none;"><button type="button" class="btn btn-primary btn-small" id="pl-add">＋</button></div>
+            <button type="button" class="btn btn-secondary btn-block" id="pl-recipe" style="margin-top:8px;">＋ הוספה ממתכון</button>
             <button type="button" class="btn btn-secondary btn-block" id="pl-import" style="margin-top:8px;">⬆ העלאת רשימה, קובץ, צילום או טקסט</button>
         </div>
         <div class="card">
@@ -64,7 +69,7 @@ export async function renderPrepLists(container, onBack) {
         </div>` : `<div class="card"><button type="button" class="btn btn-primary btn-block" id="pl-new">＋ רשימה חדשה</button></div>`}`;
 
     const $ = (s) => container.querySelector(s);
-    $("#pl-back").onclick = onBack;
+    if (onBack) $("#pl-back").onclick = onBack;
     $("#pl-new").onclick = addList;
     if (!list) return;
 
@@ -119,6 +124,13 @@ export async function renderPrepLists(container, onBack) {
         if (next) next.focus();
     };
     $("#pl-import").onclick = () => openImport(append);
+    $("#pl-recipe").onclick = () => openRecipePick(recipes, have, async (r) => {
+        list.items.push({ id: newId(), label: r.name, qty: "", done: false, recipe_id: r.id });
+        await save();
+        await redraw();
+        const boxes = container.querySelectorAll("[data-qty]");
+        if (boxes.length) boxes[boxes.length - 1].focus();
+    });
 
     const langSel = $("#pl-lang"), langOther = $("#pl-lang-other");
     const showOther = () => { langOther.style.display = langSel.value === "__other__" ? "" : "none"; };
@@ -170,6 +182,20 @@ export async function renderPrepLists(container, onBack) {
         a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 60000);
     };
+}
+
+// בחירת מתכון לשורה חדשה: השורה נוצרת כבר מקושרת
+function openRecipePick(recipes, have, pick) {
+    const ov = openModal(`<h2>הוספה ממתכון</h2>
+        <div class="field"><input type="text" id="plr-q" placeholder="חיפוש מתכון..." aria-label="חיפוש מתכון"></div>
+        <div id="plr-list">${recipes.map((r) => `<button type="button" class="btn btn-secondary btn-block" data-r="${r.id}" style="margin-bottom:6px;">${escapeHtml(r.name)} <span class="muted">יש ${escapeHtml(have(r.id))}</span></button>`).join("") || '<div class="hint">אין עדיין מתכונים שמורים.</div>'}</div>
+        <div class="modal-actions"><button type="button" class="btn btn-secondary" id="plr-no">ביטול</button></div>`);
+    ov.querySelector("#plr-no").onclick = () => closeModal();
+    ov.querySelector("#plr-q").oninput = (e) => {
+        const s = e.target.value.trim();
+        ov.querySelectorAll("[data-r]").forEach((b) => { b.style.display = !s || b.textContent.includes(s) ? "" : "none"; });
+    };
+    ov.querySelectorAll("[data-r]").forEach((b) => { b.onclick = async () => { closeModal(); await pick(recipes.find((r) => r.id === Number(b.dataset.r))); }; });
 }
 
 // העלאה: קובץ או צילום נקרא לתוך תיבת הטקסט, שם בודקים ומתקנים, ורק אז מוסיפים לרשימה

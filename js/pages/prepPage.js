@@ -17,7 +17,6 @@ import { serviceSummary, serviceText, serviceFileName, serviceMonthFolder, histo
 import { compareService, changeText, SAME_DAY_COUNT } from "../serviceCompare.js";
 import { renderServicePdf } from "../servicePdf.js";
 import { chartSvg } from "../serviceCharts.js";
-import { renderThaw } from "./thawPage.js";
 import { renderPrepLists } from "./prepListPage.js";
 import { renderMiseStock } from "./misePage.js";
 import { syncServiceLog, serviceHistoryPlans } from "../repo/serviceRepo.js";
@@ -41,26 +40,26 @@ const DIETS = [{ key: "kosher", label: "כשר" }, { key: "vegetarian", label: "
 const needLabel = (k) => ((ALLERGENS.find((a) => a.key === k) || DIETS.find((d) => d.key === k)) || { label: k }).label;
 let currentId = null; // התוכנית הפתוחה (נשמר בין מעברי מסכים)
 
-let prepView = "service"; // התצוגה האחרונה בטאב, כשהתוסף סרוויסים פעיל
+let prepView = "today"; // הלשונית האחרונה: היום (רשימת ההכנות), מלאי, ולמי שהתוסף פעיל גם סרוויס
 export async function renderPrepTab(container) {
-    // כניסה לרשימות ההכנות הקבועות מעל התוכן של מיז אן פלאס
-    container.innerHTML = `<button type="button" class="btn btn-primary btn-block" id="pv-lists" style="margin-bottom:10px;">📋 רשימות הכנות</button><button type="button" class="btn btn-secondary btn-block" id="pv-mise" style="margin-bottom:10px;">📦 מלאי מיז אן פלאס</button><div id="pv-main"></div>`;
-    container.querySelector("#pv-mise").onclick = () => renderMiseStock(container, () => renderPrepTab(container));
-    container.querySelector("#pv-lists").onclick = () => renderPrepLists(container, () => renderPrepTab(container));
-    await renderPrepMain(container.querySelector("#pv-main"));
-}
-
-async function renderPrepMain(container) {
-    if (!addonOn("service")) return renderEvent(container, "all");
-    container.innerHTML = `<div class="seg" id="pv-seg"><button type="button" data-v="service">סרוויס</button><button type="button" data-v="thaw">הפשרות</button><button type="button" data-v="event">אירוע</button></div><div id="pv-body"></div>`;
+    const service = addonOn("service");
+    if (!service && prepView === "service") prepView = "today";
+    container.innerHTML = `<div class="seg" id="pv-seg"><button type="button" data-v="today">היום</button><button type="button" data-v="stock">מלאי</button>${service ? '<button type="button" data-v="service">סרוויס</button>' : ""}</div><div id="pv-body"></div><button type="button" class="btn btn-secondary btn-small" id="pv-event" style="margin-top:14px;">📅 תכנון אירוע</button>`;
     const body = container.querySelector("#pv-body");
     const show = async (v) => {
         prepView = v;
         container.querySelectorAll("#pv-seg button").forEach((b) => b.classList.toggle("active", b.dataset.v === v));
-        body.innerHTML = "";
-        await (v === "event" ? renderEvent(body, "event") : v === "service" ? renderEvent(body, "service") : renderThaw(body));
+        // כל לשונית מציירת לתוך אלמנט משלה, כדי שציור שמסתיים באיחור לא ידרוס לשונית אחרת
+        const view = document.createElement("div");
+        body.replaceChildren(view);
+        await (v === "service" ? renderEvent(view, "service") : v === "stock" ? renderMiseStock(view) : renderPrepLists(view));
     };
     container.querySelectorAll("#pv-seg button").forEach((b) => { b.onclick = () => show(b.dataset.v); });
+    container.querySelector("#pv-event").onclick = async () => {
+        container.innerHTML = '<button type="button" class="btn btn-secondary btn-small" id="pv-back">→ חזרה</button><div id="pv-ev"></div>';
+        container.querySelector("#pv-back").onclick = () => renderPrepTab(container);
+        await renderEvent(container.querySelector("#pv-ev"), service ? "event" : "all");
+    };
     await show(prepView);
 }
 

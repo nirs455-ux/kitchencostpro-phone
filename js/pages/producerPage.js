@@ -11,6 +11,7 @@ import { textToGrams, gramsToKgText, isGramMode } from "../qty.js";
 import { getNutritionDb } from "../repo/nutritionRepo.js";
 import { computeNutrition } from "../nutrition.js";
 import { listRow, groupsEl } from "./listKit.js";
+import { renderThaw } from "./thawPage.js";
 import { openIngredientPicker, orderCategories } from "./ingredientPicker.js";
 import { listPackaging, savePackagingItem, deletePackagingItem, PACK_CATEGORIES, PACK_ICONS } from "../repo/packagingRepo.js";
 import { productEconomics } from "../producerCost.js";
@@ -31,6 +32,7 @@ export async function renderProducerPage(container) {
     container.innerHTML = `
         <div id="pr-biz"></div>
         <div id="pr-packs"></div>
+        <div id="pr-thaw"></div>
         <button type="button" class="btn btn-primary btn-big btn-block" id="pr-add" style="margin:10px 0;">＋ מוצר חדש</button>
         <div class="card-title" style="margin:8px 2px 6px;">המוצרים שלי ${info("כל מוצר מבוסס על מתכון: הרכיבים והאלרגנים נלקחים ממנו אוטומטית, ואתה מוסיף משקל, חיי מדף, אחסון וערכים תזונתיים. מכאן מדפיסים מדבקות.")}</div>
         <div id="pr-list"></div>
@@ -39,6 +41,12 @@ export async function renderProducerPage(container) {
     const bizRow = listRow({ ic: "🏢", tint: "var(--accent-soft)", name: "פרטי העסק", meta: biz.name ? escapeHtml([biz.name, biz.address, biz.phone].filter(Boolean).join(" · ")) : "עוד לא הוגדרו - יופיעו בתחתית המדבקה", end: "עריכה", onClick: () => openBusinessModal(biz, rerender) });
     container.querySelector("#pr-biz").appendChild(bizRow);
     container.querySelector("#pr-packs").appendChild(listRow({ ic: "📦", tint: "var(--warn-soft)", name: "אריזות", meta: packs.length ? escapeHtml(packs.length === 1 ? "אריזה אחת ברשימה" : packs.length + " אריזות ברשימה") : "צנצנות, מכסים, קופסאות, שקיות, מדבקות - עוד לא הוגדרו", end: "ניהול", onClick: () => openPackagingModal(rerender) }));
+    // מעקב הפשרות: מסך משנה של היצרן
+    container.querySelector("#pr-thaw").appendChild(listRow({ ic: "❄", tint: "var(--brand-soft)", name: "מעקב הפשרות", meta: "רישום הפשרות והדפסת הטופס", end: "פתיחה", onClick: async () => {
+        container.innerHTML = '<button type="button" class="btn btn-secondary btn-small" id="pr-thaw-back">→ חזרה</button><div id="pr-thaw-body"></div>';
+        container.querySelector("#pr-thaw-back").onclick = rerender;
+        await renderThaw(container.querySelector("#pr-thaw-body"));
+    } }));
     container.querySelector("#pr-add").onclick = () => openProductModal(null, recipes, rerender, null, pantry, packs);
 
     const list = container.querySelector("#pr-list");

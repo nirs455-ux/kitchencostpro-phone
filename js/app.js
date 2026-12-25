@@ -45,7 +45,7 @@ const PAGES = {
     dishes: { title: "מנות ורווחיות", render: renderDishesPage,
         info: "מנות תפריט: מחיר מכירה, עלות, ואחוז רווח ופוד-קוסט בפועל." },
     prep: { title: "מיז אן פלאס ומשימות", render: renderPrepTab,
-        info: "תפריט x כמות לסועד x מספר סועדים: מה להכין ומה להזמין מכל ספק, עם צ'ק ליסט להדפסה ולשליחה לטבחים." },
+        info: "ההכנות של היום ומלאי מיז אן פלאס. תכנון אירוע נמצא בכפתור בתחתית הדף." },
     suppliers: { title: "ספקים וחשבוניות", render: renderSuppliersPage,
         info: "מעקב הזמנות וחשבוניות לפי ספק. בחשבונית שמשויכת למוצר בחומרי הגלם, המחיר והמלאי מתעדכנים." },
     waste: { title: "פחת", render: renderPantryPage, info: "" },
