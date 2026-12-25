@@ -485,9 +485,9 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
                     ${it._manual ? `<div class="hint">חובר ל-"${escapeHtml(it._manual)}" לפי בחירתך. השם יישמר לפעם הבאה. <button type="button" class="btn btn-secondary btn-small" data-unlink="${idx}">זה מוצר חדש</button></div>` : ""}
                     ${it.deposit_return ? '<div class="hint">החזרת פיקדון: הסכום יורד מהחשבונית, והכמות יורדת מהיתרה אצל הספק</div>' : it.promo ? '<div class="hint">מבצע / הנחה</div>' : it.fee ? '<div class="hint">חיוב נלווה: נשמר בחשבונית בלבד, לא בחומרי הגלם</div>' : it.deposit === "crate" ? '<div class="hint">פיקדון על אריזה שחוזרת לספק</div>' : it.deposit === "keg" ? '<div class="hint">פיקדון חבית</div>' : it.deposit === "bottle" ? '<div class="hint">פיקדון בקבוקים</div>' : ""}
                     ${!it.matched_pantry_item_id && !it.deposit && !it.promo && !it.fee && it.suggestions && it.suggestions.length ? `<div class="hint">אולי זה אחד מחומרי הגלם האלה? לחיצה מחברת אליו:</div><div class="pk-chips" style="flex-wrap:wrap;">${it.suggestions.map((s, k) => `<button type="button" class="chip" data-sug="${idx}:${k}">${escapeHtml(s.name)}${s.unpriced ? " (ללא מחיר)" : ` (${cur()}${Number(s.price).toFixed(2)})`}</button>`).join("")}</div>` : ""}
-                    <div class="field"><label>כמות</label><input type="number" step="any" id="scan-qty-${idx}" value="${it.quantity}"></div>
+                    <div class="field"><label id="scan-qty-label-${idx}">כמות</label><input type="number" step="any" id="scan-qty-${idx}" value="${it.quantity}"></div>
                     <div class="field">
-                        <label>${it.promo ? "סכום ההנחה" : "מחיר יחידה"}${priceChanged ? " - שונה מהמחיר הקיים!" : ""}</label>
+                        <label><span id="scan-price-label-${idx}">${it.promo ? "סכום ההנחה" : "מחיר ליחידה"}</span>${priceChanged ? "<span> - שונה מהמחיר הקיים!</span>" : ""}</label>
                         <input type="number" step="any" id="scan-price-${idx}" value="${it.unit_price ?? ""}" style="${priceChanged ? "border-color:var(--danger);color:var(--danger);font-weight:700;" : ""}">
                         ${priceChanged ? `<div class="hint" style="color:var(--danger);">מחיר קודם: ${cur()}${it.matched_price.toFixed(2)} → מחיר חדש: ${cur()}${cmpPrice.toFixed(2)}${defFactor !== 1 ? " (לפי האריזה מהקנייה הקודמת)" : ""}</div>` : ""}
                     </div>
@@ -521,6 +521,7 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
                     </div>` : ""}
                     <div class="field"><label>יחידות בארגז</label><input type="number" step="any" id="scan-case-${idx}" placeholder="לדוגמה: 8" value="${it._case ?? ""}"></div>
                     <span class="hint" id="scan-pantry-price-${idx}"></span>
+                    <div class="hint-warn" id="scan-pack-warn-${idx}" style="display:none;"></div>
                     <div class="checkbox-field" style="margin-top:6px;">
                         <input type="checkbox" id="scan-frozen-${idx}" ${it._frozen ? "checked" : ""}>
                         <label for="scan-frozen-${idx}">❄ מוצר קפוא</label>
@@ -542,6 +543,19 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
                     packBase = pack * (pu === "g" || pu === "ml" ? 0.001 : 1);
                 }
                 const factor = perCase * packBase;
+                // כיתובי הכמות והמחיר לפי מה שהשורה סופרת: קילו / ליטר / יחידה / אריזה / ארגז
+                if (!it.promo && !it.deposit && !it.fee) {
+                    const inCase = perCase > 0 && perCase !== 1;
+                    const inPack = pack > 0 || (defFactor !== 1 && !inCase);
+                    const [q, p] = inCase ? ["כמות (ארגזים)", "מחיר לארגז"] : inPack ? ["כמות (אריזות)", "מחיר לאריזה"]
+                        : ut === "weight" ? ["כמות (קילו)", "מחיר לקילו"] : ut === "liter" ? ["כמות (ליטר)", "מחיר לליטר"] : ["כמות (יחידות)", "מחיר ליחידה"];
+                    row.querySelector(`#scan-qty-label-${idx}`).textContent = q;
+                    row.querySelector(`#scan-price-label-${idx}`).textContent = p;
+                }
+                const warn = row.querySelector(`#scan-pack-warn-${idx}`);
+                const tooBig = packBase > 100 && (ut === "weight" || ut === "liter");
+                warn.style.display = tooBig ? "" : "none";
+                warn.textContent = !tooBig ? "" : ut === "liter" ? 'גודל האריזה נראה גדול מדי. יש לבדוק אם היחידה צריכה להיות מ"ל.' : "גודל האריזה נראה גדול מדי. יש לבדוק אם היחידה צריכה להיות גרם.";
                 const el = row.querySelector(`#scan-pantry-price-${idx}`);
                 const label = ut === "liter" ? "ליטר" : ut === "weight" ? 'ק"ג' : "יחידה";
                 el.textContent = factor !== 1 && price > 0 ? `מחיר שיישמר בחומרי הגלם: ${cur()}${(price / factor).toFixed(2)} ל${label}` : "";
