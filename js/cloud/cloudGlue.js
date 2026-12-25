@@ -48,12 +48,14 @@ const writeToken = (t) => { try { if (t.token) sessionStorage.setItem(TOKEN_KEY,
 let tokenState = readToken();
 // מבקש טוקן מ-Google. interactive=true רק מתוך לחיצה של המשתמש (דפדפנים חוסמים חלון קופץ אחרת)
 function requestToken({ interactive }) {
+    // ברקע אי אפשר להתחבר: גם בקשה "שקטה" פותחת חלון קופץ שהדפדפן חוסם. מחכים ללחיצה של המשתמש (סימן הענן)
+    if (!interactive) return Promise.reject(new DriveAuthError("יש להתחבר ל-Google כדי לגבות"));
     return new Promise(async (resolve, reject) => {
         try {
             const clientId = await getClientId();
             if (!clientId) throw new Error("חסר מזהה לקוח של Google (ראה הגדרות)");
             await loadGis();
-            const timer = setTimeout(() => reject(new DriveAuthError("ההתחברות לא הושלמה")), interactive ? 120000 : 15000);
+            const timer = setTimeout(() => reject(new DriveAuthError("ההתחברות לא הושלמה")), 120000);
             const client = window.google.accounts.oauth2.initTokenClient({
                 client_id: clientId, scope: SCOPE,
                 callback: (resp) => {
@@ -65,7 +67,7 @@ function requestToken({ interactive }) {
                 },
                 error_callback: (e) => { clearTimeout(timer); reject(new DriveAuthError(e && e.type === "popup_closed" ? "החלון נסגר לפני שהסתיימה ההתחברות" : "ההתחברות ל-Google נכשלה")); },
             });
-            client.requestAccessToken({ prompt: interactive ? "" : "none" });
+            client.requestAccessToken({ prompt: "" });
         } catch (e) { reject(e); }
     });
 }

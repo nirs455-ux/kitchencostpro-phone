@@ -998,9 +998,9 @@ async function openRecipeModal(existing, container, draft = null) {
             <div class="hint" id="egg-note"></div>
             <div class="hint" id="partial-note" style="display:none;color:var(--danger);">העלות חלקית, יש רכיבים שלא במערכת.</div>
             <button type="button" class="btn btn-secondary" id="btn-add-missing" style="display:none;margin:6px 0;">➕ הוספת כל החסרים לחומרי הגלם (ללא מחיר)</button>
-            <div class="error-msg"></div>
         </div>
         <div class="pg-foot"><div class="pg-sum"><span>עלות מתכון</span><b id="total-cost-display">${cur()}0.00</b></div>
+            <div class="error-msg" id="save-err"></div>
             <button type="button" class="btn btn-primary btn-block" id="btn-save">שמירת מתכון</button></div>
     `, { page: true });
 
@@ -1196,11 +1196,14 @@ async function openRecipeModal(existing, container, draft = null) {
             },
         });
         row.querySelector(`#ing-source-${id}`).addEventListener("change", async () => {
+            { const m = rowMeta.get(id), p = sources.find((x) => String(x.id) === row.querySelector(`#ing-source-${id}`).value);
+              if (um && m.eggUnit === "unit" && !(p && isEggProduct(p.item))) { m.eggUnit = "g"; row.querySelector(`#ing-qty-${id}`).value = ""; m.autoQty = ""; } }
+            if (um) eggCount(id, um, sources.find((x) => String(x.id) === row.querySelector(`#ing-source-${id}`).value));
             await autoYield(sources.find((x) => String(x.id) === row.querySelector(`#ing-source-${id}`).value));
             // שורה מהמסמך שנבחר לה מוצר: אם אין כמות בגרם - מחשבים מהכמות שכתובה במסמך
             const qtyEl = row.querySelector(`#ing-qty-${id}`);
             // (גם כמות שמולאה אוטומטית לפני שנבחר מוצר מתעדכנת: כוס קמח אחרת מכוס מים)
-            if (um && (!qtyEl.value || qtyEl.value === rowMeta.get(id).autoQty)) {
+            if (um && rowMeta.get(id).eggUnit !== "unit" && (!qtyEl.value || qtyEl.value === rowMeta.get(id).autoQty)) {
                 const s = sources.find((x) => String(x.id) === row.querySelector(`#ing-source-${id}`).value);
                 if (s && isCountItem(s.item) && um.unit === "unit" && Number(um.quantity) > 0) qtyEl.value = countToText(um.quantity);
                 else { const g = gramsFromOriginal(um, s && s.item); if (g != null) qtyEl.value = gramsToKgText(g); }
@@ -1286,6 +1289,7 @@ async function openRecipeModal(existing, container, draft = null) {
                         sel.appendChild(opt);
                     });
                     row.querySelector(`#ing-source-${id}`).value = String(newId);
+                    eggCount(id, um, sources.find((x) => x.id === newId));
                     if (row._syncUm) row._syncUm();
                     const qtyEl = row.querySelector(`#ing-qty-${id}`);
                     if (!qtyEl.value) { if (isCountItem(item) && um.unit === "unit" && Number(um.quantity) > 0) qtyEl.value = countToText(um.quantity); else { const g = gramsFromOriginal(um, item); if (g != null) qtyEl.value = gramsToKgText(g); } }
@@ -1299,6 +1303,16 @@ async function openRecipeModal(existing, container, draft = null) {
                 }
             });
         }
+    }
+
+    // רכיב מהמסמך שנכתב ביחידות ("6 ביצים") וחובר לביצה: הכמות היא מספר ביצים ולא גרמים
+    function eggCount(id, um, s) {
+        const meta = rowMeta.get(Number(id));
+        if (!meta || !um || !s || !isEggProduct(s.item) || um.unit !== "unit" || !(Number(um.quantity) > 0)) return;
+        meta.eggUnit = "unit";
+        const qtyEl = overlay.querySelector(`#ing-qty-${id}`);
+        qtyEl.value = countToText(um.quantity);
+        meta.autoQty = qtyEl.value;
     }
 
     // שורת ביצים: מציגה בחירת חלק/גודל/יחידות, ומחזירה כמה גרם השורה (בהמרה מיחידות) ופרטי הביצה. אחרת null.
@@ -1603,6 +1617,7 @@ async function openRecipeModal(existing, container, draft = null) {
             } else reused++;
             const sel = overlay.querySelector(`#ing-source-${x.id}`);
             sel.value = String(item.id);
+            eggCount(x.id, x.um, { item });
             const qtyEl = overlay.querySelector(`#ing-qty-${x.id}`);
             if (!qtyEl.value) {
                 if (isCountItem(item) && x.um.unit === "unit" && Number(x.um.quantity) > 0) qtyEl.value = countToText(x.um.quantity);
@@ -1651,7 +1666,8 @@ async function openRecipeModal(existing, container, draft = null) {
                 if (nm) draftIngredients.push({ name: nm, quantity: g || null, unit: g ? "g" : null, manual: true });
             } else if (meta && meta.um) draftIngredients.push({ name: meta.um.name, quantity: meta.um.quantity, unit: meta.um.unit });
         });
-        const el = overlay.querySelector(".error-msg");
+        const el = overlay.querySelector("#save-err");
+        el.style.display = "none";
         const data = {
             name: overlay.querySelector("#f-name").value,
             category: overlay.querySelector("#f-category").value === "__new__" ? overlay.querySelector("#f-newcat").value.trim() : overlay.querySelector("#f-category").value,

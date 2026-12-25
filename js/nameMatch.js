@@ -67,7 +67,8 @@ export function smartMatch(name, items) {
     if (!q.tokens.length) return null;
     const r = matchParts(q, items);
     if (r) return r;
-    const core = q.tokens.filter((t) => !SOFT_WORDS.has(t));
+    const eggs = q.tokens.some((t) => /^(ביצה|ביצים|ביצי)$/.test(t)); // בביצים גם אות הגודל ("ביצים L") לא חוסמת התאמה
+    const core = q.tokens.filter((t) => !SOFT_WORDS.has(t) && !(eggs && /^(s|m|l|xl|גודל)$/.test(t)));
     if (core.length && core.length < q.tokens.length) { const r2 = matchParts({ ...q, tokens: core }, items); if (r2) return { ...r2, exact: false }; }
     return null;
 }
