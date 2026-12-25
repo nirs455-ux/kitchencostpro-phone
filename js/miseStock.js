@@ -48,7 +48,7 @@ export function miseStock(ctx, salesLines, wasteLogs, adjust = {}) {
         const raw = made.get(id) - (used.get(id) || 0);
         const grams = Math.round((raw + (Number(adjust[id]) || 0)) * 100) / 100;
         const unitG = unitGrams(r);
-        out.push({ id, name: r.name, raw, grams, unitG, units: unitG ? Math.round(grams / unitG * 10) / 10 : null });
+        out.push({ id, name: r.name, category: r.category || "", raw, grams, unitG, units: unitG ? Math.round(grams / unitG * 10) / 10 : null });
     }
     return out.sort((a, b) => a.name.localeCompare(b.name, "he"));
 }

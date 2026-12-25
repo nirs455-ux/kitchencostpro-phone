@@ -18,8 +18,11 @@ import { addPrepLine, setTrayWeight, deleteSalesLine, loadSalesCtx } from "../re
 import { explodeSale } from "../salesCalc.js";
 import { buildInventoryView } from "../repo/inventoryRepo.js";
 import { FILE_ACCEPT } from "../filePrep.js";
+import { groupsEl, orderCategories } from "./listKit.js";
+import { pickGrouped, NO_CAT } from "./groupPicker.js";
 
 let currentId = null;
+const openCats = new Set(); // קטגוריות פתוחות ברשימה (נשמר בין ציורים)
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
 export async function renderPrepLists(container, onBack) {
@@ -34,6 +37,16 @@ export async function renderPrepLists(container, onBack) {
     const recipeById = new Map(recipes.map((r) => [r.id, r]));
     const stock = new Map((await buildMiseStock()).map((r) => [r.id, r]));
     // כמה כבר מוכן מהמתכון שהשורה מקושרת אליו
+    // משימה ששמה זהה לשם של מתכון מתקשרת לבד, אלא אם בחרו "ללא קישור"
+    let linked = false;
+    for (const l of lists) for (const i of l.items) {
+        if (i.recipe_id || i.no_link || i.done) continue;
+        const r = recipes.find((x) => x.name.trim() === String(i.label).trim());
+        if (r) { i.recipe_id = r.id; linked = true; }
+    }
+    if (linked) await save();
+    const catOf = (i) => (recipeById.has(i.recipe_id) ? recipeById.get(i.recipe_id).category : i.category) || NO_CAT;
+    const allCats = () => orderCategories([...recipes.map((r) => r.category || NO_CAT), ...lists.flatMap((l) => l.items.map(catOf))]);
     const have = (id) => miseQtyText(stock.get(id) || { unitG: unitGrams(recipeById.get(id)), grams: 0 });
     const qtyHint = (id) => (!recipeById.has(id) ? "כמות" : unitGrams(recipeById.get(id)) ? "יחידות" : 'ק"ג');
 
@@ -55,9 +68,9 @@ export async function renderPrepLists(container, onBack) {
             <div class="btn-row"><button type="button" class="btn btn-secondary btn-small" id="pl-new">＋ רשימה חדשה</button><button type="button" class="btn btn-secondary btn-small" id="pl-del">מחק רשימה</button></div>
         </div>
         <div class="card">
-            ${list.items.map((i, n) => `<div class="card-row" style="gap:6px;align-items:center;${i.done ? "opacity:.55;" : ""}"><input type="checkbox" data-done="${n}" aria-label="בוצע"${i.done ? " checked" : ""} style="width:22px;height:22px;flex:none;"><input type="text" data-label="${n}" aria-label="משימה" value="${escapeHtml(i.label)}" style="flex:1;min-width:0;"><input type="text" data-qty="${n}" aria-label="כמות" value="${escapeHtml(i.qty)}" placeholder="${escapeHtml(qtyHint(i.recipe_id))}" style="width:80px;flex:none;"><button type="button" class="btn btn-secondary btn-small" data-rm="${n}">✕</button></div><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 8px;"><button type="button" class="btn-link" style="width:auto;margin:0;" data-link="${n}">${recipeById.has(i.recipe_id) ? "📖 " + escapeHtml(recipeById.get(i.recipe_id).name) : "🔗 קישור למתכון"}</button>${recipeById.has(i.recipe_id) ? ` <span class="muted">יש <b>${escapeHtml(have(i.recipe_id))}</b></span>` : ""}</div>`).join("")}
+            <button type="button" class="btn btn-secondary btn-block" id="pl-recipe" style="margin-bottom:8px;">＋ הוספה ממתכון</button>
+            <div id="pl-items"></div>
             <div class="card-row" style="gap:6px;align-items:center;margin-top:8px;"><input type="text" id="pl-add-label" placeholder="משימה חדשה" style="flex:1;min-width:0;"><input type="text" id="pl-add-qty" placeholder="כמות" style="width:80px;flex:none;"><button type="button" class="btn btn-primary btn-small" id="pl-add">＋</button></div>
-            <button type="button" class="btn btn-secondary btn-block" id="pl-recipe" style="margin-top:8px;">＋ הוספה ממתכון</button>
             <button type="button" class="btn btn-secondary btn-block" id="pl-import" style="margin-top:8px;">⬆ העלאת רשימה, קובץ, צילום או טקסט</button>
         </div>
         <div class="card">
@@ -69,6 +82,20 @@ export async function renderPrepLists(container, onBack) {
         </div>` : `<div class="card"><button type="button" class="btn btn-primary btn-block" id="pl-new">＋ רשימה חדשה</button></div>`}`;
 
     const $ = (s) => container.querySelector(s);
+    if (list) {
+        const rowEl = (i, n) => {
+            const el = document.createElement("div");
+            const on = recipeById.has(i.recipe_id);
+            el.style.cssText = `padding:6px 4px;${i.done ? "opacity:.55;" : ""}`;
+            el.innerHTML = `<div class="card-row" style="gap:6px;align-items:center;"><input type="checkbox" data-done="${n}" aria-label="בוצע"${i.done ? " checked" : ""} style="width:22px;height:22px;flex:none;"><input type="text" data-label="${n}" aria-label="משימה" value="${escapeHtml(i.label)}" style="flex:1;min-width:0;"><input type="text" data-qty="${n}" aria-label="כמות" value="${escapeHtml(i.qty)}" placeholder="${escapeHtml(qtyHint(i.recipe_id))}" style="width:70px;flex:none;"><button type="button" class="btn btn-small ${on ? "btn-primary" : "btn-secondary"}" data-link="${n}" aria-label="קישור למתכון" style="flex:none;">🔗</button><button type="button" class="btn btn-secondary btn-small" data-rm="${n}" aria-label="מחיקה" style="flex:none;">✕</button></div>${on ? `<div class="muted" style="padding-inline-start:28px;font-size:13px;">יש <b>${escapeHtml(have(i.recipe_id))}</b></div>` : ""}`;
+            return el;
+        };
+        const groups = orderCategories(list.items.map(catOf)).map((c) => {
+            const rows = list.items.map((i, n) => [i, n]).filter(([i]) => catOf(i) === c);
+            return { key: c, title: c, rows: rows.map(([i, n]) => rowEl(i, n)) };
+        });
+        $("#pl-items").appendChild(groupsEl(groups, openCats, false, (k) => { if (openCats.has(k)) openCats.delete(k); else openCats.add(k); redraw(); }));
+    }
     if (onBack) $("#pl-back").onclick = onBack;
     $("#pl-new").onclick = addList;
     if (!list) return;
@@ -107,12 +134,13 @@ export async function renderPrepLists(container, onBack) {
         await save();
         await redraw();
     }; });
-    container.querySelectorAll("[data-link]").forEach((b) => { b.onclick = () => openLink(list.items[b.dataset.link], recipes, async () => { await save(); await redraw(); }); });
-    container.querySelectorAll("[data-label]").forEach((c) => { c.onchange = async () => { list.items[c.dataset.label].label = c.value.trim(); await save(); }; });
+    container.querySelectorAll("[data-link]").forEach((b) => { b.onclick = () => openLink(list.items[b.dataset.link], recipes, allCats(), async (item) => { openCats.add(catOf(item)); await save(); await redraw(); }); });
+    container.querySelectorAll("[data-label]").forEach((c) => { c.onchange = async () => { list.items[c.dataset.label].label = c.value.trim(); await save(); if (recipes.some((r) => r.name.trim() === c.value.trim())) await redraw(); }; });
     container.querySelectorAll("[data-qty]").forEach((c) => { c.onchange = async () => { list.items[c.dataset.qty].qty = c.value.trim(); await save(); }; });
     container.querySelectorAll("[data-rm]").forEach((b) => { b.onclick = async () => { list.items.splice(Number(b.dataset.rm), 1); await save(); await redraw(); }; });
     const append = async (rows) => {
         list.items.push(...rows.map((r) => ({ id: newId(), label: r.label, qty: r.qty, done: false })));
+        openCats.add(NO_CAT);
         await save();
         await redraw();
     };
@@ -124,13 +152,17 @@ export async function renderPrepLists(container, onBack) {
         if (next) next.focus();
     };
     $("#pl-import").onclick = () => openImport(append);
-    $("#pl-recipe").onclick = () => openRecipePick(recipes, have, async (r) => {
+    $("#pl-recipe").onclick = async () => {
+        const id = await pickGrouped({ title: "הוספה ממתכון", items: recipes.map((r) => ({ id: r.id, name: r.name, cat: r.category, meta: `יש ${have(r.id)}` })) });
+        const r = recipeById.get(id);
+        if (!r) return;
         list.items.push({ id: newId(), label: r.name, qty: "", done: false, recipe_id: r.id });
+        openCats.add(r.category || NO_CAT);
         await save();
         await redraw();
-        const boxes = container.querySelectorAll("[data-qty]");
-        if (boxes.length) boxes[boxes.length - 1].focus();
-    });
+        const box = container.querySelector(`[data-qty="${list.items.length - 1}"]`);
+        if (box) box.focus();
+    };
 
     const langSel = $("#pl-lang"), langOther = $("#pl-lang-other");
     const showOther = () => { langOther.style.display = langSel.value === "__other__" ? "" : "none"; };
@@ -257,25 +289,43 @@ async function showPulled(line, miseBefore) {
     ov.querySelector("#pl-ok").onclick = () => closeModal();
 }
 
-// קישור שורת הכנה למתכון, ומשקל של מגש אחד
-function openLink(item, recipes, done) {
+// קישור שורת הכנה למתכון, משקל של מגש אחד, וקטגוריה למשימה בלי מתכון
+function openLink(item, recipes, cats, done) {
     const ov = openModal(`<h2>קישור למתכון</h2>
-        <div class="field"><label>מתכון</label><select id="pl-rc"><option value="">ללא קישור</option>${recipes.map((r) => `<option value="${r.id}"${r.id === item.recipe_id ? " selected" : ""}>${escapeHtml(r.name)}</option>`).join("")}</select></div>
-        <div class="field"><label>משקל מגש אחד בגרם ${info("שוקלים פעם אחת מגש מוכן. אחר כך כותבים בשורה כמה מגשים. ללא שקילה אפשר לכתוב בקילו.")}</label><input type="text" inputmode="numeric" id="pl-tray"></div>
+        <div class="field"><label>מתכון</label><button type="button" class="pk-btn" id="pl-rc"></button></div>
+        <div class="field" id="pl-cat-wrap"><label>קטגוריה</label><input type="text" id="pl-cat" maxlength="30"><div class="pk-chips" style="flex-wrap:wrap;margin-top:6px;">${cats.map((c) => `<button type="button" class="chip" data-c="${escapeHtml(c)}">${escapeHtml(c)}</button>`).join("")}</div></div>
+        <div class="field" id="pl-tray-wrap"><label>משקל מגש אחד בגרם ${info("שוקלים פעם אחת מגש מוכן. אחר כך כותבים בשורה כמה מגשים. ללא שקילה אפשר לכתוב בקילו.")}</label><input type="text" inputmode="numeric" id="pl-tray"></div>
         <div class="modal-actions"><button type="button" class="btn btn-secondary" id="pl-no">ביטול</button><button type="button" class="btn btn-primary" id="pl-yes">שמור</button></div>`);
-    const sel = ov.querySelector("#pl-rc"), tray = ov.querySelector("#pl-tray");
-    const fill = () => { const r = recipes.find((x) => x.id === Number(sel.value)); tray.value = r && r.tray_g ? r.tray_g : ""; };
+    const q = (x) => ov.querySelector(x);
+    let id = item.recipe_id || 0;
+    const fill = () => {
+        const r = recipes.find((x) => x.id === id);
+        q("#pl-rc").innerHTML = `<span>${escapeHtml(r ? r.name : "ללא קישור")}</span><i>▾</i>`;
+        q("#pl-tray").value = r && r.tray_g ? r.tray_g : "";
+        q("#pl-tray-wrap").style.display = r ? "" : "none";
+        q("#pl-cat-wrap").style.display = r ? "none" : "";
+    };
+    q("#pl-cat").value = item.category || "";
+    ov.querySelectorAll("[data-c]").forEach((b) => { b.onclick = () => { q("#pl-cat").value = b.dataset.c; }; });
     fill();
-    sel.onchange = fill;
-    ov.querySelector("#pl-no").onclick = () => closeModal();
-    ov.querySelector("#pl-yes").onclick = async () => {
-        const id = Number(sel.value) || null;
+    q("#pl-rc").onclick = async () => {
+        const v = await pickGrouped({ title: "בחירת מתכון", none: "ללא קישור", items: recipes.map((r) => ({ id: r.id, name: r.name, cat: r.category })) });
+        if (v === null) return;
+        id = v;
+        fill();
+    };
+    q("#pl-no").onclick = () => closeModal();
+    q("#pl-yes").onclick = async () => {
         if (id) {
             item.recipe_id = id;
-            const g = Number(String(tray.value).replace(",", ".")) || 0;
-            await setTrayWeight(id, g);
-        } else delete item.recipe_id;
+            delete item.no_link;
+            await setTrayWeight(id, Number(String(q("#pl-tray").value).replace(",", ".")) || 0);
+        } else {
+            delete item.recipe_id;
+            item.no_link = true;
+            item.category = q("#pl-cat").value.trim();
+        }
         closeModal();
-        await done();
+        await done(item);
     };
 }
