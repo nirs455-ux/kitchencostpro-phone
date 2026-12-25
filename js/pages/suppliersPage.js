@@ -77,7 +77,7 @@ export async function renderSuppliersPage(container) {
     const owedBtn = attn.querySelector("#attn-owed");
     if (owedBtn) owedBtn.onclick = () => { uiTab = "invoices"; uiFilter = { q: "", mode: "owed", month: "", supplier: "" }; rerender(); };
     const alertsBtn = attn.querySelector("#attn-alerts");
-    if (alertsBtn) alertsBtn.onclick = () => showPriceChangesDialog(alerts, "שינויי מחיר (30 יום אחרונים)");
+    if (alertsBtn) alertsBtn.onclick = () => showPriceChangesDialog(alerts, "שינויי מחיר, 30 יום אחרונים");
 
     container.querySelector("#btn-add-invoice").onclick = () => openInvoiceModal(null, suppliers, pantryItems, container);
     const scanBtn = container.querySelector("#btn-scan");
@@ -105,7 +105,7 @@ export async function renderSuppliersPage(container) {
                 ${uiFilter.mode === "owed" ? '<button type="button" class="chip active" id="flt-owed">🔴 ממתינות להחזר ✕</button>' : ""}
                 <select id="flt-month" class="chip-select"><option value="">כל החודשים</option>${months.map((m) => `<option value="${m}" ${uiFilter.month === m ? "selected" : ""}>${monthLabel(m)}</option>`).join("")}</select>
                 ${supplierName ? `<button type="button" class="chip active" id="flt-sup">${escapeHtml(supplierName)} ✕</button>` : ""}
-                ${trashCount ? `<button type="button" class="chip" id="btn-trash">🗑 ארכיון (${trashCount})</button>` : ""}
+                ${trashCount ? `<button type="button" class="chip" id="btn-trash">🗑 ארכיון ${trashCount}</button>` : ""}
             </div>
             ${uiFilter.mode === "owed" && owed.count ? `<div class="card-row" style="margin:4px 2px 8px;"><span>${owed.count} קבלות · ${money(owed.total)}</span><button type="button" class="btn btn-secondary btn-small" id="btn-reimb-all">סימון הכול כהוחזר</button></div>` : ""}
             <div id="inv-groups"></div>
@@ -122,7 +122,7 @@ export async function renderSuppliersPage(container) {
         if (sup) sup.onclick = () => { uiFilter.supplier = ""; renderInvoicesTab(); };
         const reimb = body.querySelector("#btn-reimb-all");
         if (reimb) reimb.onclick = async () => {
-            if (!(await confirmDialog(`לסמן ${owed.count} קבלות (${money(owed.total)}) כהוחזרו לעובדים?`))) return;
+            if (!(await confirmDialog(`לסמן ${owed.count} קבלות, ${money(owed.total)}, כהוחזרו לעובדים?`))) return;
             await markAllPettyCashReimbursed();
             toast("סומן");
             uiFilter.mode = "all";
@@ -198,7 +198,7 @@ export async function renderSuppliersPage(container) {
                 <tbody>${inv.items.map((it, i) => `<tr><td>${escapeHtml(it.product_name)}${links.has(i) ? ` ${promoBadge()}${promoDetails(links.get(i))}` : ""}</td><td>${+Number(it.quantity).toFixed(3)}</td><td>${it.no_price ? "ללא מחיר" : money(it.line_total ?? it.quantity * it.unit_price)}${it.printed_total > 0 && Math.abs(it.printed_total - (it.line_total ?? it.quantity * it.unit_price)) > 0.05 ? `<div class="hint">מודפס בחשבונית: ${money(it.printed_total)}</div>` : ""}</td></tr>`).join("")}</tbody>
             </table>
             ${vatLines(inv.vat).length ? `<div style="margin:10px 0;">${vatLines(inv.vat).map(([label, v]) => `<div class="card-row"><span>${escapeHtml(label)}</span><span>${money(v)}</span></div>`).join("")}</div>` : `<div class="card-row" style="font-weight:700;margin:10px 0;"><span>סה"כ</span><span>${money(inv.total_amount)}</span></div>`}
-            ${depositTotal(inv.items) ? `<div class="card-row"><span>מזה פיקדון (חלק מעלות הקנייה)</span><span>${money(depositTotal(inv.items))}</span></div>` : ""}
+            ${depositTotal(inv.items) ? `<div class="card-row"><span>מזה פיקדון, חלק מעלות הקנייה</span><span>${money(depositTotal(inv.items))}</span></div>` : ""}
             <div class="modal-actions" style="flex-wrap:wrap;">
                 ${inv.has_image ? '<button type="button" class="btn btn-accent" id="d-image">🖼 תמונה</button>' : ""}
                 <button type="button" class="btn btn-secondary" id="d-edit">עריכה</button>
@@ -237,7 +237,7 @@ export async function renderSuppliersPage(container) {
             const rows = (obj) => Object.entries(obj).sort((x, y) => y[1] - x[1]).map(([k, v]) => `<div class="card-row"><span>${escapeHtml(k)}</span><span>${money(v)}</span></div>`).join("");
             body.querySelector("#sum-body").innerHTML = `
                 <div class="card"><div class="stat-big">${money(r.total)}</div><div class="muted">${r.invoice_count} מסמכים</div>
-                    ${r.petty_cash_count ? `<div class="card-row"><span>מתוכם קופה קטנה (${r.petty_cash_count})</span><span>${money(r.petty_cash_total)}</span></div>` : ""}</div>
+                    ${r.petty_cash_count ? `<div class="card-row"><span>מתוכם קופה קטנה: ${r.petty_cash_count}</span><span>${money(r.petty_cash_total)}</span></div>` : ""}</div>
                 <div class="card-title" style="margin:12px 4px 6px;">לפי ספק</div><div class="card">${rows(r.by_supplier)}</div>
                 <div class="card-title" style="margin:12px 4px 6px;">לפי קטגוריה</div><div class="card">${rows(r.by_category)}</div>`;
         };
@@ -309,7 +309,7 @@ export async function renderSuppliersPage(container) {
                     try {
                         const infoD = await getSupplierDeleteInfo(s.id);
                         let msg = `למחוק את הספק "${escapeHtml(infoD.name)}"?`;
-                        if (infoD.invoice_count) msg += `<br><br>יימחקו גם ${infoD.invoice_count} חשבוניות שלו (סה"כ ${money(infoD.invoices_total)}).<br>הקניות שלהן ייגרעו מהסיכום החודשי ומחישוב המלאי.`;
+                        if (infoD.invoice_count) msg += `<br><br>יימחקו גם ${infoD.invoice_count} חשבוניות שלו, סה"כ ${money(infoD.invoices_total)}.<br>הקניות שלהן ייגרעו מהסיכום החודשי ומחישוב המלאי.`;
                         if (infoD.trashed_count) msg += `<br><br>יימחקו סופית גם ${infoD.trashed_count} חשבוניות שלו שנמצאות בפח.`;
                         if (!(await confirmDialog(msg))) return;
                         await deleteSupplier(s.id);
@@ -494,17 +494,17 @@ function openInvoiceModal(existing, suppliers, pantryItems, container) {
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
                     <div class="field" style="margin:0;"><label id="inv-qty-label-${id}">כמות</label>
                         <input type="number" step="any" inputmode="decimal" id="inv-qty-${id}" value="${prefill ? prefill.quantity : ""}"></div>
-                    <div class="field" style="margin:0;"><label>כמה שילמת (סה"כ)</label>
+                    <div class="field" style="margin:0;"><label>כמה שילמת, סה"כ</label>
                         <input type="number" step="any" inputmode="decimal" id="inv-line-${id}" value="${prefill && !prefill.no_price ? (prefill.line_total ?? Math.round(prefill.quantity * prefill.unit_price * 100) / 100) : ""}"></div>
                 </div>
                 <div class="hint" id="inv-pk-prev-${id}" style="margin:6px 0;font-weight:600;"></div>
-                ${prefill && prefill.stock_factor ? `<div class="hint">כל יחידה בחשבונית = ${Math.round(prefill.stock_factor * 1000) / 1000} יחידות מלאי (נשמר מהסריקה)</div>` : ""}
+                ${prefill && prefill.stock_factor ? `<div class="hint">כל יחידה בחשבונית = ${Math.round(prefill.stock_factor * 1000) / 1000} יחידות מלאי, נשמר מהסריקה</div>` : ""}
                 <details style="margin-top:4px;">
                     <summary style="cursor:pointer;color:#777;font-size:13px;">אפשרויות נוספות</summary>
                     <div style="padding-top:8px;">
-                        <div class="field"><label>מחיר ליחידה / ק"ג (מחושב לבד מהסכום)</label>
+                        <div class="field"><label>מחיר ליחידה / ק"ג, מחושב לבד מהסכום</label>
                             <input type="number" step="any" inputmode="decimal" id="inv-price-${id}" value="${prefill && !prefill.no_price ? prefill.unit_price : ""}"></div>
-                        <div class="field" id="inv-ua-wrap-${id}" style="display:none;"><label>משקל ליחידה בגרם (אפשר להשלים אחר כך)</label>
+                        <div class="field" id="inv-ua-wrap-${id}" style="display:none;"><label>משקל ליחידה בגרם, אפשר להשלים אחר כך</label>
                             <input type="number" step="any" inputmode="decimal" id="inv-ua-${id}"></div>
                         <div id="inv-pk-${id}" style="display:none;">
                             <div class="form-row" id="inv-pack-wrap-${id}">
@@ -572,9 +572,9 @@ function openInvoiceModal(existing, suppliers, pantryItems, container) {
             const cur = packSel.value;
             packSel.innerHTML = opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join("");
             if (opts.some(([v]) => v === cur)) packSel.value = cur;
-            row.querySelector(`#inv-pack-label-${id}`).textContent = ut === "liter" ? "גודל אריזה בליטרים (0.37 = 370 מ\"ל)" : 'גודל אריזה בק"ג (0.1 = 100 גרם)';
+            row.querySelector(`#inv-pack-label-${id}`).textContent = ut === "liter" ? "גודל אריזה בליטרים, 0.37 = 370 מ\"ל" : 'גודל אריזה בק"ג, 0.1 = 100 גרם';
             row.querySelector(`#inv-case-label-${id}`).textContent = ut === "unit"
-                ? "כמה יחידות בכל אריזה? (למשל גומייה עם 9 גבעולים)" : "יחידות באריזה / בארגז";
+                ? "כמה יחידות בכל אריזה? למשל גומייה עם 9 גבעולים" : "יחידות באריזה / בארגז";
             updatePreview();
         };
         const updatePreview = () => {
@@ -600,7 +600,7 @@ function openInvoiceModal(existing, suppliers, pantryItems, container) {
             }
             if (error) { prev.textContent = error; return; }
             const p = pantryItems.find((x) => String(x.id) === pantrySel.value);
-            const old = p && p.price != null ? ` (בחומרי הגלם כרגע: ${cur()}${Number(p.price).toFixed(2)})` : "";
+            const old = p && p.price != null ? `, בחומרי הגלם כרגע: ${cur()}${Number(p.price).toFixed(2)}` : "";
             const packs = q > 0 ? q : 1;
             const unitsText = ut === "unit" && (factor || 1) > 1 && q > 0 ? `${packs === 1 ? "אריזה אחת" : packs + " אריזות"} × ${+(factor).toFixed(3)} = ${+(packs * factor).toFixed(3)} יחידות. ` : "";
             prev.textContent = unitsText.trim();
@@ -796,7 +796,7 @@ function openInvoiceModal(existing, suppliers, pantryItems, container) {
             const line_total = overlay.querySelector(`#inv-line-${id}`).value;
             const sel = overlay.querySelector(`#inv-pantry-${id}`).value;
             if (!(product_name && quantity)) {
-                if (product_name || quantity || unit_price || line_total) return showErr(`שורה לא מלאה: ${product_name || "(ללא שם)"} - יש למלא שם וכמות, או להסיר את השורה`);
+                if (product_name || quantity || unit_price || line_total) return showErr(`שורה לא מלאה: ${product_name || "ללא שם"} - יש למלא שם וכמות, או להסיר את השורה`);
                 continue;
             }
             const noPrice = !unit_price && !line_total; // ללא מחיר: נשמרת כך, ואפשר להשלים אחר כך
@@ -854,7 +854,7 @@ function openInvoiceModal(existing, suppliers, pantryItems, container) {
             items,
         };
         if (imageChange !== undefined) data.image = imageChange;
-        if (sanity.length && !(await confirmDialog(`לתשומת לב, מחיר חריג:<br><br>${sanity.map(escapeHtml).join("<br>")}<br><br>יש לבדוק שגודל האריזה והיחידה נכונים (0.1 = מאה גרם). לשמור בכל זאת?`))) return;
+        if (sanity.length && !(await confirmDialog(`לתשומת לב, מחיר חריג:<br><br>${sanity.map(escapeHtml).join("<br>")}<br><br>יש לבדוק שגודל האריזה והיחידה נכונים, 0.1 = מאה גרם. לשמור בכל זאת?`))) return;
         try {
             if (!existing && data.supplier_id && data.invoice_date) {
                 const sum = Math.round(items.reduce((n, it) => n + (parseFloat(it.line_total) || (parseFloat(it.quantity) * parseFloat(it.unit_price)) || 0), 0) * 100) / 100;

@@ -75,7 +75,7 @@ export function qtyWarning(text, { liquid = false } = {}) {
         if (n > 25000) return `${n} ${small}? זה ${+(n / 1000).toFixed(1)} ${big}. בטוח?`;
         return null;
     }
-    if (raw !== "" && n == null) return 'לא הבנתי את המספר. כותבים למשל 0.350 (ק"ג).';
+    if (raw !== "" && n == null) return 'לא הבנתי את המספר. כותבים למשל 0.350, ק"ג.';
     if (n == null) return null;
     if (n > 25) return `${n} ${big}? אם התכוונת ${n} ${small}, יש לכתוב ${+(n / 1000).toFixed(3)}.`;
     if (n > 0 && n < 0.0005) return `פחות מחצי ${small}. בטוח?`;

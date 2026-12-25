@@ -31,7 +31,7 @@ async function allSources() {
     const recipes = await dbGetAll("recipes");
     for (const r of recipes.sort((a, b) => a.name.localeCompare(b.name, "he"))) {
         const partial = r.status === "draft" || lacksWeight(r); // טיוטה אפשר להוסיף למנה, מסומנת "חלקי"
-        out.push({ source_type: "recipe", source_id: r.id, partial, name: `📖 ${r.name}${partial ? " (חלקי)" : ""}`, plainName: r.name, indent: false, ppgSource: null, recipeCostPerGram: r.cost_per_gram, category: r.category || "מתכונים", subcategory: "" });
+        out.push({ source_type: "recipe", source_id: r.id, partial, name: `📖 ${r.name}${partial ? ", חלקי" : ""}`, plainName: r.name, indent: false, ppgSource: null, recipeCostPerGram: r.cost_per_gram, category: r.category || "מתכונים", subcategory: "" });
     }
     return out;
 }
@@ -153,7 +153,7 @@ async function openDishModal(existing, container) {
             <button type="button" class="pg-add" id="btn-add-row">＋ הוסף מרכיב או מתכון</button>
             <div class="pg-sec">מחיר ורווחיות</div>
             <div class="card-pg">
-                <div class="field"><label>מחיר מכירה (${curLabel()}, לפני מע"מ)</label><input type="number" step="any" id="f-price" value="${existing ? existing.price_before_vat : ""}"></div>
+                <div class="field"><label>מחיר מכירה, ${curLabel()}, לפני מע"מ</label><input type="number" step="any" id="f-price" value="${existing ? existing.price_before_vat : ""}"></div>
                 <div id="price-suggest"></div>
                 <div id="pricing-preview"></div>
                 <div id="dish-extra"></div>
@@ -162,7 +162,7 @@ async function openDishModal(existing, container) {
                         <div class="field"><label>מכפיל עלות</label><input type="number" step="any" id="f-multiplier" placeholder="לדוגמה: 3.5" value="${existing && existing.multiplier ? existing.multiplier : ""}"></div>
                         <div class="field"><label>יעד עלות מזון % ${info("יעד 25% = מכפיל ×4. המחיר למעלה מתמלא כשמזינים מכפיל או יעד. הקלדת מחיר ידנית מנקה אותם. כשהעלות משתנה המחיר לא משתנה מעצמו - מוצע מחיר חדש לאישור.")}</label><input type="number" step="any" id="f-target" placeholder="לדוגמה: 25" value="${existing && existing.target_profit_pct ? existing.target_profit_pct : ""}"></div>
                     </div>
-                    <div class="field"><label>מע"מ (%)</label><input type="number" step="any" id="f-vat" value="${existing ? existing.vat_pct : 18}"></div>
+                    <div class="field"><label>מע"מ %</label><input type="number" step="any" id="f-vat" value="${existing ? existing.vat_pct : 18}"></div>
                 </details>
             </div>
             <div class="error-msg"></div>
@@ -341,10 +341,10 @@ async function openDishModal(existing, container) {
             preview.innerHTML = `
                 <div class="pr-box">
                     <div class="pr-row"><span>מחיר לפני מע"מ</span><b>${money(priceBeforeVat)}</b></div>
-                    <div class="pr-row"><span>מע"מ (${+vatPct.toFixed(1)}%)</span><b>${money(sellingPrice - priceBeforeVat)}</b></div>
+                    <div class="pr-row"><span>מע"מ, ${+vatPct.toFixed(1)}%</span><b>${money(sellingPrice - priceBeforeVat)}</b></div>
                     <div class="pr-row pr-big"><span>מחיר מכירה כולל מע"מ</span><b>${money(sellingPrice)}</b></div>
                     <div class="pr-row"><span>עלות המנה</span><b>${money(total)}</b></div>
-                    <div class="pr-row"><span>רווח (לפני מע"מ)</span><b>${money(r.profit_amount)} · ${r.profit_pct.toFixed(1)}%</b></div>
+                    <div class="pr-row"><span>רווח, לפני מע"מ</span><b>${money(r.profit_amount)} · ${r.profit_pct.toFixed(1)}%</b></div>
                     <div class="gauge"><i style="width:${Math.min(100, Math.max(2, r.food_cost_pct)).toFixed(0)}%;background:${tone};"></i></div>
                     <div class="pr-row"><span>עלות מזון</span><b style="color:${tone};">${r.food_cost_pct.toFixed(1)}%</b></div>
                 </div>
@@ -352,7 +352,7 @@ async function openDishModal(existing, container) {
             const sd = overlay.querySelector("#sell-display");
             if (sd) sd.textContent = money(sellingPrice);
         } else {
-            preview.innerHTML = `<div class="card-row"><span class="muted">יש להזין מחיר (ידנית או דרך מכפיל/יעד למעלה) כדי לראות רווחיות</span></div>`;
+            preview.innerHTML = `<div class="card-row"><span class="muted">יש להזין מחיר, ידנית או דרך מכפיל/יעד למעלה, כדי לראות רווחיות</span></div>`;
             const sd = overlay.querySelector("#sell-display");
             if (sd) sd.textContent = "—";
         }

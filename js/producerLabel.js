@@ -7,10 +7,10 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 
 // גדלים במ"מ. a4 = דף מלא עם 3 עמודות של מדבקות 63x38
 export const LABEL_SIZES = [
-    { key: "50x30", label: '50×30 מ"מ (קטנה)', w: 50, h: 30, font: 6.5 },
-    { key: "70x40", label: '70×40 מ"מ (בינונית)', w: 70, h: 40, font: 8 },
-    { key: "100x60", label: '100×60 מ"מ (גדולה)', w: 100, h: 60, font: 11 },
-    { key: "a4", label: "דף A4 (3 בשורה)", w: 63, h: 60, font: 9, sheet: true },
+    { key: "50x30", label: '50×30 מ"מ, קטנה', w: 50, h: 30, font: 6.5 },
+    { key: "70x40", label: '70×40 מ"מ, בינונית', w: 70, h: 40, font: 8 },
+    { key: "100x60", label: '100×60 מ"מ, גדולה', w: 100, h: 60, font: 11 },
+    { key: "a4", label: "דף A4, 3 בשורה", w: 63, h: 60, font: 9, sheet: true },
 ];
 
 export function netText(g) {

@@ -79,10 +79,10 @@ function openProductModal(existing, recipes, onSaved, presetRecipeId = null, pan
     const preset = presetRecipeId ? recipes.find((r) => r.id === presetRecipeId) : null;
     const ov = openModal(`
         <h2>${existing ? "עריכת מוצר" : "מוצר חדש"}</h2>
-        <div class="field"><label>שם המוצר (כפי שיופיע על המדבקה)</label><input type="text" id="p-name" value="${escapeHtml(existing ? existing.name : preset ? preset.name : "")}"></div>
+        <div class="field"><label>שם המוצר, כפי שיופיע על המדבקה</label><input type="text" id="p-name" value="${escapeHtml(existing ? existing.name : preset ? preset.name : "")}"></div>
         <div class="field"><label>מתכון</label><button type="button" class="pick-btn" id="p-recipe-pick" data-ph="בחר מתכון..." style="width:100%;">בחר מתכון...</button><select id="p-recipe" style="display:none;"><option value="">בחר מתכון...</option>${recipes.map((r) => `<option value="${r.id}" ${(existing && existing.recipe_id === r.id) || (preset && preset.id === r.id) ? "selected" : ""}>${escapeHtml(r.name)}</option>`).join("")}</select></div>
         <div class="form-row">
-            <div class="field"><label>${isGramMode() ? "משקל נטו (גרם)" : 'משקל נטו (ק"ג)'}</label><input type="text" inputmode="decimal" id="p-net" placeholder="${isGramMode() ? "למשל 350" : "למשל 0.350"}" value="${existing && existing.net_g ? gramsToKgText(existing.net_g) : ""}"></div>
+            <div class="field"><label>${isGramMode() ? "משקל נטו, גרם" : 'משקל נטו, ק"ג'}</label><input type="text" inputmode="decimal" id="p-net" placeholder="${isGramMode() ? "למשל 350" : "למשל 0.350"}" value="${existing && existing.net_g ? gramsToKgText(existing.net_g) : ""}"></div>
             <div class="field"><label>חיי מדף בימים</label><input type="text" inputmode="numeric" id="p-shelf" value="${existing && existing.shelf_days ? existing.shelf_days : ""}"></div>
         </div>
         <div class="field"><label>תנאי אחסון</label><input type="text" id="p-storage" value="${escapeHtml(existing ? existing.storage : DEFAULT_STORAGE)}"></div>
@@ -90,10 +90,10 @@ function openProductModal(existing, recipes, onSaved, presetRecipeId = null, pan
         <div class="card-title" style="margin:10px 0 4px;">אריזה ${info("מוסיפים את האריזה של היחידה הנמכרת: צנצנת, מכסה, קופסה, מדבקה, שקית. האריזה יכולה להגיע לשליש מעלות המוצר, ולכן היא נכללת בעלות הכוללת ובמחיר. מוצר ביחידות: כמה יחידות למוצר אחד. מוצר במשקל או בנפח: כמה ק\"ג או ליטר, למשל 0.01 הוא 10 גרם.")}</div>
         <div id="p-pack"></div>
         <button type="button" class="btn btn-secondary btn-small" id="p-pack-add" style="margin-bottom:10px;">＋ הוסף אריזה</button>
-        <div class="hint" style="margin:-4px 0 10px;">האריזות מנוהלות ברשימה נפרדת (בדף היצרן, "אריזות").</div>
-        <div class="field"><label>מחיר מכירה ליחידה (${curLabel()}, לפני מע"מ)</label><input type="text" inputmode="decimal" id="p-sell" value="${existing && existing.sell_price ? existing.sell_price : ""}"></div>
+        <div class="hint" style="margin:-4px 0 10px;">האריזות מנוהלות ברשימה נפרדת, בדף היצרן, "אריזות".</div>
+        <div class="field"><label>מחיר מכירה ליחידה, ${curLabel()}, לפני מע"מ</label><input type="text" inputmode="decimal" id="p-sell" value="${existing && existing.sell_price ? existing.sell_price : ""}"></div>
         <details class="pg-more"><summary>ערכים תזונתיים ל-100 גרם</summary>
-            <div class="hint">אם משאירים ריק, הערכים יחושבו אוטומטית מהמתכון (לשונית "תזונה" במתכון). מזינים כאן רק אם יש בדיקה מעבדה או תווית מוכנה.</div>
+            <div class="hint">אם משאירים ריק, הערכים יחושבו אוטומטית מהמתכון, לשונית "תזונה" במתכון. מזינים כאן רק אם יש בדיקה מעבדה או תווית מוכנה.</div>
             <div class="form-row" style="flex-wrap:wrap;">${NUTRITION_FIELDS.map((f) => `<div class="field" style="min-width:45%;"><label>${escapeHtml(f.label)}</label><input type="text" inputmode="decimal" data-nu="${f.key}" value="${nut[f.key] != null ? nut[f.key] : ""}"></div>`).join("")}</div>
         </details>
         <div class="error-msg"></div>
@@ -105,7 +105,7 @@ function openProductModal(existing, recipes, onSaved, presetRecipeId = null, pan
         packRows.forEach((r, i) => {
             const legacy = r.pack_id == null && r.pantry_item_id; // אריזה מחומרי הגלם (פורמט ישן)
             const item = r.pack_id ? packs.find((x) => x.id === r.pack_id) : null;
-            const label = legacy ? `${pantryName(r.pantry_item_id)} (מחומרי הגלם)` : item ? `${item.name} · ${money(item.price)}` : r.pack_id ? "אריזה שנמחקה" : "בחר אריזה...";
+            const label = legacy ? `${pantryName(r.pantry_item_id)}, מחומרי הגלם` : item ? `${item.name} · ${money(item.price)}` : r.pack_id ? "אריזה שנמחקה" : "בחר אריזה...";
             const row = h(`<div class="item-row-inputs"><div class="top-line">
                 <button type="button" class="pick-btn ${item || legacy ? "" : "pk-empty"}" data-pi="${i}" style="flex:2;">${escapeHtml(label)}</button>
                 <input type="text" inputmode="decimal" data-pq="${i}" value="${r.qty || ""}" placeholder="יחידות" style="width:80px;">
@@ -149,8 +149,8 @@ function openProductModal(existing, recipes, onSaved, presetRecipeId = null, pan
 function openProductSheet(p, recipes, onSaved, pantry = [], e = null, packs = []) {
     const row = (k, v, big = false) => `<div class="pr-row${big ? " pr-big" : ""}"><span>${k}</span><b>${v}</b></div>`;
     const econHtml = e && e.totalCost > 0 ? `<div class="pr-box">
-        ${row("עלות התוכן (מהמתכון)", money(e.contentCost))}
-        ${row("עלות האריזה" + (e.packagingPct ? ` (${e.packagingPct}% מהעלות)` : ""), money(e.packagingCost))}
+        ${row("עלות התוכן, מהמתכון", money(e.contentCost))}
+        ${row("עלות האריזה" + (e.packagingPct ? `, ${e.packagingPct}% מהעלות` : ""), money(e.packagingCost))}
         ${row("עלות כוללת ליחידה", money(e.totalCost), true)}
         ${e.sell > 0 ? row("מחיר מכירה לפני מע\"מ", money(e.sell)) + row("רווח ליחידה", `${money(e.profit)} · ${e.profitPct}%`) + row("עלות מתוך המחיר", `${e.costPct}%`) : '<div class="hint">יש להוסיף מחיר מכירה בעריכה כדי לראות רווח.</div>'}
     </div>` : '<div class="hint">אין עדיין עלות: יש לבחור מתכון עם עלות ומשקל נטו, ולהוסיף אריזה.</div>';
@@ -184,9 +184,9 @@ async function openPrintModal(p, recipes) {
     const labelProduct = { ...p, nutrition: manualNu ? p.nutrition : calcNu ? N.per100 : {} };
     const hasNu = manualNu || calcNu;
     const warns = [
-        !manualNu && calcNu && N.missing.length ? `הערכים התזונתיים מחושבים מהמתכון אבל חסרים ערכים ל: ${N.missing.map(escapeHtml).join(", ")} (מכסים ${N.coveragePct}% מהמשקל).` : "",
+        !manualNu && calcNu && N.missing.length ? `הערכים התזונתיים מחושבים מהמתכון אבל חסרים ערכים ל: ${N.missing.map(escapeHtml).join(", ")}, מכסים ${N.coveragePct}% מהמשקל.` : "",
         !manualNu && calcNu && !(recipe.final_weight > 0 && !recipe.is_auto_weight) ? "הערכים מחולקים במשקל הגולמי של הרכיבים. אם יש ירידה בבישול, יש להזין משקל סופי במתכון." : "",
-        missing.length ? `במתכון יש ${missing.length} רכיבים שעדיין לא בחומרי הגלם (${missing.map((m) => escapeHtml(m.name)).join(", ")}) והם לא ברשימה.` : "",
+        missing.length ? `במתכון יש ${missing.length} רכיבים שעדיין לא בחומרי הגלם ${missing.map((m) => escapeHtml(m.name)).join(", ")} והם לא ברשימה.` : "",
         label.unknown.length ? `לא הוגדרו אלרגנים עבור: ${label.unknown.map(escapeHtml).join(", ")}. בדוק בלשונית "אלרגנים" של המתכון.` : "",
         !business.name ? "פרטי העסק עוד לא הוגדרו, ולכן לא יופיעו על המדבקה." : "",
     ].filter(Boolean);
@@ -200,7 +200,7 @@ async function openPrintModal(p, recipes) {
             <div class="field"><label>תאריך ייצור</label><input type="date" id="l-date" value="${state.date}"></div>
         </div>
         <div class="field"><label>גודל מדבקה</label><select id="l-size">${LABEL_SIZES.map((s) => `<option value="${s.key}" ${s.key === state.size ? "selected" : ""}>${s.label}</option>`).join("")}</select></div>
-        ${hasNu ? `<div class="checkbox-field"><input type="checkbox" id="l-nu" checked><label for="l-nu">הצג ערכים תזונתיים (${manualNu ? "ידני" : "מחושב מהמתכון"})</label></div>` : ""}
+        ${hasNu ? `<div class="checkbox-field"><input type="checkbox" id="l-nu" checked><label for="l-nu">הצג ערכים תזונתיים ${manualNu ? "ידני" : "מחושב מהמתכון"}</label></div>` : ""}
         <div class="card-title" style="margin:8px 0 4px;">תצוגה מקדימה</div>
         <div style="overflow:auto;background:var(--surface-2);padding:10px;border-radius:10px;"><iframe id="l-prev" style="border:0;background:#fff;width:100%;height:260px;"></iframe></div>
         <div class="modal-actions"><button type="button" class="btn btn-secondary" id="l-close">סגור</button><button type="button" class="btn btn-primary" id="l-print">🖨 הדפס</button></div>`);
@@ -253,7 +253,7 @@ function openPackagingForm(existing, onDone) {
         <h2>${existing ? "עריכת אריזה" : "אריזה חדשה"}</h2>
         <div class="field"><label>שם האריזה</label><input type="text" id="pf-name" value="${existing ? escapeHtml(existing.name) : ""}" placeholder="למשל צנצנת 350 גרם"></div>
         <div class="field"><label>קטגוריה</label><select id="pf-cat">${PACK_CATEGORIES.map((c) => `<option value="${c}" ${existing && existing.category === c ? "selected" : ""}>${c}</option>`).join("")}</select></div>
-        <div class="field"><label>מחיר ליחידה אחת (${curLabel()})</label><input type="text" inputmode="decimal" id="pf-price" value="${existing ? existing.price : ""}"></div>
+        <div class="field"><label>מחיר ליחידה אחת ${curLabel()}</label><input type="text" inputmode="decimal" id="pf-price" value="${existing ? existing.price : ""}"></div>
         <div class="error-msg"></div>
         <div class="modal-actions" style="flex-wrap:wrap;">${existing ? '<button type="button" class="btn btn-danger" id="pf-del">מחיקה</button>' : ""}<button type="button" class="btn btn-secondary" id="pf-cancel">ביטול</button><button type="button" class="btn btn-primary" id="pf-save">שמירה</button></div>`);
     ov.querySelector("#pf-cancel").onclick = () => { closeModal(); if (onDone) onDone(null); };

@@ -20,7 +20,7 @@ export async function readPrepFile(apiKey, file) {
     let response;
     try { response = await geminiFetch(apiKey, { contents: [{ parts: [{ text: PROMPT }, ...prepared.parts] }] }); }
     catch (e) { throw new Error("אין חיבור לאינטרנט או שהשרת לא זמין. יש לנסות שוב בעוד רגע."); }
-    if (!response.ok) throw new Error(response.status === 402 ? "הגעת למגבלה היומית של עוזר AI. אפשר להמשיך מחר." : `שגיאה מה-API (${response.status})`);
+    if (!response.ok) throw new Error(response.status === 402 ? "הגעת למגבלה היומית של עוזר AI. אפשר להמשיך מחר." : `שגיאה מה-API ${response.status}`);
     let items;
     try {
         const result = await response.json();

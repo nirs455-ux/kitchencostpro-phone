@@ -54,9 +54,9 @@ export async function buildReport(note = "") {
         `מכשיר: ${navigator.userAgent}`,
         `מסך: ${window.innerWidth}x${window.innerHeight}`,
         `נתונים: ${counts.join(", ")}`,
-        `תקלות אחרונות (${errs.length}):`,
+        `תקלות אחרונות ${errs.length}:`,
         ...errs.map((e) => `  ${e.t} [${e.src}] ${e.msg}`),
-        `פעולות אחרונות (שעה UTC):`,
+        `פעולות אחרונות, שעה UTC:`,
         ...readCrumbs().map((c) => `  ${c.t} ${c.m}`),
     ].join("\n");
 }

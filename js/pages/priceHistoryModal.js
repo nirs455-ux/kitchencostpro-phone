@@ -29,13 +29,13 @@ export async function openPriceHistory(item) {
     }).join("");
     const ov = openModal(`
         <h2>היסטוריית מחירים: ${escapeHtml(item.name)}</h2>
-        <div class="hint" style="margin-bottom:6px;">מחיר ל${word} לפי החשבוניות (${hist.length} קניות).</div>
+        <div class="hint" style="margin-bottom:6px;">מחיר ל${word} לפי החשבוניות, ${hist.length} קניות.</div>
         ${buildPriceChartSvg(hist, { currency: cur() })}
         <div class="card-row" style="margin-top:8px;"><span>אחרון</span><b>${money(s.last)}</b></div>
         <div class="card-row"><span>הכי נמוך / הכי גבוה</span><span>${money(s.min)} / ${money(s.max)}</span></div>
         <div class="card-row"><span>ממוצע</span><span>${money(s.avg)}</span></div>
         ${s.changePct != null && s.count > 1 ? `<div class="card-row"><span>שינוי מהקנייה הראשונה</span><b style="${s.changePct > 0.05 ? "color:var(--danger);" : s.changePct < -0.05 ? "color:var(--ok);" : ""}">${escapeHtml(pct(s.changePct))}</b></div>` : ""}
-        ${supRows.length > 1 ? `<div class="card-title" style="margin:12px 0 4px;">לפי ספק (המחיר האחרון)</div>${supRows.map(([name, p], i) => `<div class="card-row"><span>${i === 0 ? "✅ " : ""}${escapeHtml(name)}</span><span>${money(p.price)}</span></div>`).join("")}` : ""}
+        ${supRows.length > 1 ? `<div class="card-title" style="margin:12px 0 4px;">לפי ספק, המחיר האחרון</div>${supRows.map(([name, p], i) => `<div class="card-row"><span>${i === 0 ? "✅ " : ""}${escapeHtml(name)}</span><span>${money(p.price)}</span></div>`).join("")}` : ""}
         <div class="card-title" style="margin:12px 0 4px;">כל הקניות</div>
         <table class="simple"><thead><tr><th>תאריך</th><th>ספק</th><th>מחיר</th><th>שינוי</th></tr></thead><tbody>${rows}</tbody></table>
         <div class="modal-actions"><button type="button" class="btn btn-secondary" id="ph-close">סגור</button></div>`);

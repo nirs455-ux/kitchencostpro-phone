@@ -41,7 +41,7 @@ export async function renderSalesTab(container) {
             <summary>הזנה נוספת: ארוחת צוות, ביטול או מתכון</summary>
             <div class="field" style="margin-top:8px;"><label>מנה</label><select id="sl-item"><option value="">בחר מנה...</option>
                 ${dishes.length ? `<optgroup label="מנות">${dishes.map((d) => `<option value="dish:${d.id}">${escapeHtml(d.name)}</option>`).join("")}</optgroup>` : ""}
-                ${recipes.length ? `<optgroup label="מתכון שנמכר ישירות (בגרם)">${recipes.map((r) => `<option value="recipe:${r.id}">${escapeHtml(r.name)}</option>`).join("")}</optgroup>` : ""}</select></div>
+                ${recipes.length ? `<optgroup label="מתכון שנמכר ישירות, בגרם">${recipes.map((r) => `<option value="recipe:${r.id}">${escapeHtml(r.name)}</option>`).join("")}</optgroup>` : ""}</select></div>
             <div class="form-row">
                 <div class="field"><label id="sl-qty-label">כמות מנות</label><input type="text" inputmode="decimal" id="sl-qty" placeholder="1"></div>
                 <div class="field"><label>סוג</label><select id="sl-type">${SALES_LINE_TYPES.map((t) => `<option value="${t}">${SALES_LINE_LABELS[t]}</option>`).join("")}</select></div>
@@ -63,7 +63,7 @@ export async function renderSalesTab(container) {
         pendEl.innerHTML = pending.map((l, i) => `<div class="card-row" style="padding:6px 4px;border-bottom:1px solid var(--border,#0001);"><span><b>${escapeHtml(l.name)}</b><br><span class="muted">${l.quantity} ${l.source_type === "recipe" ? "גרם" : "מנות"} · ${SALES_LINE_LABELS[l.line_type]}</span></span><button type="button" class="btn btn-secondary btn-small" data-rm="${i}" aria-label="מחק">✕</button></div>`).join("");
         pendEl.querySelectorAll("[data-rm]").forEach((b) => { b.onclick = () => { pending.splice(Number(b.dataset.rm), 1); drawPending(); }; });
         saveBtn.disabled = !pending.length;
-        saveBtn.textContent = pending.length ? `שמירת דוח מכירות (${pending.length})` : "שמירת דוח מכירות";
+        saveBtn.textContent = pending.length ? `שמירת דוח מכירות: ${pending.length}` : "שמירת דוח מכירות";
     };
     const itemEl = container.querySelector("#sl-item");
     if (itemEl) {
@@ -133,7 +133,7 @@ export async function renderSalesTab(container) {
             meta: `${l.quantity} ${l.source_type === "recipe" ? "גרם" : "מנות"} · ${SALES_LINE_LABELS[l.line_type] || ""}`, end: "עריכה",
             onClick: () => {
                 const ov = openModal(`<h2>${escapeHtml(l.source_name)}</h2>
-                    <div class="field"><label>כמות (${l.source_type === "recipe" ? "גרם" : "מנות"})</label><input type="number" id="sle-q" inputmode="decimal" min="0" step="any" value="${l.quantity}"></div>
+                    <div class="field"><label>${l.source_type === "recipe" ? "כמות בגרם" : "כמות במנות"}</label><input type="number" id="sle-q" inputmode="decimal" min="0" step="any" value="${l.quantity}"></div>
                     <div class="error-msg" id="sle-err" style="display:none;"></div>
                     <div class="modal-actions"><button class="btn btn-danger" id="sle-del">מחיקה</button><button class="btn btn-secondary" id="sle-no">ביטול</button><button class="btn btn-primary" id="sle-ok">שמירה</button></div>`);
                 ov.querySelector("#sle-no").onclick = closeModal;
@@ -143,7 +143,7 @@ export async function renderSalesTab(container) {
                 });
                 ov.querySelector("#sle-del").onclick = async () => {
                     closeModal();
-                    if (!(await confirmDialog(`למחוק את השורה "${escapeHtml(l.source_name)}" (${l.quantity})?`))) return;
+                    if (!(await confirmDialog(`למחוק את השורה "${escapeHtml(l.source_name)}", ${l.quantity}?`))) return;
                     await deleteSalesLine(l.id);
                     toast("השורה נמחקה");
                     renderSalesTab(container);
@@ -158,7 +158,7 @@ export async function renderSalesTab(container) {
 function openCsvModal(onDone) {
     const ov = openModal(`
         <h2>ייבוא מכירות מקובץ</h2>
-        <div class="hint" style="margin-bottom:6px;">שורה לכל מכירה: <b>תאריך, שם מנה, כמות, סוג</b> (סוג לא חובה: נמכר, צוות, בוטל נצרך, בוטל חזר). שם המנה חייב להיות כמו במנות שלך. אפשר להדביק מ-Excel, או לבחור קובץ.</div>
+        <div class="hint" style="margin-bottom:6px;">שורה לכל מכירה: <b>תאריך, שם מנה, כמות, סוג</b> סוג לא חובה: נמכר, צוות, בוטל נצרך, בוטל חזר. שם המנה חייב להיות כמו במנות שלך. אפשר להדביק מ-Excel, או לבחור קובץ.</div>
         <input type="file" id="csv-file" accept=".csv,.txt,text/csv,text/plain">
         <div class="field" style="margin-top:8px;"><textarea id="csv-text" rows="6" style="width:100%;" placeholder="2026-10-24,Pizza,12&#10;2026-10-24,Pizza,2,staff"></textarea></div>
         <button type="button" class="btn btn-secondary btn-small" id="csv-check">בדוק</button>
@@ -171,7 +171,7 @@ function openCsvModal(onDone) {
         parsed = await parseCsvForDishes(ov.querySelector("#csv-text").value);
         const box = ov.querySelector("#csv-result");
         box.innerHTML = `<div class="card-row"><span>שורות תקינות</span><b>${parsed.lines.length}</b></div>
-            ${parsed.unmatched.length ? `<div class="hint-warn">מנות שלא נמצאו (לא ייובאו): ${parsed.unmatched.map(escapeHtml).join(", ")}</div>` : ""}
+            ${parsed.unmatched.length ? `<div class="hint-warn">מנות שלא נמצאו, לא ייובאו: ${parsed.unmatched.map(escapeHtml).join(", ")}</div>` : ""}
             ${parsed.bad.length ? `<div class="hint-warn">${parsed.bad.slice(0, 5).map(escapeHtml).join("<br>")}${parsed.bad.length > 5 ? `<br>ועוד ${parsed.bad.length - 5}` : ""}</div>` : ""}`;
         imp.disabled = !parsed.lines.length;
         delete imp.dataset.warned;
@@ -197,10 +197,10 @@ export async function renderGapTab(container) {
     const to0 = dates.length ? dates[dates.length - 1] : todayIso();
     const from0 = dates.length > 1 ? dates[dates.length - 2] : addDays(to0, -7);
     container.innerHTML = `
-        <div class="hint" style="margin-bottom:8px;">משווה את מה שירד בפועל מהמלאי (ספירה בתחילת התקופה + קניות - ספירה בסופה) למה שהמכירות והפחת מסבירים. סטייה חיובית = ירד יותר ממה שמוסבר (בזבוז, מנות גדולות, טעות בספירה או גניבה). כדי שהדוח יעבוד צריך ספירה בתחילת התקופה ובסופה.</div>
+        <div class="hint" style="margin-bottom:8px;">משווה את מה שירד בפועל מהמלאי, ספירה בתחילת התקופה + קניות - ספירה בסופה, למה שהמכירות והפחת מסבירים. סטייה חיובית = ירד יותר ממה שמוסבר, בזבוז, מנות גדולות, טעות בספירה או גניבה. כדי שהדוח יעבוד צריך ספירה בתחילת התקופה ובסופה.</div>
         <div class="card">
-            <div class="form-row"><div class="field"><label>מתאריך (ספירה)</label><input type="date" id="gp-from" value="${from0}"></div>
-            <div class="field"><label>עד תאריך (ספירה)</label><input type="date" id="gp-to" value="${to0}"></div></div>
+            <div class="form-row"><div class="field"><label>מתאריך, ספירה</label><input type="date" id="gp-from" value="${from0}"></div>
+            <div class="field"><label>עד תאריך, ספירה</label><input type="date" id="gp-to" value="${to0}"></div></div>
             <button type="button" class="btn btn-primary btn-block" id="gp-go">חשב דוח סטיות</button>
             <div class="error-msg" id="gp-err"></div>
         </div>
@@ -217,19 +217,19 @@ export async function renderGapTab(container) {
             const cost = (v) => (r.rows.length ? money(v) : "—");
             out.innerHTML = `
                 <div class="card">
-                    ${r.rows.length ? `<div class="card-row"><span>תקופת הדוח (בין ספירות מלאי)</span><b>${shortDate(r.period.from)} - ${shortDate(r.period.to)}</b></div>` : ""}
-                    <div class="card-row"><span>הכנסה ממכירות (לפני מע"מ)</span><b>${money(t.revenue)}</b></div>
+                    ${r.rows.length ? `<div class="card-row"><span>תקופת הדוח, בין ספירות מלאי</span><b>${shortDate(r.period.from)} - ${shortDate(r.period.to)}</b></div>` : ""}
+                    <div class="card-row"><span>הכנסה ממכירות, לפני מע"מ</span><b>${money(t.revenue)}</b></div>
                     <div class="card-row"><span>עלות מזון תיאורטית</span><b>${cost(t.theoreticalCost)} · ${pct(r.rows.length ? t.theoreticalPct : null)}</b></div>
                     <div class="card-row"><span>עלות מזון בפועל</span><b>${cost(t.actualCost)} · ${pct(r.rows.length ? t.actualPct : null)}</b></div>
-                    <div class="card-row"><span>סטייה (בפועל פחות תיאורטי)</span><b style="color:${t.gapValue > 0.5 ? "var(--danger)" : t.gapValue < -0.5 ? "var(--ok)" : "inherit"};">${t.gapValue > 0 ? "+" : ""}${money(t.gapValue)}</b></div>
+                    <div class="card-row"><span>סטייה, בפועל פחות תיאורטי</span><b style="color:${t.gapValue > 0.5 ? "var(--danger)" : t.gapValue < -0.5 ? "var(--ok)" : "inherit"};">${t.gapValue > 0 ? "+" : ""}${money(t.gapValue)}</b></div>
                 </div>
                 ${!r.salesCount ? '<div class="hint-warn">לא דווחו מכירות בתקופה הזאת, ולכן העלות התיאורטית היא אפס. יש להזין מכירות בלשונית "מכירות".</div>' : ""}
-                ${t.unpricedLines ? `<div class="hint-warn">${t.unpricedLines} שורות מכירה בלי מחיר ידוע (מתכון שנמכר ישירות או מנה שנמחקה) לא נכללו בהכנסה.</div>` : ""}
+                ${t.unpricedLines ? `<div class="hint-warn">${t.unpricedLines} שורות מכירה בלי מחיר ידוע, מתכון שנמכר ישירות או מנה שנמחקה, לא נכללו בהכנסה.</div>` : ""}
                 ${r.missing.length ? `<div class="hint">${r.missing.length} מוצרים בלי ספירה בתחילת התקופה ובסופה לא נכללו בדוח.</div>` : ""}
                 ${r.rows.length ? `<div class="card-title" style="margin:12px 4px 4px;">הסטיות הגדולות ${info("לכל מוצר: כמה ירד בפועל, כמה מוסבר במכירות ובפחת, והסטייה בכסף לפי מחיר הקנייה.")}</div>
                 <div class="tablewrap" style="overflow-x:auto;"><table class="simple"><thead><tr><th>מוצר</th><th>בפועל</th><th>מוסבר</th><th>סטייה</th><th>שווי</th></tr></thead><tbody>
                 ${r.rows.slice(0, 25).map((x) => `<tr><td>${escapeHtml(x.name)}</td><td>${x.actual} ${unitWord(x.unit_type)}</td><td>${x.theoretical}</td><td>${x.gap > 0 ? "+" : ""}${x.gap}</td><td style="color:${x.gapValue > 0.5 ? "var(--danger)" : x.gapValue < -0.5 ? "var(--ok)" : "inherit"};">${x.gapValue > 0 ? "+" : ""}${money(x.gapValue)}</td></tr>`).join("")}
-                </tbody></table></div>` : '<div class="empty-state">אין מוצרים עם שתי ספירות בתקופה. ספור מלאי בתחילת התקופה ובסופה (חומרי גלם, לשונית "ספירה").</div>'}`;
+                </tbody></table></div>` : '<div class="empty-state">אין מוצרים עם שתי ספירות בתקופה. ספור מלאי בתחילת התקופה ובסופה, חומרי גלם, לשונית "ספירה".</div>'}`;
         } catch (e) { err.textContent = e.message; err.style.display = "block"; }
     });
 }

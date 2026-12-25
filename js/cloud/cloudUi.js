@@ -36,9 +36,9 @@ export async function runConnectFlow() {
         title: "יש כבר גיבוי בענן",
         text: `בדרייב יש גיבוי מתאריך ${fmtWhen(info.modifiedTime)}, ובטלפון הזה יש נתונים אחרים. <b>לא ניתן לשמור את שניהם</b>, צריך לבחור:`,
         buttons: [
-            { label: "שחזר מהענן (הנתונים בטלפון יוחלפו)", cls: "btn-primary", value: "restore" },
+            { label: "שחזר מהענן, הנתונים בטלפון יוחלפו", cls: "btn-primary", value: "restore" },
             { label: "החלף את הענן בנתוני הטלפון", cls: "btn-danger", value: "overwrite" },
-            { label: "ביטול (לא להתחבר עכשיו)", value: "cancel" },
+            { label: "ביטול, לא להתחבר עכשיו", value: "cancel" },
         ],
     });
     if (choice === "restore") { try { await restoreFromCloud(); toast("הנתונים שוחזרו מהענן ✓"); return "restored"; } catch (e) { toast("השחזור נכשל: " + e.message); return "cancelled"; } }
@@ -53,8 +53,8 @@ export async function resolveCloudIssue() {
     if (st.state === "conflict") {
         const c = await ask({
             title: "הענן השתנה ממכשיר אחר",
-            text: "מישהו (או מכשיר אחר שלך) שמר גיבוי חדש יותר בדרייב. לא ניתן לשמור את שניהם.",
-            buttons: [{ label: "שחזר מהענן (נתוני הטלפון יוחלפו)", cls: "btn-primary", value: "restore" }, { label: "החלף את הענן בנתוני הטלפון", cls: "btn-danger", value: "overwrite" }, { label: "אחר כך", value: "later" }],
+            text: "מישהו, או מכשיר אחר שלך, שמר גיבוי חדש יותר בדרייב. לא ניתן לשמור את שניהם.",
+            buttons: [{ label: "שחזר מהענן, נתוני הטלפון יוחלפו", cls: "btn-primary", value: "restore" }, { label: "החלף את הענן בנתוני הטלפון", cls: "btn-danger", value: "overwrite" }, { label: "אחר כך", value: "later" }],
         });
         if (c === "restore") { try { await restoreFromCloud(); toast("שוחזר מהענן ✓"); } catch (e) { toast("השחזור נכשל: " + e.message); } }
         else if (c === "overwrite") { try { await runBackup({ interactive: true, force: true }); toast("הענן עודכן ✓"); } catch (e) { toast(e.message); } }
@@ -76,22 +76,22 @@ export async function renderCloudCard(container, onChange = () => {}) {
     const available = await isCloudAvailable();
     const st = getCloudStatus();
     if (!available) {
-        container.innerHTML = `<div class="card-title">☁️ גיבוי בענן (Google Drive)</div>
+        container.innerHTML = `<div class="card-title">☁️ גיבוי בענן, Google Drive</div>
             <div class="hint">עדיין לא הוגדר מזהה לקוח של Google, ולכן לא ניתן להתחבר. זה נעשה פעם אחת על ידי מי שמפעיל את האפליקציה.</div>
-            <div class="field" style="margin-top:8px;"><label>מזהה לקוח (Client ID)</label><input type="text" id="cc-id" dir="ltr" placeholder="xxxx.apps.googleusercontent.com" value="${escapeHtml(await getClientId())}"></div>
+            <div class="field" style="margin-top:8px;"><label>מזהה לקוח, Client ID</label><input type="text" id="cc-id" dir="ltr" placeholder="xxxx.apps.googleusercontent.com" value="${escapeHtml(await getClientId())}"></div>
             <button class="btn btn-secondary btn-small" id="cc-save-id">שמירה</button>`;
         container.querySelector("#cc-save-id").onclick = async () => { await setClientId(container.querySelector("#cc-id").value); toast("נשמר"); renderCloudCard(container, onChange); };
         return;
     }
     if (!st.enabled) {
-        container.innerHTML = `<div class="card-title">☁️ גיבוי בענן (Google Drive)</div>
+        container.innerHTML = `<div class="card-title">☁️ גיבוי בענן, Google Drive</div>
             <div class="hint">שומר את הנתונים והתמונות בתיקייה KitchenCostPro בדרייב שלך. האפליקציה רואה רק קבצים שהיא יצרה.</div>
             <button class="btn btn-primary btn-block" id="cc-connect" style="margin-top:8px;">התחבר עם Google</button>`;
         container.querySelector("#cc-connect").onclick = async () => { await runConnectFlow(); renderCloudCard(container, onChange); onChange(); };
         return;
     }
     const organized = await isCloudOrganized();
-    container.innerHTML = `<div class="card-title">☁️ גיבוי בענן (Google Drive)</div>
+    container.innerHTML = `<div class="card-title">☁️ גיבוי בענן, Google Drive</div>
         <div class="card-row"><span>${STATE_TEXT[st.state] || "מחובר ✓"}</span><span class="muted">גיבוי אחרון: ${fmtWhen(st.lastBackup)}</span></div>
         <div class="btn-row" style="margin-top:8px;">
             <button class="btn btn-primary btn-small" id="cc-now">גבה עכשיו</button>
@@ -107,7 +107,7 @@ export async function renderCloudCard(container, onChange = () => {}) {
     if (org) org.onclick = async () => {
         const go = await ask({ title: "סידור הקבצים בדרייב", text: "מתכונים יועברו לתיקיות לפי קטגוריה, וחשבוניות לתיקיות לפי ספק וחודש, עם שמות קריאים. הקבצים רק מועברים ומשנים שם. שום קובץ לא נמחק ולא מועלה מחדש, ולפני כן נשמר עותק של הנתונים.", buttons: [{ label: "סדר", cls: "btn-primary", value: "yes" }, { label: "ביטול", value: "no" }] });
         if (go !== "yes") return;
-        try { const r = await runBackup({ interactive: true, organize: true }); toast(r && r.conflict ? "בענן קיימת גרסה ממכשיר אחר, אין שינוי" : `הקבצים סודרו ✓ (${(r && r.movedFiles) || 0} הועברו)`); } catch (e) { toast(e.message); }
+        try { const r = await runBackup({ interactive: true, organize: true }); toast(r && r.conflict ? "בענן קיימת גרסה ממכשיר אחר, אין שינוי" : `הקבצים סודרו ✓, ${(r && r.movedFiles) || 0} הועברו`); } catch (e) { toast(e.message); }
         re();
     };
     const fix = container.querySelector("#cc-fix");

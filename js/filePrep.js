@@ -45,12 +45,12 @@ export async function prepareParts(file, textLabel = "תוכן המסמך", imag
         return { parts: [{ inline_data: { mime_type: mime, data: toBase64(outBuffer) } }], kind: "image", attachment: small };
     }
     if (info.kind === "pdf") {
-        if (buffer.byteLength > MAX_INLINE_BYTES) throw new Error("קובץ ה-PDF גדול מדי (מעל 18MB). פצל אותו או צלם את העמודים.");
+        if (buffer.byteLength > MAX_INLINE_BYTES) throw new Error("קובץ ה-PDF גדול מדי, מעל 18MB. פצל אותו או צלם את העמודים.");
         return { parts: [{ inline_data: { mime_type: "application/pdf", data: toBase64(buffer) } }], kind: "pdf", attachment: new Blob([buffer], { type: "application/pdf" }) };
     }
     const text = (info.text || "").trim();
     if (!text) throw new Error("לא נמצא טקסט בקובץ. אם התוכן הוא תמונה בתוך המסמך - צלם אותו או שמור כ-PDF.");
-    const note = info.partial ? " (קובץ ישן - ייתכן שחלק מהטקסט חסר או משובש)" : "";
+    const note = info.partial ? ", קובץ ישן - ייתכן שחלק מהטקסט חסר או משובש" : "";
     return {
         parts: [{ text: `${textLabel}${note}:\n${text.slice(0, MAX_TEXT_CHARS)}` }],
         kind: "text",

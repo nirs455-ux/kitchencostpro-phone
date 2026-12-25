@@ -93,7 +93,7 @@ export async function renderFilesPage(container) {
             openSupplier = null;
             container.innerHTML = `<button type="button" class="btn btn-secondary btn-small" id="files-back">→ כל התיקיות</button>
                 <div class="card-title" style="margin:10px 2px;">${folder.icon} ${folder.title} <span class="seg-n">${files.length}</span></div>
-                ${files.length ? monthSel + '<button type="button" class="btn btn-primary btn-block" id="rc-send-all">📤 שלח הכול (תיקייה לכל ספק)</button>' : ""}
+                ${files.length ? monthSel + '<button type="button" class="btn btn-primary btn-block" id="rc-send-all">📤 שלח הכול, תיקייה לכל ספק</button>' : ""}
                 <div id="rc-suppliers" style="margin-top:10px;"></div>`;
             container.querySelector("#files-back").onclick = () => { openFolder = null; renderFilesPage(container); };
             const box = container.querySelector("#rc-suppliers");
@@ -112,7 +112,7 @@ export async function renderFilesPage(container) {
         container.innerHTML = `<button type="button" class="btn btn-secondary btn-small" id="files-back">→ כל הספקים</button>
             <div class="card-title" style="margin:10px 2px;">📁 ${escapeHtml(grp.name)} <span class="seg-n">${files.length}</span></div>
             ${monthSel}
-            <button type="button" class="btn btn-primary btn-block" id="rc-send">📤 שלח (מייל / וואטסאפ)</button>
+            <button type="button" class="btn btn-primary btn-block" id="rc-send">📤 שלח, מייל / וואטסאפ</button>
             <div id="files-grid" class="files-grid" style="margin-top:10px;"></div>`;
         container.querySelector("#files-back").onclick = () => { openSupplier = null; renderFilesPage(container); };
         container.querySelector("#rc-month").onchange = (e) => { monthFilter = e.target.value; renderFilesPage(container); };

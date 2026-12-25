@@ -29,7 +29,7 @@ export function openBatchReview(result, onDone) {
                     <span class="rb-arrow">◂</span>
                 </div>
                 <div class="rb-body" style="display:none;margin-top:8px;">
-                    ${d.ingredients.map((g) => `<div class="card-row" style="padding:4px 0;gap:8px;"><span>${escapeHtml(g.original_name)}</span><span class="muted" style="text-align:left;">${escapeHtml(qtyText(g))}${g.pantry_item_id ? ` ← ${escapeHtml(g.matched_name || "")}${g.fuzzy ? " (משוער)" : ""}` : " לא נמצא"}</span></div>`).join("")}
+                    ${d.ingredients.map((g) => `<div class="card-row" style="padding:4px 0;gap:8px;"><span>${escapeHtml(g.original_name)}</span><span class="muted" style="text-align:left;">${escapeHtml(qtyText(g))}${g.pantry_item_id ? ` ← ${escapeHtml(g.matched_name || "")}${g.fuzzy ? ", משוער" : ""}` : " לא נמצא"}</span></div>`).join("")}
                     ${d.method ? `<div class="hint" style="white-space:pre-wrap;margin-top:6px;">${escapeHtml(d.method.length > 400 ? d.method.slice(0, 400) + "..." : d.method)}</div>` : ""}
                 </div>
             </div>`).join("")}</div>

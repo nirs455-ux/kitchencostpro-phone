@@ -79,9 +79,9 @@ export async function resolveRecipeItems(items, { selfId = null, cache = null } 
             if (!sub) throw new Error("תת-מתכון לא נמצא");
             if (selfId != null) {
                 if (!allRecipeItems) allRecipeItems = cache ? cache.recipeItems : await dbGetAll("recipeItems");
-                if (includesRecipe(subId, selfId, allRecipeItems)) throw new Error(`לא ניתן להוסיף את '${sub.name}' למתכון הזה: הוא כולל אותו בעצמו (מעגל).`);
+                if (includesRecipe(subId, selfId, allRecipeItems)) throw new Error(`לא ניתן להוסיף את '${sub.name}' למתכון הזה: הוא כולל אותו בעצמו, מעגל.`);
             }
-            if (sub.status === "draft") throw new Error(`'${sub.name}' עדיין טיוטה (חסרים רכיבים). השלם אותו לפני שימוש כתת-מתכון.`);
+            if (sub.status === "draft") throw new Error(`'${sub.name}' עדיין טיוטה, חסרים רכיבים. השלם אותו לפני שימוש כתת-מתכון.`);
             const spg = sub.cost_per_gram || 0;
             const scost = calcItemCost(spg, q);
             totalCost += scost;

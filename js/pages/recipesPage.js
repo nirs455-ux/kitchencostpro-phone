@@ -101,12 +101,12 @@ export async function renderRecipesPage(container) {
     let q = "";
 
     container.innerHTML = `
-        <div class="btn-row mgr-only"><button class="btn btn-primary" id="btn-scan-recipe">📷 סריקת מתכון (תמונה / קובץ)</button><button class="btn btn-secondary" id="btn-write-recipe">✍️ כתיבת מתכון</button>${recipes.length ? '<button class="btn btn-secondary" id="btn-share-cat">💬 שיתוף קטגוריה</button>' : ""}<button class="btn btn-secondary" id="btn-manage-cats">🗂 קטגוריות</button></div>
+        <div class="btn-row mgr-only"><button class="btn btn-primary" id="btn-scan-recipe">📷 סריקת מתכון, תמונה / קובץ</button><button class="btn btn-secondary" id="btn-write-recipe">✍️ כתיבת מתכון</button>${recipes.length ? '<button class="btn btn-secondary" id="btn-share-cat">💬 שיתוף קטגוריה</button>' : ""}<button class="btn btn-secondary" id="btn-manage-cats">🗂 קטגוריות</button></div>
         ${recipes.length ? `<div class="px-top"><input type="search" id="rc-q" placeholder="חיפוש מתכון..." autocomplete="off"></div>` : ""}
         ${recipes.length ? `<div class="fchips mgr-only">
-            <button type="button" class="chip ${recipeFilter === "all" ? "active" : ""}" data-rf="all">הכול (${recipes.length})</button>
-            <button type="button" class="chip ${recipeFilter === "ready" ? "active" : ""}" data-rf="ready">מוכנים (${recipes.length - draftCount})</button>
-            <button type="button" class="chip ${recipeFilter === "draft" ? "active" : ""}" data-rf="draft">טיוטות (${draftCount})</button></div>` : ""}
+            <button type="button" class="chip ${recipeFilter === "all" ? "active" : ""}" data-rf="all">הכול ${recipes.length}</button>
+            <button type="button" class="chip ${recipeFilter === "ready" ? "active" : ""}" data-rf="ready">מוכנים ${recipes.length - draftCount}</button>
+            <button type="button" class="chip ${recipeFilter === "draft" ? "active" : ""}" data-rf="draft">טיוטות ${draftCount}</button></div>` : ""}
         <div id="recipes-list"></div><button class="fab-add mgr-only" id="btn-add" aria-label="הוסף">+</button>`;
     container.querySelectorAll("[data-rf]").forEach((b) => { b.onclick = () => { recipeFilter = b.dataset.rf; renderRecipesPage(container); }; });
     const list = container.querySelector("#recipes-list");
@@ -177,7 +177,7 @@ export async function renderRecipesPage(container) {
             b.onclick = async () => {
                 const c = b.dataset.sc;
                 const list = recipes.filter((r) => r.status !== "draft" && r.category === c);
-                const head = `*${c}* (${list.length} מתכונים)`;
+                const head = `*${c}*, ${list.length} מתכונים`;
                 const bodies = list.map((r) => "\n──────────\n" + recipeShareText({ ...r, category: "" }));
                 const chips = [...ov.querySelectorAll("[data-sc]")];
                 const t = await shareDoc(scLang, `cat_${c}`, head, bodies, chips);
@@ -387,7 +387,7 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
         const draft = {
             manual: true, name: pname, ingredients: [baseRow ? { pantry_item_id: baseRow.id, quantity_g: null } : { blank: true }, { blank: true }], source_file: null,
             onSaved: async (newId) => {
-                if (await confirmDialog(`המתכון "${escapeHtml(pname)}" נשמר. להחליף אותו במתכון "${escapeHtml(r.name)}" במקום המוצר מחומרי הגלם? (הכמויות נשארות)`)) {
+                if (await confirmDialog(`המתכון "${escapeHtml(pname)}" נשמר. להחליף אותו במתכון "${escapeHtml(r.name)}" במקום המוצר מחומרי הגלם? הכמויות נשארות`)) {
                     try { await replaceIngredientWithSubRecipe(r.id, pid, newId); toast("הוחלף"); } catch (e) { toast(e.message); }
                 }
             },
@@ -455,11 +455,11 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
             if (!(P.baseGrams > 0)) return null;
             const target = scaleGrams && scaleGrams > 0 ? scaleGrams : P.baseGrams;
             const sc = scaleToBase(items(), sug.ids, target);
-            return { note: `הבסיס (100%) הוא השורש של המתכון, וכל רכיב אחר הוא אחוז ממנו. הסכום יכול לעבור 100%.${sug.reason ? " " + sug.reason + "." : ""}`, scaleLabel: 'כמות הבסיס (ק"ג) - לשינוי כמות המתכון', target,
+            return { note: `הבסיס, 100%, הוא השורש של המתכון, וכל רכיב אחר הוא אחוז ממנו. הסכום יכול לעבור 100%.${sug.reason ? " " + sug.reason + "." : ""}`, scaleLabel: 'כמות הבסיס, ק"ג - לשינוי כמות המתכון', target,
                 rows: [...sc].sort((x, y) => y.grams - x.grams).map((x) => ({ name: x.name, pct: x.pct, grams: x.scaledGrams, isBase: x.isBase })), totalPct: P.totalPct, totalGrams: r1(sc.reduce((n, x) => n + x.scaledGrams, 0)), title: "מתכון באחוזים" };
         }
         const target = scaleGrams && scaleGrams > 0 ? scaleGrams : total;
-        return { note: `כל רכיב כאחוז מהמשקל הסופי של המתכון (${gramsToKgText(total)} ${isGramMode() ? "גרם" : 'ק"ג'}). הסכום תמיד 100%.`, scaleLabel: isGramMode() ? "משקל סופי (גרם) - לשינוי כמות המתכון" : 'משקל סופי (ק"ג) - לשינוי כמות המתכון', target,
+        return { note: `כל רכיב כאחוז מהמשקל הסופי של המתכון, ${gramsToKgText(total)} ${isGramMode() ? "גרם" : 'ק"ג'}. הסכום תמיד 100%.`, scaleLabel: isGramMode() ? "משקל סופי, גרם - לשינוי כמות המתכון" : 'משקל סופי, ק"ג - לשינוי כמות המתכון', target,
             rows: [...list].sort((x, y) => y.quantity_g - x.quantity_g).map((i) => ({ name: i.name, pct: (Number(i.quantity_g) / total) * 100, grams: r1((Number(i.quantity_g) / total) * target) })), totalPct: 100, totalGrams: r1(target), title: "מהמשקל הסופי" };
     };
     const draw = () => {
@@ -468,7 +468,7 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
         const keepTop = prevModal && lastDrawnTab === tab ? prevModal.scrollTop : 0;
         lastDrawnTab = tab;
         const label = buildLabel({ items: r.items, pantryById: byId, showPercent, labelNames });
-        const labelText = label.text + (missing.length ? `\n(הרשימה כוללת רק רכיבים שכבר בחומרי הגלם. חסרים ${missing.length} רכיבים: ${missing.map((m) => m.name).join(", ")})` : "");
+        const labelText = label.text + (missing.length ? `\nהרשימה כוללת רק רכיבים שכבר בחומרי הגלם. חסרים ${missing.length} רכיבים: ${missing.map((m) => m.name).join(", ")}` : "");
 
         let body = "";
         if (tab === "recipe") {
@@ -490,16 +490,16 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
             const pv = pctView();
             body = pv ? `
             <div class="seg" id="p-mode" style="margin-bottom:8px;"><button type="button" data-pm="final" class="${pctMode === "final" ? "active" : ""}">מהמשקל הסופי</button><button type="button" data-pm="baker" class="${pctMode === "baker" ? "active" : ""}">לפי בסיס</button></div>
-            ${pctMode === "baker" ? `<div class="card"><div class="card-title">הבסיס (100%) ${info("בוחרים את השורש של המתכון, כמו פלפלים חריפים. כל הרכיבים שנבחרו יחד הם 100%, וכל רכיב אחר מוצג כאחוז מהם. אפשר לבחור כמה רכיבים.")}</div>
+            ${pctMode === "baker" ? `<div class="card"><div class="card-title">הבסיס, 100%, ${info("בוחרים את השורש של המתכון, כמו פלפלים חריפים. כל הרכיבים שנבחרו יחד הם 100%, וכל רכיב אחר מוצג כאחוז מהם. אפשר לבחור כמה רכיבים.")}</div>
                 <div class="chips" id="p-base-chips">${items().map((i) => `<button type="button" class="chip ${currentBase().ids.includes(i.id) ? "active" : ""}" data-base="${i.id}">${escapeHtml(i.name)}</button>`).join("")}</div>
                 <div class="btn-row"><button type="button" class="btn btn-secondary btn-small mgr-only" id="p-auto">↺ הצעה אוטומטית</button></div></div>` : ""}
             <div class="hint" style="margin-bottom:8px;">${escapeHtml(pv.note)}</div>
             <div class="field"><label>${pv.scaleLabel}</label><input type="text" inputmode="decimal" id="p-scale" value="${gramsToKgText(pv.target)}"><div class="hint">${describeQty(gramsToKgText(pv.target))}</div></div>
             <table class="simple"><thead><tr><th>רכיב</th><th>אחוז</th><th>גרם</th></tr></thead><tbody>
-                ${pv.rows.map((x) => `<tr style="${x.isBase ? "font-weight:700;" : ""}"><td>${escapeHtml(x.name)}${x.isBase ? " (בסיס)" : ""}</td><td>${fmtPct(x.pct)}%</td><td>${x.grams}</td></tr>`).join("")}
+                ${pv.rows.map((x) => `<tr style="${x.isBase ? "font-weight:700;" : ""}"><td>${escapeHtml(x.name)}${x.isBase ? ", בסיס" : ""}</td><td>${fmtPct(x.pct)}%</td><td>${x.grams}</td></tr>`).join("")}
             </tbody></table>
             <div class="card-row" style="margin:8px 0;"><span>סה"כ גולמי</span><b>${fmtPct(pv.totalPct)}% · ${pv.totalGrams} גרם</b></div>
-            ${r.final_weight > 0 && !r.is_auto_weight ? `<div class="hint">משקל סופי אחרי בישול וסינון: <b>${Math.round(r.final_weight)} גרם</b> (ניצולת ${Math.round((r.final_weight / r.items.reduce((n, i) => n + (i.unit_count ? 0 : Number(i.quantity_g) || 0), 0)) * 100)}%). האחוזים כאן הם מהמשקל הגולמי של הרכיבים.</div>` : '<div class="hint">המשקלים כאן הם גולמיים (סכום הרכיבים). אם יש ירידה בבישול או בסינון, יש להוסיף נתון משקל סופי בעריכת המתכון.</div>'}
+            ${r.final_weight > 0 && !r.is_auto_weight ? `<div class="hint">משקל סופי אחרי בישול וסינון: <b>${Math.round(r.final_weight)} גרם</b>, ניצולת ${Math.round((r.final_weight / r.items.reduce((n, i) => n + (i.unit_count ? 0 : Number(i.quantity_g) || 0), 0)) * 100)}%. האחוזים כאן הם מהמשקל הגולמי של הרכיבים.</div>` : '<div class="hint">המשקלים כאן הם גולמיים, סכום הרכיבים. אם יש ירידה בבישול או בסינון, יש להוסיף נתון משקל סופי בעריכת המתכון.</div>'}
             <div class="btn-row"><button type="button" class="btn btn-secondary btn-small" id="p-copy">📋 העתק</button><button type="button" class="btn btn-secondary btn-small" id="p-wa">💬 שליחה בוואטסאפ</button><button type="button" class="btn btn-secondary btn-small" id="p-print">🖨 הדפס</button>${langPickerHtml("p")}</div>`
             : '<div class="hint-warn">אין רכיבים עם כמות.</div>';
         } else if (tab === "nutri") {
@@ -507,13 +507,13 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
             const N = computeNutrition({ items: r.items, byId, nutritionById: nutriDb, weightG: fin, nameFn });
             const sv = servingG > 0 ? perServing(N.per100, servingG) : null;
             body = N.rows.length ? `
-            <div class="hint" style="margin-bottom:8px;">${fin > 0 ? `הערכים מחולקים במשקל הסופי של המתכון: <b>${Math.round(fin)} גרם</b>.` : `הערכים מחולקים במשקל הגולמי (סכום הרכיבים, ${Math.round(N.rawG)} גרם). אם יש ירידה בבישול או בסינון, יש להזין משקל סופי בעריכת המתכון.`}</div>
+            <div class="hint" style="margin-bottom:8px;">${fin > 0 ? `הערכים מחולקים במשקל הסופי של המתכון: <b>${Math.round(fin)} גרם</b>.` : `הערכים מחולקים במשקל הגולמי, סכום הרכיבים, ${Math.round(N.rawG)} גרם. אם יש ירידה בבישול או בסינון, יש להזין משקל סופי בעריכת המתכון.`}</div>
             ${N.missing.length ? `<div class="hint-warn">חסרים ערכים ל: ${N.missing.map(escapeHtml).join(", ")}. הערכים מכסים ${N.coveragePct}% ממשקל הרכיבים.</div>` : ""}
             <table class="simple"><thead><tr><th>רכיב</th><th>גרם</th><th>קק"ל ל-100 ג'</th><th></th></tr></thead><tbody>
-                ${N.rows.map((x) => `<tr><td>${escapeHtml(x.name)}${preparedWord(x.name) ? ' <span title="מוצר מעובד: עדיף ליצור אותו כמתכון (תת-מתכון)">⚠</span>' : ""}${x.has && nutriDb[x.id] && nutriDb[x.id]._source === "remembered" ? ' <span class="muted" title="נזכר מבחירה קודמת">↺</span>' : ""}</td><td>${+x.grams.toFixed(1)}</td><td>${x.has && x.per100.kcal != null ? x.per100.kcal : "—"}</td><td>${x.id == null ? "" : `<button type="button" class="btn btn-secondary btn-small mgr-only" data-nu-open="${x.id}">${x.has ? "✎" : "חפש"}</button>`}</td></tr>`).join("")}
+                ${N.rows.map((x) => `<tr><td>${escapeHtml(x.name)}${preparedWord(x.name) ? ' <span title="מוצר מעובד: עדיף ליצור אותו כמתכון, תת-מתכון">⚠</span>' : ""}${x.has && nutriDb[x.id] && nutriDb[x.id]._source === "remembered" ? ' <span class="muted" title="נזכר מבחירה קודמת">↺</span>' : ""}</td><td>${+x.grams.toFixed(1)}</td><td>${x.has && x.per100.kcal != null ? x.per100.kcal : "—"}</td><td>${x.id == null ? "" : `<button type="button" class="btn btn-secondary btn-small mgr-only" data-nu-open="${x.id}">${x.has ? "✎" : "חפש"}</button>`}</td></tr>`).join("")}
             </tbody></table>
             <div class="card-title" style="margin:12px 0 4px;">סיכום ${info("ערכים ל-100 גרם מוצר מוגמר, לפי סכום הרכיבים. במנה: מזינים גודל מנה בק\"ג ורואים את הערכים שלה. הערכים הם הערכה לפי הרכיבים לפני בישול.")}</div>
-            <div class="field"><label>${isGramMode() ? "גודל מנה (גרם, לא חובה)" : 'גודל מנה (ק"ג, לא חובה)'}</label><input type="text" inputmode="decimal" id="nu-serving" value="${servingG > 0 ? gramsToKgText(servingG) : ""}" placeholder="${isGramMode() ? "למשל 150" : "למשל 0.150"}"></div>
+            <div class="field"><label>${isGramMode() ? "גודל מנה, גרם, לא חובה" : 'גודל מנה, ק"ג, לא חובה'}</label><input type="text" inputmode="decimal" id="nu-serving" value="${servingG > 0 ? gramsToKgText(servingG) : ""}" placeholder="${isGramMode() ? "למשל 150" : "למשל 0.150"}"></div>
             <table class="simple"><thead><tr><th></th><th>ל-100 גרם</th>${sv ? "<th>למנה</th>" : ""}<th>סה"כ</th></tr></thead><tbody>
                 ${NUTRIENTS.map((n) => `<tr><td>${escapeHtml(n.label)}</td><td><b>${N.per100[n.key]}</b></td>${sv ? `<td>${sv[n.key]}</td>` : ""}<td>${N.total[n.key]}</td></tr>`).join("")}
             </tbody></table>
@@ -527,11 +527,11 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
             const sc = f ? scaleRecipe(genItems, f, rows, { round: gen.round }) : null;
             body = `
             <div class="card">
-                <div class="card-title">הגדלה / הקטנה ${info("מכפילים את כל המתכון. עיגול נוח מעגל כמויות קטנות לערכים שקל לשקול (ביצים לא מעוגלות, כי הן נספרות בנפרד). מספר הביצים לשבירה מחושב מחדש.")}</div>
+                <div class="card-title">הגדלה / הקטנה ${info("מכפילים את כל המתכון. עיגול נוח מעגל כמויות קטנות לערכים שקל לשקול, ביצים לא מעוגלות, כי הן נספרות בנפרד. מספר הביצים לשבירה מחושב מחדש.")}</div>
                 <div class="chips" id="g-quick">${[[0.5, "÷2"], [2, "×2"]].map(([v, l]) => `<button type="button" class="chip ${gen.mode === "factor" && Math.abs(Number(gen.value) - v) < 1e-6 ? "active" : ""}" data-q="${v}">${l}</button>`).join("")}</div>
                 <div class="form-row">
-                    <div class="field"><label>לפי</label><select id="g-mode"><option value="have" ${gen.mode === "have" ? "selected" : ""}>כמות זמינה מכל רכיב</option><option value="factor" ${gen.mode === "factor" ? "selected" : ""}>פי כמה</option><option value="weight" ${gen.mode === "weight" ? "selected" : ""}>${isGramMode() ? "משקל סופי (גרם)" : 'משקל סופי (ק"ג)'}</option></select></div>
-                    ${gen.mode === "have" ? "" : `<div class="field"><label>${gen.mode === "weight" ? (isGramMode() ? `גרם (עכשיו ${gramsToKgText(curWeight)})` : `ק"ג (עכשיו ${gramsToKgText(curWeight)})`) : "מקדם"}</label>${gen.mode === "factor" ? `<div style="display:flex;gap:6px;"><select id="g-op" style="width:64px;flex:none;"><option value="mul">×</option><option value="div" ${Number(gen.value) > 0 && Number(gen.value) < 1 ? "selected" : ""}>÷</option></select><input type="text" id="g-val" value="${Number(gen.value) > 0 && Number(gen.value) < 1 ? +(1 / Number(gen.value)).toFixed(4) : +Number(gen.value).toFixed(4)}" inputmode="decimal"></div>` : `<input type="text" id="g-val" value="${gen.mode === "weight" ? gramsToKgText(gen.value) : +Number(gen.value).toFixed(4)}" inputmode="decimal">`}</div>`}
+                    <div class="field"><label>לפי</label><select id="g-mode"><option value="have" ${gen.mode === "have" ? "selected" : ""}>כמות זמינה מכל רכיב</option><option value="factor" ${gen.mode === "factor" ? "selected" : ""}>פי כמה</option><option value="weight" ${gen.mode === "weight" ? "selected" : ""}>${isGramMode() ? "משקל סופי, גרם" : 'משקל סופי, ק"ג'}</option></select></div>
+                    ${gen.mode === "have" ? "" : `<div class="field"><label>${gen.mode === "weight" ? (isGramMode() ? `גרם, עכשיו ${gramsToKgText(curWeight)}` : `ק"ג, עכשיו ${gramsToKgText(curWeight)}`) : "מקדם"}</label>${gen.mode === "factor" ? `<div style="display:flex;gap:6px;"><select id="g-op" style="width:64px;flex:none;"><option value="mul">×</option><option value="div" ${Number(gen.value) > 0 && Number(gen.value) < 1 ? "selected" : ""}>÷</option></select><input type="text" id="g-val" value="${Number(gen.value) > 0 && Number(gen.value) < 1 ? +(1 / Number(gen.value)).toFixed(4) : +Number(gen.value).toFixed(4)}" inputmode="decimal"></div>` : `<input type="text" id="g-val" value="${gen.mode === "weight" ? gramsToKgText(gen.value) : +Number(gen.value).toFixed(4)}" inputmode="decimal">`}</div>`}
                 </div>
                 ${gen.mode === "have" ? `${gf.lim ? "" : `<div class="hint">יש להזין את הכמות שיש מרכיב אחד או יותר. שאר הכמויות יחושבו לפיה.</div>`}
                 ${genIngs().filter((x) => !gf.lim || textToGrams(gen.have[x.idx] || "") > 0).map((x) => `<div class="form-row"><div class="field"><label>${escapeHtml(nameOf(x.i))} <span class="muted">${gramsToKgText(x.i.quantity_g)}</span></label><input type="text" inputmode="decimal" class="g-have" data-idx="${x.idx}" value="${escapeHtml(gen.have[x.idx] || "")}" placeholder="${isGramMode() ? "גרם" : 'ק"ג'}"></div></div>`).join("")}
@@ -612,8 +612,8 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
             closeModal();
             const used = await recipeDishCount(r.id);
             const inRecipes = await recipeParentCount(r.id);
-            const usage = [used ? `מנות: ${used}` : "", inRecipes ? `מתכונים (כתת-מתכון): ${inRecipes}` : ""].filter(Boolean).join(" · ");
-            if (!(await confirmDialog(usage ? `המתכון בשימוש. ${usage}. הם לא יימחקו והעלות ששמורה בהם נשארת (המתכון יסומן בהם כנמחק), אבל היא לא תתעדכן יותר.<br><br>למחוק את המתכון?` : "למחוק את המתכון?"))) return;
+            const usage = [used ? `מנות: ${used}` : "", inRecipes ? `מתכונים, כתת-מתכון: ${inRecipes}` : ""].filter(Boolean).join(" · ");
+            if (!(await confirmDialog(usage ? `המתכון בשימוש. ${usage}. הם לא יימחקו והעלות ששמורה בהם נשארת, המתכון יסומן בהם כנמחק, אבל היא לא תתעדכן יותר.<br><br>למחוק את המתכון?` : "למחוק את המתכון?"))) return;
             await deleteRecipe(r.id);
             toast("נמחק");
             renderRecipesPage(container);
@@ -681,7 +681,7 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
             catch (e) { toast("יצירת התמונה נכשלה. אפשר לשלוח כטקסט"); return; }
             try {
                 if (navigator.canShare && navigator.canShare({ files })) { await navigator.share({ files, title: r.name }); return; }
-            } catch (e) { if (e && e.name === "NotAllowedError") toast("הטלפון דורש לחיצה חדשה. יש ללחוץ שוב לשליחה (התרגום כבר שמור)"); return; /* בוטל */ }
+            } catch (e) { if (e && e.name === "NotAllowedError") toast("הטלפון דורש לחיצה חדשה. יש ללחוץ שוב לשליחה, התרגום כבר שמור"); return; /* בוטל */ }
             for (const f of files) {
                 const url = URL.createObjectURL(f);
                 const a = document.createElement("a");
@@ -702,7 +702,7 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
         const bakersText = () => {
             const pv = pctView();
             if (!pv) return "";
-            return [`${r.name} - ${pv.title}`, ...pv.rows.map((x) => `${x.name}${x.isBase ? " (בסיס)" : ""}: ${fmtPct(x.pct)}% - ${x.grams} גרם`), `סה"כ: ${fmtPct(pv.totalPct)}% - ${pv.totalGrams} גרם`].join("\n");
+            return [`${r.name} - ${pv.title}`, ...pv.rows.map((x) => `${x.name}${x.isBase ? ", בסיס" : ""}: ${fmtPct(x.pct)}% - ${x.grams} גרם`), `סה"כ: ${fmtPct(pv.totalPct)}% - ${pv.totalGrams} גרם`].join("\n");
         };
         overlay.querySelectorAll("[data-base]").forEach((b2) => {
             b2.onclick = async () => {
@@ -734,7 +734,7 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
         if (nuServ) nuServ.onchange = () => { servingG = textToGrams(nuServ.value) || 0; draw(); };
         const nutriText = () => {
             const N = computeNutrition({ items: r.items, byId, nutritionById: nutriDb, weightG: r.final_weight > 0 && !r.is_auto_weight ? r.final_weight : 0, nameFn });
-            return [`${r.name} - ערכים תזונתיים ל-100 גרם`, ...NUTRIENTS.map((n) => `${n.label}: ${N.per100[n.key]}`), `(חושב על ${Math.round(N.weightG)} גרם. הערכה בלבד)`].join("\n");
+            return [`${r.name} - ערכים תזונתיים ל-100 גרם`, ...NUTRIENTS.map((n) => `${n.label}: ${N.per100[n.key]}`), `חושב על ${Math.round(N.weightG)} גרם. הערכה בלבד`].join("\n");
         };
         const nuCopy = overlay.querySelector("#nu-copy");
         const nuLang = bindLangPicker(overlay, "nu", toast);
@@ -791,7 +791,7 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
         if (tab === "gen") {
             const f = genFactor().f;
             const sc = f ? scaleRecipe(genItems, f, rows, { round: gen.round }) : null;
-            const genText = () => [`${r.name} (פי ${+f.toFixed(3)})`, ...[...sc.rows].sort((a, b) => b.grams - a.grams).map((o) => `${nameOf(o)}${o.egg_part && o.egg_part !== "whole" ? " (" + EGG_PART_UI[o.egg_part] + ")" : ""}: ${o.unit_count ? countText(o) : fmtQty(o.grams)}`), `סה"כ: ${fmtQty(sc.totalGrams)}`, ...sc.eggs.map(eggSummaryText)].join("\n");
+            const genText = () => [`${r.name}, פי ${+f.toFixed(3)}`, ...[...sc.rows].sort((a, b) => b.grams - a.grams).map((o) => `${nameOf(o)}${o.egg_part && o.egg_part !== "whole" ? " (" + EGG_PART_UI[o.egg_part] + ")" : ""}: ${o.unit_count ? countText(o) : fmtQty(o.grams)}`), `סה"כ: ${fmtQty(sc.totalGrams)}`, ...sc.eggs.map(eggSummaryText)].join("\n");
             const gLang = bindLangPicker(overlay, "g", toast);
             const gBtns = ["#g-copy", "#g-wa", "#g-print"].map((s) => overlay.querySelector(s));
             const gDoc = async (fn) => { const parts = genText().split("\n"); const t = await shareDoc(gLang, `gen_${r.id}`, parts[0], parts.slice(1), gBtns); if (t != null) fn(t); };
@@ -825,10 +825,10 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
 function allergenStatusHtml(res) {
     const names = escapeHtml(allergenLabels(res.keys).join(", "));
     const src = res.source === "manual" ? "הוגדר" : "מהמאגר";
-    if (res.status === "free") return `ללא אלרגנים (${src})`;
+    if (res.status === "free") return `ללא אלרגנים, ${src}`;
     if (res.status === "known") return `${names} (${src})`;
     if (res.status === "partial") return `<span style="color:var(--danger);">לפחות: ${names}. ייתכנו אלרגנים נוספים - צלם תווית</span>`;
-    const likely = res.likely && res.likely.length ? ` (בדרך כלל: ${escapeHtml(allergenLabels(res.likely).join(", "))})` : "";
+    const likely = res.likely && res.likely.length ? `, בדרך כלל: ${escapeHtml(allergenLabels(res.likely).join(", "))}` : "";
     return `<span style="color:var(--danger);">לא ידוע${likely} - צלם תווית או הגדר</span>`;
 }
 
@@ -839,7 +839,7 @@ function openAllergenModal(row, byId, labelNames, onSaved) {
         <h2>אלרגנים - ${escapeHtml(res.name)}</h2>
         <div class="hint" style="margin-bottom:6px;">מצב נוכחי: ${allergenStatusHtml(res)}</div>
         <div class="field"><label>שם בתווית ${info("השם שיופיע ברשימת הרכיבים בתווית ובמדבקה. למשל המוצר בחומרי הגלם נקרא 'שום שלם 4 יחידות', ובתווית רוצים 'שום'. ריק = שם נקי אוטומטי.")}</label><input type="text" id="al-label-name" value="${escapeHtml(labelNames[row.id] || "")}" placeholder="${escapeHtml(res.name)}"></div>
-        <div class="card-title" style="margin:8px 0 4px;">מה המוצר מכיל? (סמן רק מה שידוע בוודאות, מהתווית)</div>
+        <div class="card-title" style="margin:8px 0 4px;">מה המוצר מכיל? סמן רק מה שידוע בוודאות, מהתווית</div>
         <div class="chips" id="al-chips"></div>
         <div class="hint">אם לא סימנת כלום ולחצת שמירה - המוצר יוגדר "ללא אלרגנים". אם אתה לא יודע, בחר "השאר לא ידוע" או צלם את התווית.</div>
         <div class="error-msg"></div>
@@ -884,7 +884,7 @@ function scanNoticeHtml(draft) {
         if (ing.pantry_item_id && !ing.quantity_g) noQty.push(ing.original_name);
     }
     let html = "";
-    if (unmatched.length) html += `<div><b>לא נמצאו בחומרי הגלם:</b> ${unmatched.map(escapeHtml).join(", ")}<br>אפשר להוסיף אותם לחומרי הגלם (➕ בכל שורה), לבחור מוצר קיים, או לשמור כטיוטה ולהשלים אחר כך.</div>`;
+    if (unmatched.length) html += `<div><b>לא נמצאו בחומרי הגלם:</b> ${unmatched.map(escapeHtml).join(", ")}<br>אפשר להוסיף אותם לחומרי הגלם, ➕ בכל שורה, לבחור מוצר קיים, או לשמור כטיוטה ולהשלים אחר כך.</div>`;
     if (fuzzy.length) html += `<div style="margin-top:6px;"><b>התאמות משוערות - בדוק:</b> ${fuzzy.map(escapeHtml).join(", ")}</div>`;
     if (noQty.length) html += `<div style="margin-top:6px;"><b>חסרה כמות:</b> ${noQty.map(escapeHtml).join(", ")}</div>`;
     return `<div class="hint-warn">${html || "כל המרכיבים זוהו. יש לבדוק את הכמויות לפני שמירה."}</div>`;
@@ -961,19 +961,19 @@ async function openRecipeModal(existing, container, draft = null) {
         if (addonOn("pct") || selected === "base" || selected === "total") opts.push(["base", "אחוז מהבסיס"]);
         if (selected === "total") opts.push(["total", "אחוז מהמסה"]);
         if (item && !isCountItem(item) && !isEggProduct(item) && (addonOn("est") || /^(est_|juice)/.test(selected || ""))) {
-            if (unitWeightG(item.name)) opts.push(["est_s", "יחידות קטנות (הערכה)"], ["est_m", "יחידות בינוניות (הערכה)"], ["est_l", "יחידות גדולות (הערכה)"]);
+            if (unitWeightG(item.name)) opts.push(["est_s", "יחידות קטנות, הערכה"], ["est_m", "יחידות בינוניות, הערכה"], ["est_l", "יחידות גדולות, הערכה"]);
             opts.push(["est_p", "יחידות לפי משקל יחידה"]);
-            if (juiceInfo(item.name)) opts.push(["juice", 'מ"ל מיץ (כמה פירות)']);
+            if (juiceInfo(item.name)) opts.push(["juice", 'מ"ל מיץ, כמה פירות']);
         }
-        if (selected === "pinch") opts.push(["pinch", "קורטים (הערכה)"]);
+        if (selected === "pinch") opts.push(["pinch", "קורטים, הערכה"]);
         return opts.map(([v, l]) => `<option value="${v}" ${v === (selected || "") ? "selected" : ""}>${l}</option>`).join("");
     };
 
     const overlay = openModal(`
         <div class="pg-top"><button type="button" class="pg-back" id="btn-cancel" aria-label="חזרה">→</button>
-            <div class="pg-title">${isEdit ? (existing.status === "draft" ? "עריכת מתכון, טיוטה" : "עריכת מתכון") : draft && draft.manual ? "מתכון חדש למוצר מעובד" : draft ? "מתכון חדש (מסריקה, יש לבדוק לפני שמירה)" : "מתכון חדש"}</div></div>
+            <div class="pg-title">${isEdit ? (existing.status === "draft" ? "עריכת מתכון, טיוטה" : "עריכת מתכון") : draft && draft.manual ? "מתכון חדש למוצר מעובד" : draft ? "מתכון חדש מסריקה" : "מתכון חדש"}</div></div>
         <div class="pg-body">
-            ${draft && draft.manual ? '<div class="hint-warn">יש להוסיף את הכמויות (למשל שום ושמן), ומשקל סופי אחרי הטיגון אם יש ירידה. אחרי השמירה אפשר להחליף את המוצר במתכון הזה.</div>' : draft ? scanNoticeHtml(draft) : ""}
+            ${draft && draft.manual ? '<div class="hint-warn">יש להוסיף את הכמויות, למשל שום ושמן, ומשקל סופי אחרי הטיגון אם יש ירידה. אחרי השמירה אפשר להחליף את המוצר במתכון הזה.</div>' : draft ? scanNoticeHtml(draft) : ""}
             <div class="field"><label>שם המתכון</label><input type="text" id="f-name" value="${src ? escapeHtml(src.name) : ""}"></div>
             <div class="field">
                 <label>קטגוריה</label>
@@ -990,14 +990,14 @@ async function openRecipeModal(existing, container, draft = null) {
             <details class="pg-more"><summary>הוראות הכנה</summary><textarea id="f-method" rows="5" style="width:100%;">${src && src.method ? escapeHtml(src.method) : ""}</textarea></details>
             <details class="pg-more"><summary>הערות</summary><textarea id="f-notes" rows="3" style="width:100%;" placeholder="חיי מדף, ציוד, דגשי הגשה. לא משפיע על העלות">${existing && existing.notes ? escapeHtml(existing.notes) : ""}</textarea></details>
             <div class="card-pg" style="margin-top:10px;">
-                <div class="field" style="margin:0;"><label>${isGramMode() ? "משקל סופי אחרי בישול וסינון (גרם, לא חובה)" : 'משקל סופי אחרי בישול וסינון (ק"ג, לא חובה)'} ${info('ריק = סכום הרכיבים הגולמיים. אם המתכון מתבשל, מתמצה או מסונן והמשקל יורד (למשל מ-0.733 ל-0.550), יש להוסיף נתון משקל סופי. העלות לגרם והעלות לק"ג יחושבו על המשקל הסופי, כך שהם מדויקים.')}</label>
-                    <input type="text" inputmode="decimal" id="f-manual-weight" value="${existing && !existing.is_auto_weight ? gramsToKgText(existing.final_weight) : ""}" placeholder="${isGramMode() ? "למשל 550" : "למשל 0.550"}">
+                <div class="field" style="margin:0;"><label>${isGramMode() ? "משקל סופי אחרי בישול וסינון, גרם, לא חובה" : 'משקל סופי אחרי בישול וסינון, ק"ג, לא חובה'} ${info('ריק = סכום הרכיבים הגולמיים. אם המתכון מתבשל, מתמצה או מסונן והמשקל יורד, למשל מ-0.733 ל-0.550, יש להוסיף נתון משקל סופי. העלות לגרם והעלות לק"ג יחושבו על המשקל הסופי, כך שהם מדויקים.')}</label>
+                    <input type="text" inputmode="decimal" id="f-manual-weight" value="${existing ? (existing.is_auto_weight ? "" : gramsToKgText(existing.final_weight)) : draft && draft.final_weight > 0 ? gramsToKgText(draft.final_weight) : ""}" placeholder="${isGramMode() ? "למשל 550" : "למשל 0.550"}">
                     <div class="hint" id="f-weight-echo"></div></div>
             </div>
             ${(existing && existing.source_file) || (draft && draft.source_file) ? '<div class="hint">📎 המסמך המקורי יישמר עם המתכון.</div>' : ""}
             <div class="hint" id="egg-note"></div>
             <div class="hint" id="partial-note" style="display:none;color:var(--danger);">העלות חלקית, יש רכיבים שלא במערכת.</div>
-            <button type="button" class="btn btn-secondary" id="btn-add-missing" style="display:none;margin:6px 0;">➕ הוספת כל החסרים לחומרי הגלם (ללא מחיר)</button>
+            <button type="button" class="btn btn-secondary" id="btn-add-missing" style="display:none;margin:6px 0;">➕ הוספת כל החסרים לחומרי הגלם, ללא מחיר</button>
         </div>
         <div class="pg-foot"><div class="pg-sum"><span>עלות מתכון</span><b id="total-cost-display">${cur()}0.00</b></div>
             <div class="error-msg" id="save-err"></div>
@@ -1027,10 +1027,10 @@ async function openRecipeModal(existing, container, draft = null) {
         const row = h(`
             <div class="item-row-inputs" id="ing-row-${id}">
                 ${um && um.manual ? `<div class="field" style="margin:0 0 6px;"><input type="text" id="ing-name-${id}" placeholder="שם הרכיב, לא במערכת" value="${escapeHtml(um.name || "")}"></div>` : um ? `<div class="hint-warn" id="ing-um-${id}" style="margin-top:0;">
-                    <div class="field" style="margin:0 0 6px;"><label>מהמסמך (אפשר לתקן)</label><input type="text" id="ing-name-${id}" value="${escapeHtml(um.name || "")}"></div>
+                    <div class="field" style="margin:0 0 6px;"><label>מהמסמך, ניתן לערוך</label><input type="text" id="ing-name-${id}" value="${escapeHtml(um.name || "")}"></div>
                     <div class="form-row"><div class="field"><label>כמות במסמך</label><input type="text" inputmode="decimal" id="ing-oq-${id}" value="${um.quantity != null ? escapeHtml(um.quantity) : ""}"></div>
                     <div class="field"><label>יחידה</label><select id="ing-ou-${id}"><option value=""></option>${[...new Set([...Object.keys(UNIT_HE), um.unit].filter(Boolean))].map((k) => `<option value="${escapeHtml(k)}" ${k === um.unit ? "selected" : ""}>${escapeHtml(UNIT_HE[k] || k)}</option>`).join("")}</select></div></div></div>` : ""}
-                ${!um && prefill && prefill.read ? `<div class="field" style="margin:0 0 6px;"><label>מהמסמך (אפשר לתקן)</label><input type="text" id="ing-read-${id}" value="${escapeHtml(prefill.read)}"></div>` : ""}
+                ${!um && prefill && prefill.read ? `<div class="field" style="margin:0 0 6px;"><label>מהמסמך, ניתן לערוך</label><input type="text" id="ing-read-${id}" value="${escapeHtml(prefill.read)}"></div>` : ""}
                 <div class="top-line">
                     <button type="button" class="pick-btn" id="ing-pick-${id}" style="flex:2;">בחר מרכיב...</button>
                     <select id="ing-source-${id}" style="display:none;">
@@ -1048,19 +1048,19 @@ async function openRecipeModal(existing, container, draft = null) {
                 <div id="ing-egg-${id}" style="display:none;margin:6px 0;">
                     <div class="seg" id="ing-part-${id}">${EGG_PARTS.map(([k]) => `<button type="button" data-part="${k}">${EGG_PART_UI[k]}</button>`).join("")}</div>
                     <div class="form-row">
-                        <div class="field"><label>גודל ${info("הגודל קובע כמה גרם חלבון וחלמון יש בביצה (ללא קליפה). נשמר במוצר הביצים.")}</label><select id="ing-size-${id}">${Object.keys(EGG_SIZES).map((k) => `<option value="${k}">${k}</option>`).join("")}</select></div>
+                        <div class="field"><label>גודל ${info("הגודל קובע כמה גרם חלבון וחלמון יש בביצה, ללא קליפה. נשמר במוצר הביצים.")}</label><select id="ing-size-${id}">${Object.keys(EGG_SIZES).map((k) => `<option value="${k}">${k}</option>`).join("")}</select></div>
                         <div class="field"><label>הכמות ב-</label><select id="ing-eunit-${id}"><option value="g">${isGramMode() ? "גרם" : 'ק"ג'}</option><option value="unit">יחידות</option></select></div>
                     </div>
                     <div class="hint" id="ing-egg-hint-${id}"></div>
                 </div>
-                ${um ? `<button type="button" class="btn btn-secondary btn-small" id="ing-qa-btn-${id}" style="margin-top:6px;">${um.manual ? "➕ הוספה לחומרי הגלם (מחיר לא חובה)" : `➕ הוסף "${escapeHtml(um.name)}" לחומרי הגלם`}</button>
+                ${um ? `<button type="button" class="btn btn-secondary btn-small" id="ing-qa-btn-${id}" style="margin-top:6px;">${um.manual ? "➕ הוספה לחומרי הגלם, מחיר לא חובה" : `➕ הוסף "${escapeHtml(um.name)}" לחומרי הגלם`}</button>
                 <div id="ing-qa-${id}" style="display:none;background:var(--accent-soft);color:var(--text);border-radius:8px;padding:8px;margin-top:6px;">
                     <div class="form-row">
                         <div class="field"><label>קטגוריה</label><select id="qa-cat-${id}">${Object.keys(CATEGORY_GROUPS).map((c) => `<option value="${c}"${c === guessCategory(um.name) ? " selected" : ""}>${c}</option>`).join("")}</select></div>
                         <div class="field"><label>נמדד ב-</label><select id="qa-ut-${id}">${UNIT_TYPES.map((u) => `<option value="${u}">${UNIT_TYPE_LABELS[u]}</option>`).join("")}</select></div>
                     </div>
                     <div class="form-row">
-                        <div class="field"><label id="qa-price-label-${id}">מחיר לק"ג (${curLabel()})</label><input type="number" step="any" id="qa-price-${id}"></div>
+                        <div class="field"><label id="qa-price-label-${id}">מחיר לק"ג ${curLabel()}</label><input type="number" step="any" id="qa-price-${id}"></div>
                         <div class="field" id="qa-ua-wrap-${id}" style="display:none;"><label>משקל ליחידה בגרם</label><input type="number" step="any" id="qa-ua-${id}"></div>
                     </div>
                     <button type="button" class="btn btn-primary btn-small" id="qa-add-${id}">הוסף לחומרי הגלם</button>
@@ -1171,7 +1171,7 @@ async function openRecipeModal(existing, container, draft = null) {
         }
         bindPickerButton({
             button: row.querySelector(`#ing-pick-${id}`), select: row.querySelector(`#ing-source-${id}`), title: "בחר מרכיב", keyOf: (it) => String(it.id),
-            tabs: subOpts.length ? [{ key: "pantry", label: "מוצרים" }, { key: "recipe", label: "מתכונים (תת-מתכון)" }] : null,
+            tabs: subOpts.length ? [{ key: "pantry", label: "מוצרים" }, { key: "recipe", label: "מתכונים, תת-מתכון" }] : null,
             // מוצר חדש תוך כדי בניית המתכון (בלי לעצור ולצאת לחומרי הגלם). מחיר לא חובה.
             onCreate: async (d) => {
                 const newId = await addPantryItem({ name: d.name, category: d.category, unit_type: d.unit_type, unit_amount: d.unit_amount || "", price: d.price, allow_no_price: true, yield_pct: d.yield_pct, no_yield_est: d.no_yield_est, free: d.free });
@@ -1267,7 +1267,7 @@ async function openRecipeModal(existing, container, draft = null) {
             const ut = row.querySelector(`#qa-ut-${id}`);
             bindUnitChoice(ut);
             const syncQa = () => {
-                row.querySelector(`#qa-price-label-${id}`).textContent = ut.value === "liter" ? `מחיר לליטר (${curLabel()})` : ut.value === "unit" ? `מחיר ליחידה (${curLabel()})` : `מחיר לק"ג (${curLabel()})`;
+                row.querySelector(`#qa-price-label-${id}`).textContent = ut.value === "liter" ? `מחיר לליטר ${curLabel()}` : ut.value === "unit" ? `מחיר ליחידה ${curLabel()}` : `מחיר לק"ג ${curLabel()}`;
                 row.querySelector(`#qa-ua-wrap-${id}`).style.display = ut.value === "unit" ? "block" : "none";
             };
             ut.addEventListener("change", syncQa);
@@ -1481,7 +1481,7 @@ async function openRecipeModal(existing, container, draft = null) {
                 if (em) {
                     const e = estGrams(id);
                     const w2 = rawText.trim() !== "" && textToCount(rawText) == null ? "לא הבנתי את המספר. כותבים מספר יחידות." : null;
-                    echoEl.innerHTML = w2 ? `<span style="color:var(--danger);">${escapeHtml(w2)}</span>` : e.g > 0 ? escapeHtml(em === "juice" ? `≈ ${+e.fruits.toFixed(1)} יחידות · ${Math.round(e.g)} גרם (הערכה)` : `${e.n} × ${e.w} גרם = ${+e.g.toFixed(2)} גרם (הערכה)`) : "";
+                    echoEl.innerHTML = w2 ? `<span style="color:var(--danger);">${escapeHtml(w2)}</span>` : e.g > 0 ? escapeHtml(em === "juice" ? `≈ ${+e.fruits.toFixed(1)} יחידות · ${Math.round(e.g)} גרם, הערכה` : `${e.n} × ${e.w} גרם = ${+e.g.toFixed(2)} גרם, הערכה`) : "";
                 } else if (pm) echoEl.innerHTML = warn ? `<span style="color:var(--danger);">${escapeHtml(warn)}</span>` : qty > 0 ? escapeHtml(`= ${qty} גרם`) : pctRes.base > 0 ? "" : '<span style="color:var(--danger);">קודם מזינים רכיבים בגרמים, והאחוז מחושב מהם</span>';
                 else echoEl.innerHTML = warn ? `<span style="color:var(--danger);">${escapeHtml(warn)}</span>` : egg && meta.eggUnit === "unit" ? "" : escapeHtml(count ? describeCount(rawText) : describeQty(rawText, { liquid }));
             }
@@ -1525,7 +1525,7 @@ async function openRecipeModal(existing, container, draft = null) {
             });
             const fin = textToGrams(overlay.querySelector("#f-manual-weight").value) || 0;
             const echo = overlay.querySelector("#f-weight-echo");
-            if (echo) echo.textContent = rawG > 0 ? `משקל גולמי (סכום הרכיבים): ${Math.round(rawG)} גרם${fin > 0 ? ` · משקל סופי: ${Math.round(fin)} גרם · ניצולת ${Math.round((fin / rawG) * 100)}%` : ""}` : "";
+            if (echo) echo.textContent = rawG > 0 ? `משקל גולמי, סכום הרכיבים: ${Math.round(rawG)} גרם${fin > 0 ? ` · משקל סופי: ${Math.round(fin)} גרם · ניצולת ${Math.round((fin / rawG) * 100)}%` : ""}` : "";
         }
         const eggLines = [];
         box.querySelectorAll(".item-row-inputs").forEach((row) => {

@@ -75,7 +75,7 @@ export function mountFilterBar(container, items, f, onChange) {
             c.onclick = () => go(f.category, sub);
             return c;
         };
-        row.appendChild(chip(`הכל (${scope.length})`, !f.subcategory, ""));
+        row.appendChild(chip(`הכל ${scope.length}`, !f.subcategory, ""));
         for (const s of subs) row.appendChild(chip(`${s} (${scope.filter((i) => subOf(i) === s).length})`, f.subcategory === s, s));
         container.appendChild(row);
     }

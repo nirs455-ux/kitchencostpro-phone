@@ -27,7 +27,7 @@ const promoLike = (it) => /מבצע|הנחה|\d\s*ב[-־\s]*\d/.test(String(it.n
 
 // סוג שורה לפי הדגלים: product / deposit_returnable / deposit_nonreturnable / fee / promo
 const kindOf = (it) => (it.promo ? "promo" : it.fee ? "fee" : it.deposit === "bottle" ? "deposit_nonreturnable" : it.deposit ? "deposit_returnable" : "product");
-const KIND_OPTIONS = [["product", "מוצר"], ["deposit_returnable", "פיקדון שחוזר לספק"], ["deposit_nonreturnable", "פיקדון שלא חוזר"], ["fee", "חיוב נלווה (אגרה, משלוח)"], ["promo", "מבצע או הנחה"]];
+const KIND_OPTIONS = [["product", "מוצר"], ["deposit_returnable", "פיקדון שחוזר לספק"], ["deposit_nonreturnable", "פיקדון שלא חוזר"], ["fee", "חיוב נלווה, אגרה, משלוח"], ["promo", "מבצע או הנחה"]];
 
 // שורה ריקה של פיקדון/חיוב (מחיוב שנמצא בטקסט החשבונית ולא בשורות)
 const unplacedToItem = (u) => ({ name: u.text, orig_name: u.text, quantity: u.quantity, unit_price: u.unit_price, promo: false, fee: u.line_kind === "fee", qty_fixed: false, deposit: depositFromKind(u.line_kind, u.text), guess_category: null, guess_unit: null, default_factor: null, discount_applied: 0, list_unit_price: null, matched_pantry_item_id: null, auto_matched: null, matched_category: null, matched_price: null, matched_unit_type: null, known_suppliers: [], suggestions: [] });
@@ -49,7 +49,7 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
                 <button type="button" class="btn btn-accent" id="btn-pick-camera">צלם</button>
                 <button type="button" class="btn btn-secondary" id="btn-pick-gallery">🖼️ גלריה</button>
             </div>
-            <button type="button" class="btn btn-secondary btn-block" id="btn-pick-any" style="margin-top:8px;">${ONEDRIVE_LOGO}📁 קבצים (PDF, Word, Excel, OneDrive)</button>
+            <button type="button" class="btn btn-secondary btn-block" id="btn-pick-any" style="margin-top:8px;">${ONEDRIVE_LOGO}📁 קבצים, PDF, Word, Excel, OneDrive</button>
             ${driveButtonHtml("btn-pick-drive")}
             <input type="file" id="scan-file-camera" accept="image/*" capture="environment" style="display:none">
             <input type="file" id="scan-file-gallery" accept="image/*" style="display:none">
@@ -72,7 +72,7 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
                 <label>ספק ${info("בחירת ספק תשמור זאת גם כחשבונית בדף הספקים, ותעדכן את הקניות בדף המלאי. בלי בחירה - רק המחיר בחומרי הגלם יתעדכן.")}</label>
                 <div class="hint-warn" id="scan-sup-unknown" style="display:none;">לא זוהה ספק. יש לבחור או להוסיף ידנית.</div>
                 <select id="scan-supplier">
-                    <option value="">ללא שיוך לחשבונית (רק עדכון חומרי גלם)</option>
+                    <option value="">ללא שיוך לחשבונית, רק עדכון חומרי גלם</option>
                     ${suppliers.map((s) => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join("")}
                     <option value="__manual__">➕ ספק חדש</option>
                 </select>
@@ -90,7 +90,7 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
             <div class="card-row" style="font-weight:700;margin:8px 0 2px;"><span>סה"כ השורות</span><span id="scan-sum">${cur()}0.00</span></div>
             <div id="scan-vat"></div>
             <div class="hint-warn" id="scan-total-warn" style="display:none;"></div>
-            <div class="card-row" style="font-weight:700;margin:8px 0;"><span>סה"כ החשבונית (לפי השורות שמעל)</span><span id="scan-total">${cur()}0.00</span></div>
+            <div class="card-row" style="font-weight:700;margin:8px 0;"><span>סה"כ החשבונית, לפי השורות שמעל</span><span id="scan-total">${cur()}0.00</span></div>
             <div class="error-msg" id="scan-apply-error"></div>
             <div class="modal-actions">
                 <button class="btn btn-secondary" id="btn-cancel">ביטול</button>
@@ -217,10 +217,10 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
             const loading = overlay.querySelector("#scan-loading");
             loading.textContent = "קורא את החשבונית...";
             const data = await scanInvoiceImage(apiKey, file, (n, total) => {
-                loading.textContent = `השרת עמוס, מנסה שוב (${n}/${total})...`;
+                loading.textContent = `השרת עמוס, מנסה שוב, ${n}/${total}...`;
             });
             scannedItems = data.items || [];
-            if (!scannedItems.length) throw new Error(data.skipped_lines ? "לא נקראו שורות תקינות מהחשבונית. יש לנסות לצלם שוב (ישר, באור טוב, כל העמוד בתמונה) או להוסיף ידנית." : "לא זוהו מוצרים בחשבונית. יש לנסות לצלם שוב (ישר, באור טוב) או להוסיף ידנית.");
+            if (!scannedItems.length) throw new Error(data.skipped_lines ? "לא נקראו שורות תקינות מהחשבונית. יש לנסות לצלם שוב, ישר, באור טוב, כל העמוד בתמונה, או להוסיף ידנית." : "לא זוהו מוצרים בחשבונית. יש לנסות לצלם שוב, ישר, באור טוב, או להוסיף ידנית.");
             scannedSkipped = data.skipped_lines || 0;
             scannedUnplaced = data.unplaced || [];
             scannedPageInfo = data.page_info || null;
@@ -369,11 +369,11 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
         overlay.querySelector("#scan-loading").style.display = "none";
         overlay.querySelector("#scan-results").style.display = "block";
         overlay.__dirty = true; // יש תוצאות סריקה שטרם נשמרו
-        { const sk = overlay.querySelector("#scan-skipped"); if (sk) { sk.style.display = scannedSkipped ? "block" : "none"; sk.textContent = scannedSkipped ? `${scannedSkipped} שורות בחשבונית לא נקראו במלואן (חסרה כמות או מחיר) ולכן לא מופיעות. יש לבדוק מול החשבונית ולהוסיף ידנית אם צריך.` : ""; } }
+        { const sk = overlay.querySelector("#scan-skipped"); if (sk) { sk.style.display = scannedSkipped ? "block" : "none"; sk.textContent = scannedSkipped ? `${scannedSkipped} שורות בחשבונית לא נקראו במלואן, חסרה כמות או מחיר, ולכן לא מופיעות. יש לבדוק מול החשבונית ולהוסיף ידנית אם צריך.` : ""; } }
         {
             const rt = overlay.querySelector("#scan-returns");
             rt.style.display = scannedReturns.length ? "block" : "none";
-            rt.innerHTML = scannedReturns.length ? `החזרות / זיכויים (לא משנים מחיר, נספרים בסכום):<br>${scannedReturns.map((r) => `${escapeHtml(r.name)}: ${cur()}${Number(r.amount).toFixed(2)}`).join("<br>")}` : "";
+            rt.innerHTML = scannedReturns.length ? `החזרות / זיכויים, לא משנים מחיר, נספרים בסכום:<br>${scannedReturns.map((r) => `${escapeHtml(r.name)}: ${cur()}${Number(r.amount).toFixed(2)}`).join("<br>")}` : "";
         }
         { const pg = overlay.querySelector("#scan-pages"); if (pg) { pg.style.display = scannedPageInfo ? "block" : "none"; pg.textContent = scannedPageInfo ? `נראה שזה עמוד ${scannedPageInfo.page} מתוך ${scannedPageInfo.pages}. ייתכן שחסרות שורות או סכומים.` : ""; } }
         const returnsSum = scannedReturns.reduce((n, r) => n + (Number(r.amount) || 0), 0);
@@ -387,7 +387,7 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
         }
 
         // סיכומי המע"מ כמו בחשבונית (רק מה שנקרא ממנה)
-        overlay.querySelector("#scan-vat").innerHTML = vatLines(scannedVat).map(([label, v]) => `<div class="card-row"><span>${escapeHtml(label)}</span><span>${cur()}${Number(v).toFixed(2)}</span></div>`).join("") + (depositTotal(scannedItems) ? `<div class="card-row"><span>מזה פיקדון (חלק מעלות הקנייה)</span><span>${cur()}${depositTotal(scannedItems).toFixed(2)}</span></div>` : "");
+        overlay.querySelector("#scan-vat").innerHTML = vatLines(scannedVat).map(([label, v]) => `<div class="card-row"><span>${escapeHtml(label)}</span><span>${cur()}${Number(v).toFixed(2)}</span></div>`).join("") + (depositTotal(scannedItems) ? `<div class="card-row"><span>מזה פיקדון, חלק מעלות הקנייה</span><span>${cur()}${depositTotal(scannedItems).toFixed(2)}</span></div>` : "");
 
         const updateTotal = () => {
             let t = returnsSum;
@@ -413,7 +413,7 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
                         renderResults();
                     };
                 } else {
-                    warn.textContent = `לתשומת לב: ${rec.label} בחשבונית ${money(rec.ref)} שונה מסה"כ השורות (הפרש ${money(Math.abs(rec.gap))}). יש לבדוק שורות חסרות, כמויות ומבצעים.`;
+                    warn.textContent = `לתשומת לב: ${rec.label} בחשבונית ${money(rec.ref)} שונה מסה"כ השורות, הפרש ${money(Math.abs(rec.gap))}. יש לבדוק שורות חסרות, כמויות ומבצעים.`;
                 }
                 warn.style.display = "block";
             } else {
@@ -469,9 +469,9 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
                         </div>
                     </div>
                     ${promo ? promoDetails(promo) : ""}
-                    ${it.discount_applied ? `<div class="hint">כולל מבצע: הנחה ${cur()}${it.discount_applied.toFixed(2)} שולבה במחיר (מחיר מחירון ${cur()}${Number(it.list_unit_price).toFixed(2)} ליחידה)</div>` : ""}
+                    ${it.discount_applied ? `<div class="hint">כולל מבצע: הנחה ${cur()}${it.discount_applied.toFixed(2)} שולבה במחיר, מחיר מחירון ${cur()}${Number(it.list_unit_price).toFixed(2)} ליחידה</div>` : ""}
                     ${flags.map((f) => `<div class="hint-warn">⚠ ${escapeHtml(f)}</div>`).join("")}
-                    ${nameEmpty ? '<div class="hint-warn">חסר שם מוצר - יש להזין שם, או ללחוץ "הסר שורה" אם זו לא שורת מוצר (למשל מבצע).</div>' : ""}
+                    ${nameEmpty ? '<div class="hint-warn">חסר שם מוצר - יש להזין שם, או ללחוץ "הסר שורה" אם זו לא שורת מוצר, למשל מבצע.</div>' : ""}
                     ${it.qty_fixed ? '<div class="hint-warn">הכמות תוקנה לפי סכום השורה. יש לבדוק מול החשבונית.</div>' : ""}
                     ${it.line_mismatch ? '<div class="hint-warn">הכמות, המחיר והסכום בשורה לא מתאימים. יש לבדוק מול החשבונית.</div>' : ""}
                     ${noPrice ? '<div class="hint-warn">אין מחיר בחשבונית. השורה תישמר ללא מחיר, ואפשר להשלים אותו אחר כך.</div>' : ""}
@@ -481,19 +481,19 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
                     ${it.auto_matched ? `<div class="hint">זוהה כ-"${escapeHtml(it.auto_matched)}" שבחומרי הגלם</div>` : ""}
                     ${askSupplier(it) ? `<div class="hint-warn">${it.known_suppliers.map((id) => escapeHtml(supplierName(id))).join(", ")} כבר מספק את המוצר הזה. זה ספק נוסף למוצר?</div>
                         <div class="btn-row" style="margin:4px 0;"><button type="button" class="btn ${it._sup === "add" ? "btn-primary" : "btn-secondary"} btn-small" data-sup="${idx}:add">כן, ספק נוסף</button><button type="button" class="btn ${it._sup === "add" ? "btn-secondary" : "btn-primary"} btn-small" data-sup="${idx}:replace">לא, במקום</button></div>
-                        ${it._sup === "add" ? `<div class="hint">מחיר חדש לפריט: ממוצע של ${cur()}${Number(it.matched_price || 0).toFixed(2)} (${escapeHtml(supplierName(it.known_suppliers[0]))}) ו-${cur()}${cmpPrice.toFixed(2)} (${escapeHtml(supplierName(askSupplier(it).current))}) = ${cur()}${((Number(it.matched_price || 0) + cmpPrice) / 2).toFixed(2)}</div>` : ""}` : ""}
+                        ${it._sup === "add" ? `<div class="hint">מחיר חדש לפריט: ממוצע של ${cur()}${Number(it.matched_price || 0).toFixed(2)} ${escapeHtml(supplierName(it.known_suppliers[0]))} ו-${cur()}${cmpPrice.toFixed(2)} ${escapeHtml(supplierName(askSupplier(it).current))} = ${cur()}${((Number(it.matched_price || 0) + cmpPrice) / 2).toFixed(2)}</div>` : ""}` : ""}
                     ${it._manual ? `<div class="hint">חובר ל-"${escapeHtml(it._manual)}" לפי בחירתך. השם יישמר לפעם הבאה. <button type="button" class="btn btn-secondary btn-small" data-unlink="${idx}">זה מוצר חדש</button></div>` : ""}
                     ${it.deposit_return ? '<div class="hint">החזרת פיקדון: הסכום יורד מהחשבונית, והכמות יורדת מהיתרה אצל הספק</div>' : it.promo ? '<div class="hint">מבצע / הנחה</div>' : it.fee ? '<div class="hint">חיוב נלווה: נשמר בחשבונית בלבד, לא בחומרי הגלם</div>' : it.deposit === "crate" ? '<div class="hint">פיקדון על אריזה שחוזרת לספק</div>' : it.deposit === "keg" ? '<div class="hint">פיקדון חבית</div>' : it.deposit === "bottle" ? '<div class="hint">פיקדון בקבוקים</div>' : ""}
-                    ${!it.matched_pantry_item_id && !it.deposit && !it.promo && !it.fee && it.suggestions && it.suggestions.length ? `<div class="hint">אולי זה אחד מחומרי הגלם האלה? לחיצה מחברת אליו:</div><div class="pk-chips" style="flex-wrap:wrap;">${it.suggestions.map((s, k) => `<button type="button" class="chip" data-sug="${idx}:${k}">${escapeHtml(s.name)}${s.unpriced ? " (ללא מחיר)" : ` (${cur()}${Number(s.price).toFixed(2)})`}</button>`).join("")}</div>` : ""}
+                    ${!it.matched_pantry_item_id && !it.deposit && !it.promo && !it.fee && it.suggestions && it.suggestions.length ? `<div class="hint">אולי זה אחד מחומרי הגלם האלה? לחיצה מחברת אליו:</div><div class="pk-chips" style="flex-wrap:wrap;">${it.suggestions.map((s, k) => `<button type="button" class="chip" data-sug="${idx}:${k}">${escapeHtml(s.name)}${s.unpriced ? ", ללא מחיר" : ` (${cur()}${Number(s.price).toFixed(2)})`}</button>`).join("")}</div>` : ""}
                     <div class="field"><label id="scan-qty-label-${idx}">כמות</label><input type="number" step="any" id="scan-qty-${idx}" value="${it.quantity}"></div>
                     <div class="field">
                         <label><span id="scan-price-label-${idx}">${it.promo ? "סכום ההנחה" : "מחיר ליחידה"}</span>${priceChanged ? "<span> - שונה מהמחיר הקיים!</span>" : ""}</label>
                         <input type="number" step="any" id="scan-price-${idx}" value="${it.unit_price ?? ""}" style="${priceChanged ? "border-color:var(--danger);color:var(--danger);font-weight:700;" : ""}">
-                        ${priceChanged ? `<div class="hint" style="color:var(--danger);">מחיר קודם: ${cur()}${it.matched_price.toFixed(2)} → מחיר חדש: ${cur()}${cmpPrice.toFixed(2)}${defFactor !== 1 ? " (לפי האריזה מהקנייה הקודמת)" : ""}</div>` : ""}
+                        ${priceChanged ? `<div class="hint" style="color:var(--danger);">מחיר קודם: ${cur()}${it.matched_price.toFixed(2)} → מחיר חדש: ${cur()}${cmpPrice.toFixed(2)}${defFactor !== 1 ? ", לפי האריזה מהקנייה הקודמת" : ""}</div>` : ""}
                     </div>
                     <div style="${it.deposit || it.promo || it.fee ? "display:none;" : ""}">
                     <div class="field">
-                        <label>קטגוריה${it.matched_pantry_item_id ? "" : it._catGuessed && it._cat === it.guess_category ? " (הוצעה אוטומטית, לבדיקה)" : " (חובה למוצר חדש)"}</label>
+                        <label>קטגוריה${it.matched_pantry_item_id ? "" : it._catGuessed && it._cat === it.guess_category ? ", הוצעה אוטומטית, לבדיקה" : ", חובה למוצר חדש"}</label>
                         <select id="scan-cat-${idx}" ${it.matched_pantry_item_id ? "disabled" : ""}>
                             ${it.matched_pantry_item_id ? `<option>${escapeHtml(it.matched_category)}</option>` :
                               '<option value="">בחר קטגוריה...</option>' + Object.keys(CATEGORY_GROUPS).map((c) => `<option value="${c}" ${it._cat === c ? "selected" : ""}>${c}</option>`).join("")}
@@ -508,7 +508,7 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
                             </select>
                         </div>
                         <div class="field" id="scan-unit-amount-wrap-${idx}" style="display:none;">
-                            <label>משקל/נפח ליחידה (גרם/מ"ל)</label>
+                            <label>משקל/נפח ליחידה, גרם/מ"ל</label>
                             <input type="number" step="any" id="scan-unit-amount-${idx}" value="${it._unitAmount ?? ""}">
                         </div>
                     </div>`}
@@ -547,8 +547,8 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
                 if (!it.promo && !it.deposit && !it.fee) {
                     const inCase = perCase > 0 && perCase !== 1;
                     const inPack = pack > 0 || (defFactor !== 1 && !inCase);
-                    const [q, p] = inCase ? ["כמות (ארגזים)", "מחיר לארגז"] : inPack ? ["כמות (אריזות)", "מחיר לאריזה"]
-                        : ut === "weight" ? ["כמות (קילו)", "מחיר לקילו"] : ut === "liter" ? ["כמות (ליטר)", "מחיר לליטר"] : ["כמות (יחידות)", "מחיר ליחידה"];
+                    const [q, p] = inCase ? ["כמות בארגזים", "מחיר לארגז"] : inPack ? ["כמות באריזות", "מחיר לאריזה"]
+                        : ut === "weight" ? ["כמות בקילו", "מחיר לקילו"] : ut === "liter" ? ["כמות בליטר", "מחיר לליטר"] : ["כמות ביחידות", "מחיר ליחידה"];
                     row.querySelector(`#scan-qty-label-${idx}`).textContent = q;
                     row.querySelector(`#scan-price-label-${idx}`).textContent = p;
                 }
@@ -624,7 +624,7 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
         // כותרת סיכום: כמה שורות תקינות (מוסתרות) וכמה דורשות תשומת לב
         const sum = overlay.querySelector("#scan-summary");
         sum.innerHTML = `${okCount ? `<div class="card-row"><span>✓ ${okCount} שורות זוהו ותקינות</span><button type="button" class="btn btn-secondary btn-small" id="btn-show-ok">הצג</button></div>` : ""}
-            ${attentionCount ? `<div class="hint-warn">⚠ ${attentionCount} שורות דורשות תשומת לב (מוצגות למטה)</div>` : '<div class="hint" style="color:#2e7d32;font-weight:700;">✓ הכול זוהה - אפשר לאשר ולשמור</div>'}`;
+            ${attentionCount ? `<div class="hint-warn">⚠ ${attentionCount} שורות דורשות תשומת לב, מוצגות למטה</div>` : '<div class="hint" style="color:#2e7d32;font-weight:700;">✓ הכול זוהה - אפשר לאשר ולשמור</div>'}`;
         const showOk = sum.querySelector("#btn-show-ok");
         if (showOk) showOk.onclick = () => {
             const hidden = box.querySelectorAll('[data-ok="1"]');
@@ -716,7 +716,7 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
             closeModal();
             const kept = result.kept_price || [];
             const keptNote = kept.length ? ` · חשבונית ישנה - יש חשבונית חדשה יותר, המחיר הנוכחי נשאר עבור: ${kept.join(", ")}` : "";
-            toast((supplierId ? "נשמר גם כחשבונית בדף הספקים" : "נשמר בחומרי הגלם בלבד (לא נבחר ספק)") + keptNote);
+            toast((supplierId ? "נשמר גם כחשבונית בדף הספקים" : "נשמר בחומרי הגלם בלבד, לא נבחר ספק") + keptNote);
             if (onDone) onDone();
             if (result.invoice_id) {
                 const changes = await priceChanges({ thresholdPct: 10, invoiceId: result.invoice_id });

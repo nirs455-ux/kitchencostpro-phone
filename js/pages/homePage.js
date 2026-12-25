@@ -102,7 +102,7 @@ export async function renderHomePage(container) {
     const attn = container.querySelector("#home-attn");
     const items = [];
     if (queue.length) items.push({ cls: "warn", icon: "⏳", text: `${queue.length} חשבוניות הממתינות לעיבוד`, btn: "עבד", fn: () => processQueue(queue, rerender) });
-    if (alerts.length) items.push({ cls: "danger", icon: "⚠", text: `${alerts.length} שינויי מחיר ב-30 הימים האחרונים`, btn: "הצג", fn: () => showPriceChangesDialog(alerts, "שינויי מחיר (30 יום אחרונים)") });
+    if (alerts.length) items.push({ cls: "danger", icon: "⚠", text: `${alerts.length} שינויי מחיר ב-30 הימים האחרונים`, btn: "הצג", fn: () => showPriceChangesDialog(alerts, "שינויי מחיר, 30 יום אחרונים") });
     if (hitDishes.length) items.push({ cls: "warn", icon: "🍽️", text: hitDishes.length === 1 ? "עליית מחיר מנה אחת" : `עליית מחיר ב-${hitDishes.length} מנות`, btn: "הצג", fn: () => showAffectedDishesDialog(hitDishes) });
     if (underpriced.length) items.push({ cls: "warn", icon: "🍽️", text: underpriced.length === 1 ? `המחיר של "${underpriced[0].dish.name}" נמוך מהמומלץ` : `${underpriced.length} מנות שהמחיר שלהן נמוך מהמומלץ`, btn: "הצג", fn: () => showUnderpricedDialog(underpriced, rerender) });
     const cloudNow = getCloudStatus();
@@ -112,13 +112,13 @@ export async function renderHomePage(container) {
     const sts = await computeStatus();
     if (stale()) return;
     if (sts.agent === "bad") items.unshift({ cls: "danger", icon: "🤖", text: "עוזר ה-AI אינו מחובר, ולכן לא ניתן לסרוק חשבוניות ומתכונים מתמונה", btn: "חבר", fn: () => openWizardAt(1) });
-    if (addonOn("cloud") && sts.cloud === "bad" && !items.some((i) => i.icon === "💾")) items.push({ cls: "warn", icon: "☁️", text: sts.cloudAvailable ? "אין גיבוי בענן. הנתונים שמורים רק בטלפון זה" : "אין גיבוי בענן (החיבור עדיין לא הוגדר) - יש לייצא גיבוי ידני", btn: sts.cloudAvailable ? "חבר" : "ייצא", fn: sts.cloudAvailable ? () => openWizardAt(2) : async () => { await downloadExport(); rerender(); } });
+    if (addonOn("cloud") && sts.cloud === "bad" && !items.some((i) => i.icon === "💾")) items.push({ cls: "warn", icon: "☁️", text: sts.cloudAvailable ? "אין גיבוי בענן. הנתונים שמורים רק בטלפון זה" : "אין גיבוי בענן, החיבור עדיין לא הוגדר - יש לייצא גיבוי ידני", btn: sts.cloudAvailable ? "חבר" : "ייצא", fn: sts.cloudAvailable ? () => openWizardAt(2) : async () => { await downloadExport(); rerender(); } });
     const cst = getCloudStatus();
     if (addonOn("cloud") && cst.enabled && (cst.state === "conflict" || cst.state === "needs-auth" || cst.state === "error")) {
         const text = cst.state === "conflict" ? "בענן קיימת גרסה ממכשיר אחר" : cst.state === "needs-auth" ? "הגיבוי לענן ממתין לאישורך" : "הגיבוי לענן נכשל";
         items.unshift({ cls: "warn", icon: "☁️", text, btn: "טפל", fn: async () => { await resolveCloudIssue(); rerender(); } });
     }
-    if (!pantry.length && !invoices.length) items.push({ cls: "ok", icon: "🧪", text: "לנסות עם נתוני דוגמה? (חומרי גלם, מתכונים, מנות ומוצר יצרן)", btn: "טען", fn: async () => { await loadDemoData(); toast("נתוני הדוגמה נטענו"); rerender(); } });
+    if (!pantry.length && !invoices.length) items.push({ cls: "ok", icon: "🧪", text: "לנסות עם נתוני דוגמה? חומרי גלם, מתכונים, מנות ומוצר יצרן", btn: "טען", fn: async () => { await loadDemoData(); toast("נתוני הדוגמה נטענו"); rerender(); } });
     let orderItems = [];
     try { orderItems = await orderAttnItems(rerender); } catch (e) { /* תזכורות הזמנה הן עזר */ }
     if (!todayOn) items.unshift(...orderItems); // עם סרוויסים, ההזמנות מוצגות בכרטיס היום

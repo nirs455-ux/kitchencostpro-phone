@@ -4,7 +4,7 @@ import { getCloseMatches } from "./fuzzyMatch.js";
 import { smartMatch, quantityInName, cleanName, sizeInName, formWordConflict, coreTokens, tokenMatch } from "./nameMatch.js";
 import { unitWeightG, juiceInfo, juiceFruitName, gramsFromJuiceMl } from "./produceKb.js";
 import { RECIPE_CATEGORIES } from "./constants.js";
-import { isEggProduct, eggSizeOf, partGrams } from "./eggs.js";
+import { isEggProduct, eggSizeOf, partGrams, guessEggSize } from "./eggs.js";
 
 // נוזלים: 1 מ"ל = 1 גרם (כמו בממשק המתכונים הקיים)
 // pinch = קורט / קמצוץ: הערכה של חצי גרם, כדי לא לעצור את הזרימה
@@ -102,6 +102,9 @@ export function buildRecipeDraft(parsed, pantryItems, categories = RECIPE_CATEGO
             const sm = smartMatch(ingName, pantryItems);
             if (sm) { match = sm.item; fuzzy = !sm.exact; }
         }
+        // "ביצים L" מול ביצה שמוגדרת L: זיהוי מלא, לא משוער
+        const eggOnly = (n) => coreTokens(n).filter((t) => !/^(s|m|l|xl)$/.test(t)).every((t) => /^ביצ(ה|ים)$/.test(t));
+        if (fuzzy && match && isEggProduct(match) && /(^|[^A-Za-z])(XL|L|M|S)(?![A-Za-z])/i.test(ingName) && eggOnly(ingName) && eggOnly(match.name) && guessEggSize(ingName) === eggSizeOf(match)) fuzzy = false;
         // "מיץ לימון 300 מ"ל" ובחומרי הגלם יש לימון: מחשבים כמה לימונים צריך (לפי ממוצע)
         let est = null;
         if (!match) {

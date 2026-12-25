@@ -88,6 +88,7 @@ export function recipeEggSummary(items, rows) {
     }
     const out = [];
     for (const [id, g] of groups) {
+        if (!g.white && !g.yolk) continue; // ביצה שלמה היא שלמה: אין מה לחשב
         const row = byId.get(id);
         const r = eggBreakdown({ size: g.size, wholeG: g.whole, whiteG: g.white, yolkG: g.yolk, eggPrice: row.price });
         if (r) out.push({ name: row.name, ...r });
@@ -97,8 +98,8 @@ export function recipeEggSummary(items, rows) {
 
 export function eggSummaryText(e) {
     const left = [];
-    if (e.leftWhiteCount > 0) left.push(`${e.leftWhiteCount} חלבונים (${e.leftWhiteG} גרם)`);
-    if (e.leftYolkCount > 0) left.push(`${e.leftYolkCount} חלמונים (${e.leftYolkG} גרם)`);
+    if (e.leftWhiteCount > 0) left.push(`${e.leftWhiteCount} חלבונים, ${e.leftWhiteG} גרם`);
+    if (e.leftYolkCount > 0) left.push(`${e.leftYolkCount} חלמונים, ${e.leftYolkG} גרם`);
     return `🥚 ${e.name}: לשבור ${e.eggs} ביצים` + (left.length ? ` · נשארים ${left.join(" ו-")}` : "");
 }
 

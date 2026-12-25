@@ -71,7 +71,7 @@ export async function saveInventoryCounts(countDate, counts, atStart = false) {
         if (Number.isNaN(pantryItemId) || Number.isNaN(countedQuantity)) throw new Error("נתוני ספירה לא תקינים");
         if (countedQuantity < 0) throw new Error("כמות שנספרה לא יכולה להיות שלילית");
         const item = await dbGet("pantryItems", pantryItemId);
-        if (!item) throw new Error(`מוצר לא נמצא (מזהה ${pantryItemId})`);
+        if (!item) throw new Error(`מוצר לא נמצא, מזהה ${pantryItemId}`);
         rows.push({ pantry_item_id: pantryItemId, count_date: countDate, counted_quantity: countedQuantity, ...(atStart ? { at_start: true } : {}) });
     }
     await dbAtomic(["inventoryCounts"], (t) => { for (const r of rows) t.objectStore("inventoryCounts").put(r); });

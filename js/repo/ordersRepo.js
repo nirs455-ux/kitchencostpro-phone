@@ -152,7 +152,7 @@ export async function suggestOrderLines(supplierId) {
         g.sum += Number(it.quantity) || 0;
         g.buys.push({ inv: inv.id, date: inv.invoice_date || "", q: Number(it.quantity) || 0 });
         const bu = p ? BASE_UNIT[p.unit_type] || "" : "";
-        g.unit = factor ? (bu ? `ארגז/אריזה (${fmt(factor)} ${bu})` : "ארגז/אריזה") : bu;
+        g.unit = factor ? (bu ? `ארגז/אריזה, ${fmt(factor)} ${bu}` : "ארגז/אריזה") : bu;
         groups.set(key, g);
     }
     return [...groups.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "he")).map((g) => ({

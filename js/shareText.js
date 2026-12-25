@@ -67,7 +67,7 @@ export function recipeShareTextTranslated({ name, category, lines = [], finalWei
 
 // כל המתכונים של קטגוריה בהודעה אחת
 export function categoryShareText(category, recipes) {
-    const head = `*${category}* (${recipes.length} מתכונים)`;
+    const head = `*${category}*, ${recipes.length} מתכונים`;
     return [head, ...recipes.map((r) => "\n──────────\n" + recipeShareText({ ...r, category: "" }))].join("\n");
 }
 

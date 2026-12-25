@@ -21,7 +21,7 @@ export async function addSalesReport(date, lines) {
     const rows = [];
     for (const [i, l] of lines.entries()) {
         const where = `שורה ${i + 1}`;
-        if (l.source_type !== "dish" && l.source_type !== "recipe") throw new Error(`${where}: סוג פריט לא תקין (מנה/מתכון)`);
+        if (l.source_type !== "dish" && l.source_type !== "recipe") throw new Error(`${where}: סוג פריט לא תקין, מנה/מתכון`);
         const id = parseInt(l.source_id, 10);
         const qty = parseFloat(String(l.quantity).replace(",", "."));
         if (Number.isNaN(id) || Number.isNaN(qty)) throw new Error(`${where}: כמות/פריט לא תקינים`);

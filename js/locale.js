@@ -5,11 +5,11 @@ import { setCurrencySymbol } from "./ui.js";
 import { setQtyMode } from "./qty.js";
 
 export const CURRENCIES = {
-    ILS: { symbol: "₪", label: "שקל (₪)" },
-    USD: { symbol: "$", label: "דולר ($)" },
-    EUR: { symbol: "€", label: "יורו (€)" },
-    CHF: { symbol: "CHF", label: "פרנק שווייצרי (CHF)" },
-    GBP: { symbol: "£", label: "לירה שטרלינג (£)" },
+    ILS: { symbol: "₪", label: "שקל ₪" },
+    USD: { symbol: "$", label: "דולר $" },
+    EUR: { symbol: "€", label: "יורו €" },
+    CHF: { symbol: "CHF", label: "פרנק שווייצרי CHF" },
+    GBP: { symbol: "£", label: "לירה שטרלינג £" },
 };
 
 // allergens: il = רשימת ישראל (13), us = ארה"ב, eu = אירופה/שוויץ/בריטניה (14). ההגדרה נשמרת עכשיו, והחבילות האזוריות יתווספו בהמשך.

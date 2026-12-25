@@ -289,7 +289,7 @@ export function parseSalesCsv(text, dishes) {
         if (!(qty > 0)) { bad.push(`שורה ${idx + 1}: כמות לא תקינה`); return; }
         const type = cols[3] ? TYPE_ALIASES[normName(cols[3])] || TYPE_ALIASES[cols[3].trim()] : "sold";
         if (!type) { bad.push(`שורה ${idx + 1}: סוג לא מוכר "${cols[3]}"`); return; }
-        if (!dish) { unmatched.push(cols[1] || "(ריק)"); return; }
+        if (!dish) { unmatched.push(cols[1] || "ריק"); return; }
         lines.push({ report_date: date, source_type: "dish", source_id: dish.id, source_name: dish.name, quantity: qty, line_type: type });
     });
     return { lines, unmatched: [...new Set(unmatched)], bad };

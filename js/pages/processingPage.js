@@ -188,7 +188,7 @@ function openYieldModal(it, container) {
             <div class="field"><label>משקל לפני בגרם</label><input type="number" step="any" id="f-wb" value="${it.weight_before ?? ""}"></div>
             <div class="field"><label>משקל אחרי בגרם</label><input type="number" step="any" id="f-wa" value="${it.weight_after ?? ""}"></div>
         </div>
-        <div class="field"><label>או: ניצולת ידנית (%) ${info("אם ממלאים משקל לפני ואחרי, הניצולת מחושבת אוטומטית מהם ומתעלמת מהשדה הידני.")}</label><input type="number" step="any" id="f-yield" value="${it.yield_pct}"></div>
+        <div class="field"><label>או: ניצולת ידנית % ${info("אם ממלאים משקל לפני ואחרי, הניצולת מחושבת אוטומטית מהם ומתעלמת מהשדה הידני.")}</label><input type="number" step="any" id="f-yield" value="${it.yield_pct}"></div>
         <div class="checkbox-field field" style="margin-top:10px;">
             <input type="checkbox" id="f-frozen" ${it.is_frozen ? "checked" : ""}>
             <label for="f-frozen">❄ מוצר קפוא</label>
@@ -231,7 +231,7 @@ function openBreakdownModal(parent, container) {
             <div class="field"><label>משקל לפני בגרם</label><input type="number" step="any" id="f-wb"></div>
             <div class="field"><label>משקל אחרי בגרם</label><input type="number" step="any" id="f-wa"></div>
         </div>
-        <div class="field"><label>או: ניצולת ידנית (%)</label><input type="number" step="any" id="f-yield" value="100"></div>
+        <div class="field"><label>או: ניצולת ידנית %</label><input type="number" step="any" id="f-yield" value="100"></div>
         <div class="checkbox-field field">
             <input type="checkbox" id="f-frozen">
             <label for="f-frozen">❄ מוצר קפוא</label>

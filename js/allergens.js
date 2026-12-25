@@ -2,7 +2,7 @@
 // ההצעה היא עזר בלבד - המשתמש בודק ומאשר. אלרגן שלא סומן = לא ידוע/לא הוגדר, לא "בטוח".
 
 export const ALLERGENS = [
-    { key: "gluten", label: "גלוטן (דגנים)" },
+    { key: "gluten", label: "גלוטן" },
     { key: "milk", label: "חלב" },
     { key: "eggs", label: "ביצים" },
     { key: "peanuts", label: "בוטנים" },

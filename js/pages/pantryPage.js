@@ -37,7 +37,7 @@ const STAFF_TABS = ["inventory", "waste"]; // מצב עובד: ספירת מלא
 let currentTab = "products";
 export function setPantryTab(t) { collapseAll(); collapsePantryList(); currentTab = TABS.some((x) => x[0] === t) ? t : "products"; }
 
-const UNIT_FORM_LABELS = { weight: 'לפי משקל (מחיר לק"ג)', liter: "לפי נפח (מחיר לליטר)", unit: "לפי יחידה" };
+const UNIT_FORM_LABELS = { weight: 'לפי משקל, מחיר לק"ג', liter: "לפי נפח, מחיר לליטר", unit: "לפי יחידה" };
 
 export async function renderPantryPage(container) {
     if (isStaffMode() && !STAFF_TABS.includes(currentTab)) currentTab = "inventory";
@@ -290,11 +290,11 @@ async function openProductSheet(it, children, container, root) {
     const overlay = openModal(`
         <div class="sh-head"><span class="px-ic" style="background:${tint};">${ic}</span><div><div class="sh-name">${escapeHtml(it.name)}</div><div class="muted">${escapeHtml(it.category)}${subOf(it) ? " / " + escapeHtml(subOf(it)) : ""}${it.is_frozen ? " · ❄ קפוא" : ""}</div></div></div>
         ${row("מחיר קנייה", `${cur()}${Number(it.price).toFixed(2)} / ${unitWord(it)}`)}
-        ${Math.abs(eff - Number(it.price)) > 0.004 ? row("מחיר אמיתי (אחרי ניצולת)", `${cur()}${eff.toFixed(2)} (${Number(it.yield_pct).toFixed(0)}%${it.yield_est ? " מוערכת" : ""})`) : ""}
-        ${it.unit_type === "unit" ? row("משקל ליחידה", it.unit_amount ? `${gramsToKgText(it.unit_amount)} ${isGramMode() ? "גרם" : 'ק"ג'}` : '<span class="muted">לא הוגדר (בסדר, אפשר לעבוד ביחידות)</span>') : ""}
+        ${Math.abs(eff - Number(it.price)) > 0.004 ? row("מחיר אמיתי, אחרי ניצולת", `${cur()}${eff.toFixed(2)} (${Number(it.yield_pct).toFixed(0)}%${it.yield_est ? " מוערכת" : ""})`) : ""}
+        ${it.unit_type === "unit" ? row("משקל ליחידה", it.unit_amount ? `${gramsToKgText(it.unit_amount)} ${isGramMode() ? "גרם" : 'ק"ג'}` : '<span class="muted">לא הוגדר, בסדר, אפשר לעבוד ביחידות</span>') : ""}
         ${it.unit_type !== "unit" && it.piece_g ? row("משקל ליחידה", `${it.piece_g} גרם`) : ""}
         ${stock ? row("מלאי תיאורטי", `${+Number(stock.theoretical_quantity).toFixed(3)} ${unitWord(it)}`) : ""}
-        ${labelInfo && labelInfo.ingredients ? row("רכיבים (מהתווית)", escapeHtml(labelInfo.ingredients.length > 160 ? labelInfo.ingredients.slice(0, 160) + "…" : labelInfo.ingredients)) : ""}
+        ${labelInfo && labelInfo.ingredients ? row("רכיבים, מהתווית", escapeHtml(labelInfo.ingredients.length > 160 ? labelInfo.ingredients.slice(0, 160) + "…" : labelInfo.ingredients)) : ""}
         ${labelInfo && labelInfo.may_contain && labelInfo.may_contain.length ? row("עלול להכיל עקבות", escapeHtml(allergenLabels(labelInfo.may_contain).join(", "))) : ""}
         <div class="sh-actions" style="flex-wrap:wrap;">
             <button type="button" class="btn btn-secondary" id="sh-hist">📈 היסטוריית מחירים</button>
@@ -345,7 +345,7 @@ function openPantryModal(existing, container) {
         </div>
         <div class="form-row">
             <div class="field">
-                <label>איך המוצר נקנה ומתומחר? ${info('משקל: קמח, סוכר, ירקות, בשר (מחיר לק"ג). נפח: שמן, חלב, מיצים (מחיר לליטר). יחידה: מה שנספר בחתיכות, כמו ביצה, קופסה או בקבוק שרוצים לספור. במתכון תמיד כותבים ק"ג או ליטר והמערכת מחשבת עלות. אם האריזה היא לא קילו או ליטר (למשל בקבוק 370 מ"ל), אפשר להוסיף את גודל האריזה בשדה שמתחת.')}</label>
+                <label>איך המוצר נקנה ומתומחר? ${info('משקל: קמח, סוכר, ירקות, בשר, מחיר לק"ג. נפח: שמן, חלב, מיצים, מחיר לליטר. יחידה: מה שנספר בחתיכות, כמו ביצה, קופסה או בקבוק שרוצים לספור. במתכון תמיד כותבים ק"ג או ליטר והמערכת מחשבת עלות. אם האריזה היא לא קילו או ליטר, למשל בקבוק 370 מ"ל, אפשר להוסיף את גודל האריזה בשדה שמתחת.')}</label>
                 <select id="f-unit-type">
                     ${UNIT_TYPES.map((u) => `<option value="${u}" ${existing && existing.unit_type === u ? "selected" : ""}>${UNIT_FORM_LABELS[u]}</option>`).join("")}
                 </select>
@@ -360,21 +360,21 @@ function openPantryModal(existing, container) {
                 <input type="text" inputmode="decimal" id="f-piece" value="${existing && existing.piece_g ? existing.piece_g : ""}" placeholder="למשל 0.3">
             </div>
             <div class="field" id="f-unit-amount-wrap">
-                <label>${isGramMode() ? "משקל ליחידה (גרם, לא חובה)" : 'משקל ליחידה (ק"ג, לא חובה)'} ${info(isGramMode() ? 'כמה שוקלת יחידה אחת, בגרמים: ביצה 61, לימון 100. אפשר להשאיר ריק, למשל בלחמניה. במתכון כותבים כמה יחידות, והעלות מחושבת ממחיר היחידה. משקל נחוץ רק אם רוצים משקל ותזונה לרכיב הזה.' : 'כמה שוקלת יחידה אחת, בק"ג עם נקודה עשרונית: ביצה 0.061, לימון 0.100. אפשר להשאיר ריק, למשל בלחמניה. במתכון כותבים כמה יחידות, והעלות מחושבת ממחיר היחידה. משקל נחוץ רק אם רוצים משקל ותזונה לרכיב הזה.')}</label>
+                <label>${isGramMode() ? "משקל ליחידה, גרם, לא חובה" : 'משקל ליחידה, ק"ג, לא חובה'} ${info(isGramMode() ? 'כמה שוקלת יחידה אחת, בגרמים: ביצה 61, לימון 100. אפשר להשאיר ריק, למשל בלחמניה. במתכון כותבים כמה יחידות, והעלות מחושבת ממחיר היחידה. משקל נחוץ רק אם רוצים משקל ותזונה לרכיב הזה.' : 'כמה שוקלת יחידה אחת, בק"ג עם נקודה עשרונית: ביצה 0.061, לימון 0.100. אפשר להשאיר ריק, למשל בלחמניה. במתכון כותבים כמה יחידות, והעלות מחושבת ממחיר היחידה. משקל נחוץ רק אם רוצים משקל ותזונה לרכיב הזה.')}</label>
                 <input type="text" inputmode="decimal" id="f-unit-amount" value="${existing && existing.unit_amount != null ? gramsToKgText(existing.unit_amount) : ""}">
                 <div class="hint" id="f-unit-echo"></div>
             </div>
         </div>
         <div class="field" id="f-pack-wrap" style="display:none;">
-            <label>כמה יחידות באריזה / מגש ${info("אם קונים באריזה (מגש ביצים של 30, חבילה של 10), יש להזין כאן את הכמות ובשדה המחיר את מחיר האריזה. המערכת תחשב מחיר ליחידה אחת. אם קונים ביחידה בודדת, השאר ריק או 1.")}</label>
+            <label>כמה יחידות באריזה / מגש ${info("אם קונים באריזה, מגש ביצים של 30, חבילה של 10, יש להזין כאן את הכמות ובשדה המחיר את מחיר האריזה. המערכת תחשב מחיר ליחידה אחת. אם קונים ביחידה בודדת, השאר ריק או 1.")}</label>
             <input type="text" inputmode="numeric" id="f-pack" value="">
         </div>
         <div class="field" id="f-bulk-wrap" style="display:none;">
-            <label>גודל האריזה ${info('אם האריזה היא לא קילו או ליטר: בקבוק שמן 370 מ"ל, שקית קמח 800 גרם, ארגז 10 ק"ג. כותבים את הגודל ובשדה המחיר את מחיר האריזה, והמערכת מחשבת לבד מחיר לק"ג או לליטר. במידה והמחיר הוא לק"ג או לליטר, יש להשאיר ריק. כשמוגדר גודל אריזה, בספירת מלאי סופרים אריזות (בקבוקים, שקיות) והמערכת ממירה לבד לליטר או ק"ג.')}</label>
+            <label>גודל האריזה ${info('אם האריזה היא לא קילו או ליטר: בקבוק שמן 370 מ"ל, שקית קמח 800 גרם, ארגז 10 ק"ג. כותבים את הגודל ובשדה המחיר את מחיר האריזה, והמערכת מחשבת לבד מחיר לק"ג או לליטר. במידה והמחיר הוא לק"ג או לליטר, יש להשאיר ריק. כשמוגדר גודל אריזה, בספירת מלאי סופרים אריזות, בקבוקים, שקיות, והמערכת ממירה לבד לליטר או ק"ג.')}</label>
             <div class="cv-row"><input type="text" inputmode="decimal" id="f-buy-qty" value=""><select id="f-buy-unit"></select></div>
             <input type="hidden" id="f-bulk" value="">
         </div>
-        <div class="field"><label id="f-price-label">מחיר קנייה (${curLabel()})</label><input type="number" step="any" id="f-price" value="${existing && !existing.free ? existing.price : ""}"><div class="hint" id="f-price-echo"></div><div id="f-suppliers"></div><label class="checkbox-field" style="margin-top:8px;"><input type="checkbox" id="f-free"${existing && existing.free ? " checked" : ""}><span>ללא עלות</span></label></div>
+        <div class="field"><label id="f-price-label">מחיר קנייה ${curLabel()}</label><input type="number" step="any" id="f-price" value="${existing && !existing.free ? existing.price : ""}"><div class="hint" id="f-price-echo"></div><div id="f-suppliers"></div><label class="checkbox-field" style="margin-top:8px;"><input type="checkbox" id="f-free"${existing && existing.free ? " checked" : ""}><span>ללא עלות</span></label></div>
         <div class="error-msg"></div>
         <div class="modal-actions">
             <button class="btn btn-secondary" id="btn-cancel">ביטול</button>
@@ -445,7 +445,7 @@ function openPantryModal(existing, container) {
         const pack = ut === "unit" ? packCount() : 1;
         const bulk = ut !== "unit" && !existing ? bulkKg() : 0;
         const unitName = ut === "unit" ? "ליחידה אחת" : ut === "liter" ? "לליטר" : 'לק"ג';
-        priceLabel.textContent = ut === "unit" ? (pack > 1 ? `מחיר לאריזה של ${pack} (${curLabel()})` : `מחיר ליחידה אחת (${curLabel()})`) : bulk > 0 ? `מחיר האריזה (${curLabel()})` : `מחיר ${unitName} (${curLabel()})`;
+        priceLabel.textContent = ut === "unit" ? (pack > 1 ? `מחיר לאריזה של ${pack} ${curLabel()}` : `מחיר ליחידה אחת ${curLabel()}`) : bulk > 0 ? `מחיר האריזה ${curLabel()}` : `מחיר ${unitName} ${curLabel()}`;
         const price = parseFloat(priceInput.value);
         priceEcho.textContent = ut === "unit" && pack > 1 && price > 0 ? `= ${(price / pack).toFixed(2)} ${curLabel()} ליחידה אחת` : bulk > 0 && price > 0 ? `= ${(price / bulk).toFixed(2)} ${curLabel()} ${unitName}` : "";
         const w = unitAmountInput.value;

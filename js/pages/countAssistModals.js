@@ -14,7 +14,7 @@ export function openCountSheet(rows, date) {
     const cats = [...new Set(rows.map((r) => r.cat))];
     const ov = openModal(`
         <h2>🖨️ דף ספירה להדפסה</h2>
-        <div class="muted" style="margin-bottom:8px;">דף עם כל המוצרים לפי הסדר, ועמודה ריקה לכתיבת הכמות. מדפיסים, סופרים בעט, ואז מצלמים את הדף ("📷 צילום דף"). בחר אילו קבוצות להדפיס:</div>
+        <div class="muted" style="margin-bottom:8px;">דף עם כל המוצרים לפי הסדר, ועמודה ריקה לכתיבת הכמות. מדפיסים, סופרים בעט, ואז מצלמים את הדף, "📷 צילום דף". בחר אילו קבוצות להדפיס:</div>
         <div class="chips" id="cs-cats">${cats.map((c) => `<span class="chip active" data-c="${escapeHtml(c)}">${escapeHtml(c)}</span>`).join("")}</div>
         <div class="error-msg"></div>
         <div class="modal-actions"><button type="button" class="btn btn-secondary" id="cs-cancel">סגור</button><button type="button" class="btn btn-secondary" id="cs-wa">💬 שלח בוואטסאפ</button><button type="button" class="btn btn-primary" id="cs-print">🖨️ הדפס / שמור PDF</button></div>`);
@@ -45,7 +45,7 @@ export function openCountPhoto(rows, apply) {
     const unmatched = [];
     const pickPage = () => openImagePicker({
         title: "צילום דף ספירה",
-        hint: "יש לצלם את הדף ישר מלמעלה, באור טוב, כך שכל העמודות נראות (אפשר דף אחד בכל צילום). הכתב צריך להיות ברור. מה שנקרא יוצג לבדיקה ולאישור לפני שהוא עובר לספירה.",
+        hint: "יש לצלם את הדף ישר מלמעלה, באור טוב, כך שכל העמודות נראות, אפשר דף אחד בכל צילום. הכתב צריך להיות ברור. מה שנקרא יוצג לבדיקה ולאישור לפני שהוא עובר לספירה.",
         onFile: scan,
     });
     async function scan(file) {
@@ -68,7 +68,7 @@ export function openCountPhoto(rows, apply) {
         const list = [...pending.values()].sort((a, b) => a.row.n - b.row.n);
         const ov = openModal(`
             <h2>📷 מה נקרא מהדף</h2>
-            <div class="muted" style="margin-bottom:8px;">${list.length ? `נקראו ${list.length} מוצרים. יש לתקן מה שלא נכון (⚠️ = כדאי לבדוק).` : "לא נקרא אף מוצר. יש לנסות לצלם שוב קרוב וברור יותר."}</div>
+            <div class="muted" style="margin-bottom:8px;">${list.length ? `נקראו ${list.length} מוצרים. יש לתקן מה שלא נכון, ⚠️ = כדאי לבדוק.` : "לא נקרא אף מוצר. יש לנסות לצלם שוב קרוב וברור יותר."}</div>
             <div id="cp-list">${list.map((m) => {
                 const warn = m.uncertain || suspicious(m.qty, m.row.expected);
                 return `<div class="inv-item"><div class="inv-info"><div class="px-name">${warn ? "⚠️ " : ""}${escapeHtml(m.row.name)}</div><div class="px-meta">צפוי: ${m.row.expected == null ? "-" : fmt(m.row.expected)} ${escapeHtml(m.row.unit)}</div></div><input type="text" inputmode="decimal" class="count-input" data-id="${m.row.id}" value="${fmt(m.qty)}"></div>`;

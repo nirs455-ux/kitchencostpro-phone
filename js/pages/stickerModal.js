@@ -17,15 +17,15 @@ export async function openStickerModal({ recipeId, name, allergens }) {
     const ov = openModal(`
         <h2>🏷 מדבקה: ${escapeHtml(name)}</h2>
         <div class="field"><label>גודל מדבקה</label><select id="st-size">${Object.entries(LABEL_SIZES).map(([k]) => `<option value="${k}" ${k === size ? "selected" : ""}>${k.replace("x", "×")} מ"מ</option>`).join("")}</select></div>
-        <div class="field"><label>כיוון</label><select id="st-orient"><option value="land" ${!portrait ? "selected" : ""}>לרוחב</option><option value="port" ${portrait ? "selected" : ""}>לאורך (הצלעות מוחלפות)</option></select></div>
+        <div class="field"><label>כיוון</label><select id="st-orient"><option value="land" ${!portrait ? "selected" : ""}>לרוחב</option><option value="port" ${portrait ? "selected" : ""}>לאורך, הצלעות מוחלפות</option></select></div>
         <div class="hint" id="st-dim"></div>
         <div class="checkbox-field"><input type="checkbox" id="st-rot" ${rotate ? "checked" : ""}><label for="st-rot">סובב את התמונה 90°</label></div>
         <div class="field"><label>תאריך ייצור</label><input type="date" id="st-date" value="${toInput(new Date())}"></div>
-        <div class="field"><label>חיי מדף בימים (ריק = בלי תאריך תוקף)</label><input type="text" inputmode="numeric" id="st-shelf" value="${escapeHtml(String(shelf))}"></div>
+        <div class="field"><label>חיי מדף בימים, ריק = בלי תאריך תוקף</label><input type="text" inputmode="numeric" id="st-shelf" value="${escapeHtml(String(shelf))}"></div>
         <div class="field"><label>כמות או משקל</label><input type="text" id="st-weight" placeholder='למשל: 1.2 ק"ג'></div>
-        <div class="field"><label>אלרגנים (אפשר לערוך)</label><input type="text" id="st-all" value="${escapeHtml(allergens || "")}"></div>
+        <div class="field"><label>אלרגנים, ניתן לערוך</label><input type="text" id="st-all" value="${escapeHtml(allergens || "")}"></div>
         <div style="text-align:center;margin:8px 0;"><img id="st-prev" alt="תצוגה מקדימה" style="max-width:100%;border:1px solid var(--border,#999);background:#fff;"></div>
-        <div class="hint">התמונה נשמרת או נשלחת, ומייבאים אותה באפליקציית המדפסת (הוספת תמונה) באותו גודל מדבקה.</div>
+        <div class="hint">התמונה נשמרת או נשלחת, ומייבאים אותה באפליקציית המדפסת, הוספת תמונה, באותו גודל מדבקה.</div>
         <div class="modal-actions" style="flex-wrap:wrap;">
             <button type="button" class="btn btn-secondary" id="st-close">סגור</button>
             <button type="button" class="btn btn-secondary" id="st-save">⬇ שמור תמונה</button>
@@ -75,10 +75,10 @@ export async function openNutritionStickerModal({ name, nutrients, per100, servi
     const ov = openModal(`
         <h2>🏷 מדבקת תזונה: ${escapeHtml(name)}</h2>
         <div class="field"><label>גודל מדבקה</label><select id="st-size">${Object.entries(LABEL_SIZES).map(([k]) => `<option value="${k}" ${k === size ? "selected" : ""}>${k.replace("x", "×")} מ"מ</option>`).join("")}</select></div>
-        <div class="field"><label>כיוון</label><select id="st-orient"><option value="land" ${!portrait ? "selected" : ""}>לרוחב</option><option value="port" ${portrait ? "selected" : ""}>לאורך (הצלעות מוחלפות)</option></select></div>
+        <div class="field"><label>כיוון</label><select id="st-orient"><option value="land" ${!portrait ? "selected" : ""}>לרוחב</option><option value="port" ${portrait ? "selected" : ""}>לאורך, הצלעות מוחלפות</option></select></div>
         <div class="hint" id="st-dim"></div>
         <div class="checkbox-field"><input type="checkbox" id="st-rot" ${rotate ? "checked" : ""}><label for="st-rot">סובב את התמונה 90°</label></div>
-        <div class="field"><label>גודל מנה בגרם (לא חובה, מוסיף עמודת מנה במדבקות הגדולות)</label><input type="text" inputmode="decimal" id="st-serv" value="${servingG > 0 ? servingG : ""}"></div>
+        <div class="field"><label>גודל מנה בגרם, לא חובה, מוסיף עמודת מנה במדבקות הגדולות</label><input type="text" inputmode="decimal" id="st-serv" value="${servingG > 0 ? servingG : ""}"></div>
         <div style="text-align:center;margin:8px 0;"><img id="st-prev" alt="תצוגה מקדימה" style="max-width:100%;border:1px solid var(--border,#999);background:#fff;"></div>
         <div class="hint">הערכים הם הערכה לפי חומרי הגלם. במדבקה הקטנה מופיעים רק אנרגיה, שומן, פחמימות וחלבון.</div>
         <div class="modal-actions" style="flex-wrap:wrap;">

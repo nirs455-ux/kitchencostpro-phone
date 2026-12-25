@@ -52,7 +52,7 @@ function checkUnitAmount(v) {
     const n = numIn(v);
     if (Number.isNaN(n)) throw new Error("יש להזין משקל/נפח ליחידה");
     if (n <= 0) throw new Error("משקל/נפח ליחידה חייב להיות גדול מ-0");
-    if (n > 1000000) throw new Error("משקל/נפח ליחידה גבוה מדי - בדוק את היחידות (ק\"ג, לא גרם)");
+    if (n > 1000000) throw new Error("משקל/נפח ליחידה גבוה מדי - בדוק את היחידות, ק\"ג, לא גרם");
     return n;
 }
 

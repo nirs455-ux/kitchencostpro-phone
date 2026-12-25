@@ -29,7 +29,7 @@ td.box{width:34mm}
 tr.cat td{background:#ddd;font-weight:700;height:7mm;border-top:2px solid #000}
 tr{page-break-inside:avoid}
 </style></head><body>
-<h1>${esc(title)}</h1><div class="sub">תאריך: ${esc(date) || "____________"} &nbsp; שם הסופר: ____________ &nbsp; כותבים את הכמות בעמודה "נספר" ביחידה שמודפסת (מספר עשרוני עם נקודה, למשל 4.5)</div>
+<h1>${esc(title)}</h1><div class="sub">תאריך: ${esc(date) || "____________"} &nbsp; שם הסופר: ____________ &nbsp; כותבים את הכמות בעמודה "נספר" ביחידה שמודפסת, מספר עשרוני עם נקודה, למשל 4.5</div>
 <table><thead><tr><th>#</th><th>מוצר</th><th>יחידה</th><th>צפוי</th><th>נספר</th></tr></thead><tbody>${body}</tbody></table>
 <script>window.onload=function(){setTimeout(function(){window.print()},300)}</script>
 </body></html>`;

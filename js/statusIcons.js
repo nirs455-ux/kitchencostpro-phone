@@ -37,8 +37,8 @@ export async function renderStatusIcons() {
     if (isStaffMode()) { el.innerHTML = ""; return; }
     const st = await computeStatus();
     el.innerHTML = `
-        <button type="button" class="st-icon st-${st.agent}" id="st-agent" aria-label="עוזר AI: ${LABEL[st.agent]}" title="עוזר AI (Gemini): ${LABEL[st.agent]}">🤖<i></i></button>
-        ${addonOn("cloud") ? `<button type="button" class="st-icon st-${st.cloud}" id="st-cloud" aria-label="ענן: ${LABEL[st.cloud]}" title="ענן (Drive): ${LABEL[st.cloud]}">☁️<i></i></button>` : ""}`;
+        <button type="button" class="st-icon st-${st.agent}" id="st-agent" aria-label="עוזר AI: ${LABEL[st.agent]}" title="עוזר AI: ${LABEL[st.agent]}">🤖<i></i></button>
+        ${addonOn("cloud") ? `<button type="button" class="st-icon st-${st.cloud}" id="st-cloud" aria-label="ענן: ${LABEL[st.cloud]}" title="ענן: ${LABEL[st.cloud]}">☁️<i></i></button>` : ""}`;
     el.querySelector("#st-agent").onclick = () => openAgentPopup(st);
     const cb = el.querySelector("#st-cloud");
     if (cb) cb.onclick = () => openCloudPopup(st);
@@ -56,7 +56,7 @@ async function openAgentPopup(st) {
             { label: "סגור", cls: "btn-primary", run: () => {} },
         ]);
     } else {
-        popup("🤖 אין עוזר AI מחובר", "בלי עוזר AI (מפתח Gemini) לא ניתן לסרוק חשבוניות ומתכונים מתמונה. אפשר להמשיך לעבוד ידנית, אבל הסריקה לא תעבוד.", [
+        popup("🤖 אין עוזר AI מחובר", "בלי עוזר AI לא ניתן לסרוק חשבוניות ומתכונים מתמונה. אפשר להמשיך לעבוד ידנית, אבל הסריקה לא תעבוד.", [
             { label: "חבר עוזר AI", cls: "btn-primary", run: () => openWizardAt(1) },
             { label: "אחר כך", run: () => {} },
         ]);

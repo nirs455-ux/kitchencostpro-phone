@@ -59,7 +59,7 @@ export async function unpackFromCloud(jsonText, getBlob) {
     if (!data || !data.stores || typeof data.stores !== "object") throw new Error("קובץ הגיבוי בענן לא תקין");
     const stores = {};
     for (const [name, rows] of Object.entries(data.stores)) {
-        if (!Array.isArray(rows)) throw new Error(`קובץ גיבוי פגום (${name})`);
+        if (!Array.isArray(rows)) throw new Error(`קובץ גיבוי פגום: ${name}`);
         const cfg = IMAGE_FIELDS[name];
         stores[name] = [];
         for (const r of rows) {

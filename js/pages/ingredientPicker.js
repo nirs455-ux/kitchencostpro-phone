@@ -96,7 +96,7 @@ export async function openIngredientPicker({ title = "בחר מרכיב", items,
         layer.innerHTML = `
             <div class="pk-top"><button type="button" class="pk-close" id="pk-back" aria-label="חזרה">→</button><div class="pk-title">${escapeHtml(parent.name)}</div></div>
             <div class="pk-sub">איזו צורה של המוצר?</div>
-            <div class="pk-list" id="pk-list">${opts.map((o) => `<div class="pk-row" data-key="${escapeHtml(o.key)}"><div class="pk-name">${escapeHtml(o === opts[0] ? `${parent.name} (כמו שקנית)` : o.name)}</div><div class="pk-hint">${escapeHtml(o.hint || "")}</div></div>`).join("")}</div>`;
+            <div class="pk-list" id="pk-list">${opts.map((o) => `<div class="pk-row" data-key="${escapeHtml(o.key)}"><div class="pk-name">${escapeHtml(o === opts[0] ? `${parent.name}, כמו שקנית` : o.name)}</div><div class="pk-hint">${escapeHtml(o.hint || "")}</div></div>`).join("")}</div>`;
         layer.querySelector("#pk-back").onclick = () => { st.open = null; draw(); };
         layer.querySelectorAll(".pk-row").forEach((r) => {
             r.onclick = async () => {

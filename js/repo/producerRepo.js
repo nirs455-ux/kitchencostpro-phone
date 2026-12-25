@@ -5,16 +5,16 @@ const BIZ_KEY = "producer_business";
 const PRODUCTS_KEY = "producer_products";
 
 export const NUTRITION_FIELDS = [
-    { key: "kcal", label: 'אנרגיה (קק"ל)' },
-    { key: "fat", label: "שומן (גרם)" },
-    { key: "sat", label: "מזה רווי (גרם)" },
-    { key: "carbs", label: "פחמימות (גרם)" },
-    { key: "sugars", label: "מזה סוכרים (גרם)" },
-    { key: "protein", label: "חלבון (גרם)" },
-    { key: "sodium", label: 'נתרן (מ"ג)' },
+    { key: "kcal", label: 'אנרגיה, קק"ל' },
+    { key: "fat", label: "שומן, גרם" },
+    { key: "sat", label: "מזה רווי, גרם" },
+    { key: "carbs", label: "פחמימות, גרם" },
+    { key: "sugars", label: "מזה סוכרים, גרם" },
+    { key: "protein", label: "חלבון, גרם" },
+    { key: "sodium", label: 'נתרן, מ"ג' },
 ];
 
-export const DEFAULT_STORAGE = "יש לאחסן בקירור (עד 4°C)";
+export const DEFAULT_STORAGE = "יש לאחסן בקירור, עד 4°C";
 
 export async function getBusiness() {
     const v = await getSetting(BIZ_KEY);

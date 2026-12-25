@@ -22,6 +22,12 @@ import { THAW_SCAN_PROMPT, parseThawAnswer } from "../thaw.js";
 import { nextSupplierPrice, knownSupplierIds } from "../supplierPrices.js";
 import { translateForeignNames } from "./nameTranslateRepo.js";
 
+// אות הגודל של ביצים ("ביצים L") נשארת בשם המוצר גם כשהעוזר קיצר אותו
+export function withEggSize(name, printed) {
+    const m = String(printed || "").match(/(?:^|[^A-Za-z])(XL|L|M|S)(?![A-Za-z])/);
+    return m && /ביצ/.test(name) && !/(^|[^A-Za-z])(XL|L|M|S)(?![A-Za-z])/.test(name) ? `${name} ${m[1]}` : name;
+}
+
 function fileToBase64(file) {
     return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -36,11 +42,11 @@ async function agentDown(response) {
     if (response.status !== 503) return false;
     try { const j = await response.clone().json(); return j && (j.error === "agent_unavailable" || j.error === "agent_off"); } catch (e) { return false; }
 }
-const AGENT_DOWN_MSG = "עוזר AI לא זמין כרגע (ייתכן שהקרדיטים נגמרו). זה לא קשור אליך: אפשר לשמור את התמונה לעיבוד מאוחר ולנסות שוב בהמשך.";
+const AGENT_DOWN_MSG = "עוזר AI לא זמין כרגע, ייתכן שהקרדיטים נגמרו. זה לא קשור אליך: אפשר לשמור את התמונה לעיבוד מאוחר ולנסות שוב בהמשך.";
 
 // שגיאת פענוח של תשובת Gemini -> הודעה ברורה (תשובה ריקה/חסומה או טקסט שאינו JSON)
 function unreadableMessage(e) {
-    if (e instanceof TypeError) return "עוזר AI לא החזיר תשובה (ייתכן שהתמונה לא ברורה או נחסמה). יש לנסות לצלם שוב.";
+    if (e instanceof TypeError) return "עוזר AI לא החזיר תשובה, ייתכן שהתמונה לא ברורה או נחסמה. יש לנסות לצלם שוב.";
     return "קריאת התוכן נכשלה. יש לנסות לצלם שוב, ישר ובאור טוב.";
 }
 
@@ -75,7 +81,7 @@ export async function scanInvoiceImage(apiKey, file, onRetry) {
         const code = response.status;
         if (await agentDown(response)) { const err = new Error(AGENT_DOWN_MSG); err.queueable = true; throw err; }
         if (code === 503 || code === 429 || code === 500 || code === 502 || code === 504) {
-            const err = new Error("שרת הקריאה של Google עמוס כרגע (זה זמני, לא קשור לאפליקציה). ניסינו כמה פעמים. אפשר לנסות שוב, או לשמור את התמונה לעיבוד מאוחר.");
+            const err = new Error("שרת הקריאה של Google עמוס כרגע, זה זמני, לא קשור לאפליקציה. ניסינו כמה פעמים. אפשר לנסות שוב, או לשמור את התמונה לעיבוד מאוחר.");
             err.queueable = true;
             throw err;
         }
@@ -83,7 +89,7 @@ export async function scanInvoiceImage(apiKey, file, onRetry) {
         if (code === 413) throw new Error("הקובץ גדול מדי לסריקה. יש לצלם שוב בגודל קטן יותר, או לשלוח רק חלק מהעמודים.");
         if (code === 400 || code === 403) throw new Error("מפתח ה-API לא תקין או חסרות הרשאות. יש לבדוק את המפתח בהגדרות.");
         const text = await response.text();
-        throw new Error(`שגיאה מהשרת (${code}): ${text.slice(0, 120)}`);
+        throw new Error(`שגיאה מהשרת ${code}: ${text.slice(0, 120)}`);
     }
     const result = await response.json();
     let parsed;
@@ -158,7 +164,7 @@ export async function scanInvoiceImage(apiKey, file, onRetry) {
         if (!match && it.foreign_name) ({ match, auto } = matchPantryName(it.foreign_name, pantryRows, aliases, it.pantry_match));
 
         enrichedItems.push({
-            name: fixed ? match.name : name, orig_name: it.foreign_name || name, translated_from: it.foreign_name || null, quantity, unit_price: unitPrice, qty_fixed: !!it.qty_fixed, line_mismatch: !!it.line_mismatch, printed_total: it.printed_total ?? null, deposit: detectDeposit(name),
+            name: fixed ? match.name : match ? name : withEggSize(name, it.foreign_name), orig_name: it.foreign_name || name, translated_from: it.foreign_name || null, quantity, unit_price: unitPrice, qty_fixed: !!it.qty_fixed, line_mismatch: !!it.line_mismatch, printed_total: it.printed_total ?? null, deposit: detectDeposit(name),
             guess_category: it.category_guess || null, guess_unit: it.unit_guess || null,
             default_factor: match ? lastFactor.get(match.id) || null : null,
             max_qty: match ? maxQty.get(match.id) || null : null,
@@ -355,7 +361,7 @@ export async function scanRecipeImage(apiKey, file) {
         if (response.status === 413) throw new Error("הקובץ גדול מדי לסריקה. יש לצלם שוב בגודל קטן יותר, או לשלוח רק חלק מהעמודים.");
         if (response.status === 402) throw new Error("הגעת למגבלה היומית של עוזר AI. אפשר להמשיך מחר.");
         const text = await response.text();
-        throw new Error(`שגיאה מה-API (${response.status}): ${text.slice(0, 300)}`);
+        throw new Error(`שגיאה מה-API ${response.status}: ${text.slice(0, 300)}`);
     }
     let parsed;
     try {
@@ -393,7 +399,7 @@ export async function scanLabelImage(apiKey, file) {
         if (response.status === 402) throw new Error("הגעת למגבלה היומית של עוזר AI. אפשר להמשיך מחר.");
         if (response.status === 503 || response.status === 429) throw new Error("שרת הקריאה של Google עמוס כרגע. יש לנסות שוב בעוד רגע.");
         const text = await response.text();
-        throw new Error(`שגיאה מה-API (${response.status}): ${text.slice(0, 200)}`);
+        throw new Error(`שגיאה מה-API ${response.status}: ${text.slice(0, 200)}`);
     }
     let parsed;
     try {
@@ -427,7 +433,7 @@ export async function scanThawPackage(apiKey, file) {
         if (response.status === 413) throw new Error("התמונה גדולה מדי. יש לצלם שוב קרוב יותר לאריזה.");
         if (response.status === 402) throw new Error("הגעת למגבלה היומית של עוזר AI. אפשר להמשיך מחר.");
         if (response.status === 503 || response.status === 429) throw new Error("שרת הקריאה של Google עמוס כרגע. יש לנסות שוב בעוד רגע.");
-        throw new Error(`שגיאה מה-API (${response.status})`);
+        throw new Error(`שגיאה מה-API ${response.status}`);
     }
     let parsed;
     try {
@@ -457,7 +463,7 @@ export async function scanCountSheet(apiKey, file) {
         if (response.status === 402) throw new Error("הגעת למגבלה היומית של עוזר AI. אפשר להמשיך מחר.");
         if (response.status === 503 || response.status === 429) throw new Error("שרת הקריאה של Google עמוס כרגע. יש לנסות שוב בעוד רגע.");
         const text = await response.text();
-        throw new Error(`שגיאה מה-API (${response.status}): ${text.slice(0, 200)}`);
+        throw new Error(`שגיאה מה-API ${response.status}: ${text.slice(0, 200)}`);
     }
     try {
         const result = await response.json();
@@ -581,7 +587,7 @@ async function askJson(apiKey, prompt, parts) {
     }
     if (!response.ok) {
         if (await agentDown(response)) throw new Error(AGENT_DOWN_MSG);
-        const err = new Error(response.status === 402 ? "הגעת למגבלה היומית של עוזר AI. אפשר להמשיך מחר." : `שגיאה מה-API (${response.status})`);
+        const err = new Error(response.status === 402 ? "הגעת למגבלה היומית של עוזר AI. אפשר להמשיך מחר." : `שגיאה מה-API ${response.status}`);
         err.status = response.status;
         throw err;
     }

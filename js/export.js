@@ -60,7 +60,7 @@ export async function downloadSafetyCopy() {
 // בודק קובץ גיבוי ומחזיר סיכום (בלי לשנות כלום), כדי להראות למשתמש מה עומד להיכנס
 export function inspectBackup(fileText) {
     let data;
-    try { data = JSON.parse(fileText); } catch (e) { throw new Error("הקובץ אינו קובץ גיבוי תקין (לא ניתן לקרוא אותו)"); }
+    try { data = JSON.parse(fileText); } catch (e) { throw new Error("הקובץ אינו קובץ גיבוי תקין, לא ניתן לקרוא אותו"); }
     if (!data || typeof data !== "object" || !data.stores || typeof data.stores !== "object") {
         throw new Error("קובץ לא תקין - זה לא קובץ גיבוי של KitchenCostPro");
     }
@@ -76,10 +76,10 @@ export async function importAndReplace(fileText) {
     const prepared = {};
     for (const [name, rows] of Object.entries(data.stores)) {
         if (!STORES[name]) continue;
-        if (!Array.isArray(rows)) throw new Error(`קובץ גיבוי פגום (${name})`);
+        if (!Array.isArray(rows)) throw new Error(`קובץ גיבוי פגום: ${name}`);
         prepared[name] = [];
         for (const row of rows) {
-            if (!row || typeof row !== "object") throw new Error(`קובץ גיבוי פגום (${name})`);
+            if (!row || typeof row !== "object") throw new Error(`קובץ גיבוי פגום: ${name}`);
             if (name === "settings" && DEVICE_ONLY(row.key)) continue;
             if (name === "invoices" && row.image && row.image.__image) row.image = dataUrlToBlob(row.image.__image);
             if (name === "recipes" && row.source_file && row.source_file.__image) row.source_file = dataUrlToBlob(row.source_file.__image);

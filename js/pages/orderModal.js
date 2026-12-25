@@ -86,7 +86,7 @@ export async function openOrderModal(supplier, onChanged, startTab = "order") {
             <div class="field"><label>מייל</label><input type="email" id="oq-email" dir="ltr" value="${escapeHtml(email)}" placeholder="orders@supplier.com"></div>
             <div class="field"><label>ימי חלוקה של הספק</label>
                 <div id="oq-days" class="fchips" style="flex-wrap:wrap;">${DAY_NAMES.map((n, i) => `<label class="chip ${days.includes(i) ? "active" : ""}" style="cursor:pointer;"><input type="checkbox" value="${i}" ${days.includes(i) ? "checked" : ""} style="display:none;">${n}</label>`).join("")}</div></div>
-            <div class="field"><label>שעת סגירת הזמנות (עד מתי אפשר להזמין לחלוקה)</label><input type="time" id="oq-cutoff" value="${escapeHtml(cutoff)}"></div>
+            <div class="field"><label>שעת סגירת הזמנות, עד מתי אפשר להזמין לחלוקה</label><input type="time" id="oq-cutoff" value="${escapeHtml(cutoff)}"></div>
             <div class="error-msg"></div>
             <button type="button" class="btn btn-primary btn-block" id="oq-save-details">שמירת פרטי הספק</button>`;
         body.querySelectorAll("#oq-days input").forEach((i) => { i.onchange = () => i.parentElement.classList.toggle("active", i.checked); });
@@ -159,7 +159,7 @@ export async function openOrderModal(supplier, onChanged, startTab = "order") {
         foot.querySelector("#oq-mail").onclick = async () => {
             const c = collect(); if (!check(c)) return;
             if (!validEmail(email)) { fail("חסרה כתובת מייל תקינה של הספק. אפשר להוסיף בלשונית פרטי ספק."); return; }
-            if (textOf(c).length > MAIL_BODY_MAX) { fail("הרשימה ארוכה מדי לשליחה במייל (המייל היה נחתך). יש לשלוח בוואטסאפ או להעתיק."); return; }
+            if (textOf(c).length > MAIL_BODY_MAX) { fail("הרשימה ארוכה מדי לשליחה במייל, המייל היה נחתך. יש לשלוח בוואטסאפ או להעתיק."); return; }
             const subject = `הזמנה ל-${new Date().toLocaleDateString("he-IL")} - ${supplier.name}`;
             window.location.href = mailtoUrl(email, subject, textOf(c));
             await finish(c, "email");
@@ -179,12 +179,12 @@ export async function openOrderModal(supplier, onChanged, startTab = "order") {
                 <button type="button" class="btn btn-danger btn-small" data-del="${i}" aria-label="מחק">✕</button>
             </div><div class="top-line" style="margin-top:4px;">
                 <input type="text" inputmode="decimal" data-dq="${i}" value="${escapeHtml(l.qty)}" placeholder="כמות קבועה" style="width:42%;">
-                <input type="text" data-du="${i}" value="${escapeHtml(l.unit)}" placeholder="יחידה (למשל ארגז)" style="width:50%;">
+                <input type="text" data-du="${i}" value="${escapeHtml(l.unit)}" placeholder="יחידה, למשל ארגז" style="width:50%;">
             </div></div>`).join("");
         body.innerHTML = `
             <div class="hint">הרשימה נבנתה מהחשבוניות של הספק ונשמרת. אפשר לשנות, להוסיף ולסדר.</div>
             <div id="oq-rows">${rows || '<div class="empty-state">הרשימה ריקה.</div>'}</div>
-            <div class="field" style="margin-top:8px;"><label>הוספת פריט (חומר גלם או שם חופשי)</label>
+            <div class="field" style="margin-top:8px;"><label>הוספת פריט, חומר גלם או שם חופשי</label>
                 <div class="top-line"><input type="text" id="oq-add" list="oq-pantry-dl" placeholder="התחל להקליד שם" style="flex:1;"><button type="button" class="btn btn-primary btn-small" id="oq-add-btn">הוסף</button></div>
                 <datalist id="oq-pantry-dl">${pantry.map((p) => `<option value="${escapeHtml(p.name)}"></option>`).join("")}</datalist></div>
             ${suggestions.length ? `<div class="field"><label>מהחשבוניות של הספק, עוד לא ברשימה <button type="button" class="btn btn-secondary btn-small" id="oq-all">הוסף את כולם</button></label>

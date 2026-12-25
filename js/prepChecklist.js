@@ -4,14 +4,14 @@ const dateText = (iso) => String(iso || "").split("-").reverse().join("/");
 
 // lines: [{ label, qty, done }] ; head: { title, date, guests }
 export function checklistText({ title = "", date = "", guests = "" } = {}, lines = []) {
-    const out = [`*${title || "הכנות"}*${date ? ` - ${dateText(date)}` : ""}${guests ? ` (${guests} סועדים)` : ""}`, ""];
+    const out = [`*${title || "הכנות"}*${date ? ` - ${dateText(date)}` : ""}${guests ? `, ${guests} סועדים` : ""}`, ""];
     for (const l of lines) out.push(`${l.done ? "✔ " : ""}${l.label}${l.qty ? " - " + l.qty : ""}`);
     return out.join("\n");
 }
 
 // לשליחה בשפה אחרת: מה שנשלח לתרגום (כותרת ושורות, בלי סימון הביצוע)
 export function checklistSource({ title = "", guests = "" } = {}, lines = []) {
-    return { name: `${title || "הכנות"}${guests ? ` (${guests} סועדים)` : ""}`, category: "", items: lines.map((l) => `${l.label} - ${l.qty}`), steps: [] };
+    return { name: `${title || "הכנות"}${guests ? `, ${guests} סועדים` : ""}`, category: "", items: lines.map((l) => `${l.label} - ${l.qty}`), steps: [] };
 }
 
 export function translatedChecklistText(tr, date, lines = []) {

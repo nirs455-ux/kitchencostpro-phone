@@ -40,7 +40,7 @@ export function buildLabel({ items, pantryById, showPercent = false, labelNames 
     const ingredientsLine = ingredients.map((i) => (showPercent && i.pct != null ? `${i.name} (${fmtPct(i.pct)}%)` : i.name)).join(", ");
     const lines = [];
     if (ingredients.length) lines.push(`רכיבים: ${ingredientsLine}.`);
-    lines.push(allergens.length ? `מכיל: ${allergens.join(", ")}.` : unknown.length || partial.length || !ingredients.length ? "לא הוגדרו אלרגנים ברכיבים." : "אין אלרגנים ידועים ברכיבים (לפי הגדרות ומאגר הידע).");
+    lines.push(allergens.length ? `מכיל: ${allergens.join(", ")}.` : unknown.length || partial.length || !ingredients.length ? "לא הוגדרו אלרגנים ברכיבים." : "אין אלרגנים ידועים ברכיבים, לפי הגדרות ומאגר הידע.");
     if (unknown.length) lines.push(`לתשומת לב: לא הוגדרו אלרגנים עבור: ${unknown.join(", ")}. יש לצלם תווית או להגדיר ידנית.`);
     if (partial.length) lines.push(`לתשומת לב: ייתכנו אלרגנים נוספים ב: ${partial.join(", ")}. יש לצלם תווית כדי לדעת.`);
 

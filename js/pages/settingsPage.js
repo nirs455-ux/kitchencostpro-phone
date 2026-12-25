@@ -66,7 +66,7 @@ export async function renderSettingsPage(container) {
             <button class="btn btn-primary btn-small" id="btn-save-usda">שמירה</button>
         </div>
                 <div class="card">
-            <div class="card-title">סריקה מהירה ${info("כשכל השורות מזוהות, אין שינוי מחיר חריג, יש ספק והסכום תואם לקבלה - החשבונית נשמרת לבד אחרי 5 שניות (אפשר לעצור). אחרת תראה רק את מה שדורש בדיקה.")}</div>
+            <div class="card-title">סריקה מהירה ${info("כשכל השורות מזוהות, אין שינוי מחיר חריג, יש ספק והסכום תואם לקבלה - החשבונית נשמרת לבד אחרי 5 שניות, אפשר לעצור. אחרת תראה רק את מה שדורש בדיקה.")}</div>
             <div class="checkbox-field"><input type="checkbox" id="f-autosave" ${autoSave ? "checked" : ""}>
                 <label for="f-autosave">שמירה אוטומטית אחרי סריקה כשהכול תקין</label></div>
         </div>
@@ -86,9 +86,9 @@ export async function renderSettingsPage(container) {
         <div class="px-sec set-sec" data-sec="staff">
             <div class="px-sh"><span class="px-ic" style="background:var(--danger-soft);">🔒</span><b>הרשאות ומצב עובד</b><span class="px-chev">${setOpen.has("staff") ? "▾" : "◂"}</span></div>
             <div class="set-body" ${setOpen.has("staff") ? "" : "hidden"}>
-                <div class="card"><div class="checkbox-field"><input type="checkbox" id="f-producer-mode" ${producerOn ? "checked" : ""}><label for="f-producer-mode"><b>מודול יצרן</b> (מוצרים עם אריזה, מדבקות, אלרגנים וערכים תזונתיים) ${info("מוסיף את כפתור יצרן בתפריט. מתאים למי שמוכר מוצרים באריזה. אפשר להפעיל וליצור בכל זמן, והנתונים נשמרים.")}</label></div></div>
+                <div class="card"><div class="checkbox-field"><input type="checkbox" id="f-producer-mode" ${producerOn ? "checked" : ""}><label for="f-producer-mode"><b>מודול יצרן</b> מוצרים עם אריזה, מדבקות, אלרגנים וערכים תזונתיים ${info("מוסיף את כפתור יצרן בתפריט. מתאים למי שמוכר מוצרים באריזה. אפשר להפעיל וליצור בכל זמן, והנתונים נשמרים.")}</label></div></div>
                 <div class="card">
-            <div class="card-title">מצב עובד ${info("נעילה בקוד: העובד רואה רק צילום קבלות (נשלחות לבדיקה שלך) וספירת מלאי, בלי מחירים ורווחים. זו נעילה נוחה למניעת בלבול, לא הגנת אבטחה מלאה.")}</div>
+            <div class="card-title">מצב עובד ${info("נעילה בקוד: העובד רואה רק צילום קבלות, נשלחות לבדיקה שלך, וספירת מלאי, בלי מחירים ורווחים. זו נעילה נוחה למניעת בלבול, לא הגנת אבטחה מלאה.")}</div>
             ${pinSet ? `<div class="btn-row"><button class="btn btn-primary btn-small" id="btn-staff-on">🔒 נעל למצב עובד עכשיו</button>
                 <button class="btn btn-secondary btn-small" id="btn-staff-pin">שנה קוד</button>
                 <button class="btn btn-danger btn-small" id="btn-staff-off">בטל נעילה</button></div>`
@@ -105,10 +105,10 @@ export async function renderSettingsPage(container) {
                 <div class="card"><button class="btn btn-secondary btn-block" id="btn-files">📁 קבצים</button></div>
                 <div class="card">
             <div class="card-title">ארכיון מחוקים</div>
-            <button class="btn btn-secondary btn-small" id="btn-trash-open">🗑 פתח ארכיון (${trashCount})</button>
+            <button class="btn btn-secondary btn-small" id="btn-trash-open">🗑 פתח ארכיון ${trashCount}</button>
         </div>
                 <div class="card">
-            <div class="card-title">דיווח על תקלה ${info("אם משהו לא עובד: יש ללחוץ, לכתוב כמה מילים על מה קרה, ושתף את הדוח (וואטסאפ, מייל ועוד) או העתק אותו. הדוח לא נשלח אוטומטית לשום מקום ולא כולל חשבוניות או מחירים: רק גרסה, סוג מכשיר, כמה נתונים יש, והתקלות האחרונות.")}</div>
+            <div class="card-title">דיווח על תקלה ${info("אם משהו לא עובד: יש ללחוץ, לכתוב כמה מילים על מה קרה, ושתף את הדוח, וואטסאפ, מייל ועוד, או העתק אותו. הדוח לא נשלח אוטומטית לשום מקום ולא כולל חשבוניות או מחירים: רק גרסה, סוג מכשיר, כמה נתונים יש, והתקלות האחרונות.")}</div>
             <div class="btn-row"><button class="btn btn-secondary btn-small" id="btn-report-open">📝 דווח על תקלה</button></div>
         </div>
             </div>
@@ -118,7 +118,7 @@ export async function renderSettingsPage(container) {
             <div class="set-body" ${setOpen.has("help") ? "" : "hidden"}>
                 <div class="card"><button class="btn btn-secondary btn-block" id="btn-tour">${t("settings.tour")}</button></div>
                 <div class="card"><div class="card-title">הקלדת כמויות ${info("בגרמים מקלידים מספר שלם: 100, 1500. בקילוגרמים מקלידים עם נקודה: 0.100, 1.5. הנתונים נשמרים בגרמים בכל מקרה, ולכן אפשר להחליף בכל רגע.")}</div>
-                    <select id="set-qty"><option value="g" ${getQtyMode() === "g" ? "selected" : ""}>גרמים (100)</option><option value="kg" ${getQtyMode() === "kg" ? "selected" : ""}>ק"ג עם נקודה (0.100)</option></select></div>
+                    <select id="set-qty"><option value="g" ${getQtyMode() === "g" ? "selected" : ""}>גרמים, 100</option><option value="kg" ${getQtyMode() === "kg" ? "selected" : ""}>ק"ג עם נקודה, 0.100</option></select></div>
                 <div class="card"><button class="btn btn-secondary btn-block" id="btn-wizard">🧭 שפה ומטבע</button></div>
                 <div class="card">
             <div class="card-title">על האפליקציה ${info("גרסת טלפון עצמאית של KitchenCostPro - כל הנתונים נשמרים רק במכשיר הזה, בלי שרת. היא לא מסונכרנת עם הגרסה שבמחשב. יש להשתמש בייצוא וייבוא כדי להעביר נתונים בין השתיים.")}</div>
@@ -142,7 +142,7 @@ export async function renderSettingsPage(container) {
         location.reload();
     };
     container.querySelector("#btn-demo").onclick = async () => {
-        if (!(await confirmDialog("להוסיף נתוני דוגמה (חומרי גלם, מתכונים, מנות, חשבונית ומוצר יצרן)?<br><br>הנתונים הקיימים שלך לא יימחקו, רק יתווספו פריטים חדשים."))) return;
+        if (!(await confirmDialog("להוסיף נתוני דוגמה, חומרי גלם, מתכונים, מנות, חשבונית ומוצר יצרן?<br><br>הנתונים הקיימים שלך לא יימחקו, רק יתווספו פריטים חדשים."))) return;
         try { await loadDemoData(); toast("נתוני הדוגמה נטענו"); location.hash = "home"; } catch (e) { toast("הטעינה נכשלה: " + e.message); }
     };
     container.querySelector("#btn-reset").onclick = () => {
@@ -196,8 +196,8 @@ export async function renderSettingsPage(container) {
     container.querySelector("#btn-report-open").onclick = async () => {
         const ov = openModal(`
             <h2>דיווח על תקלה</h2>
-            <div class="hint" style="margin-bottom:6px;">הדוח לא נשלח אוטומטית. כאן אתה רואה בדיוק מה בו, כותב כמה מילים, מזין לאן לשלוח (פעם אחת, והיעד נשמר), ולוחץ שלח. הוא לא כולל חשבוניות או מחירים.</div>
-            <div class="field"><label>מה קרה? (לא חובה, אבל עוזר מאוד)</label><textarea id="rp-note" rows="3" style="width:100%;" placeholder="באיזה מסך היית, מה לחצת, ומה ציפית שיקרה"></textarea></div>
+            <div class="hint" style="margin-bottom:6px;">הדוח לא נשלח אוטומטית. כאן אתה רואה בדיוק מה בו, כותב כמה מילים, מזין לאן לשלוח, פעם אחת, והיעד נשמר, ולוחץ שלח. הוא לא כולל חשבוניות או מחירים.</div>
+            <div class="field"><label>מה קרה? לא חובה, אבל עוזר מאוד</label><textarea id="rp-note" rows="3" style="width:100%;" placeholder="באיזה מסך היית, מה לחצת, ומה ציפית שיקרה"></textarea></div>
             <div class="field"><label>לאן לשלוח</label><input type="text" id="rp-to" inputmode="email" placeholder="מספר טלפון או כתובת מייל" style="width:100%;"></div>
             <div class="card-title" style="margin:8px 0 4px;">הדוח</div>
             <pre id="rp-text" class="card" style="white-space:pre-wrap;font-size:12px;max-height:200px;overflow:auto;direction:ltr;text-align:left;margin:0 0 8px;"></pre>
@@ -255,7 +255,7 @@ export async function renderSettingsPage(container) {
             const text = await file.text();
             const s = inspectBackup(text); // בודק שהקובץ תקין לפני שנוגעים בנתונים
             const when = s.exportedAt ? new Date(s.exportedAt).toLocaleString("he-IL") : "לא ידוע";
-            const ok = await confirmDialog(`הקובץ מכיל ${s.pantry} מוצרים, ${s.recipes} מתכונים, ${s.dishes} מנות. נוצר: ${when}.<br><br>השחזור יחליף את <b>כל</b> הנתונים הקיימים בטלפון.${s.noImages ? "<br>זה גיבוי בלי תמונות, ולכן תמונות חשבוניות שקיימות היום יימחקו." : ""}${s.unknownStores.length ? "<br>הגיבוי מכיל נתונים שהגרסה הזו לא מכירה (הם לא ייכנסו). ייתכן שנוצר בגרסה חדשה יותר." : ""}<br><br>לפני כן יורד אוטומטית עותק של המצב הנוכחי, לשמירה למקרה שתתחרט. להמשיך?`);
+            const ok = await confirmDialog(`הקובץ מכיל ${s.pantry} מוצרים, ${s.recipes} מתכונים, ${s.dishes} מנות. נוצר: ${when}.<br><br>השחזור יחליף את <b>כל</b> הנתונים הקיימים בטלפון.${s.noImages ? "<br>זה גיבוי בלי תמונות, ולכן תמונות חשבוניות שקיימות היום יימחקו." : ""}${s.unknownStores.length ? "<br>הגיבוי מכיל נתונים שהגרסה הזו לא מכירה, הם לא ייכנסו. ייתכן שנוצר בגרסה חדשה יותר." : ""}<br><br>לפני כן יורד אוטומטית עותק של המצב הנוכחי, לשמירה למקרה שתתחרט. להמשיך?`);
             if (!ok) { fileInput.value = ""; return; }
             await downloadSafetyCopy();
             await importAndReplace(text);

@@ -2,13 +2,13 @@
 // הערכים הם הערכה. אין כאן התחשבות באיבוד/שינוי ערכים בבישול (רק משקל סופי אחרי בישול), ולתיוג רשמי נדרשת בדיקה מקצועית.
 
 export const NUTRIENTS = [
-    { key: "kcal", label: 'אנרגיה (קק"ל)', short: 'קק"ל', dec: 0 },
-    { key: "fat", label: "שומן (גרם)", short: "שומן", dec: 1 },
-    { key: "sat", label: "מזה רווי (גרם)", short: "רווי", dec: 1 },
-    { key: "carbs", label: "פחמימות (גרם)", short: "פחמימות", dec: 1 },
-    { key: "sugars", label: "מזה סוכרים (גרם)", short: "סוכרים", dec: 1 },
-    { key: "protein", label: "חלבון (גרם)", short: "חלבון", dec: 1 },
-    { key: "sodium", label: 'נתרן (מ"ג)', short: "נתרן", dec: 0 },
+    { key: "kcal", label: 'אנרגיה, קק"ל', short: 'קק"ל', dec: 0 },
+    { key: "fat", label: "שומן, גרם", short: "שומן", dec: 1 },
+    { key: "sat", label: "מזה רווי, גרם", short: "רווי", dec: 1 },
+    { key: "carbs", label: "פחמימות, גרם", short: "פחמימות", dec: 1 },
+    { key: "sugars", label: "מזה סוכרים, גרם", short: "סוכרים", dec: 1 },
+    { key: "protein", label: "חלבון, גרם", short: "חלבון", dec: 1 },
+    { key: "sodium", label: 'נתרן, מ"ג', short: "נתרן", dec: 0 },
 ];
 
 const round = (n, dec) => { const f = 10 ** dec; return Math.round((Number(n) || 0) * f) / f; };

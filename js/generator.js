@@ -7,13 +7,13 @@ import { effectivePrice } from "./formulas.js";
 export const UNITS = [
     { key: "g", label: "גרם", weight: 1 },
     { key: "kg", label: 'ק"ג', weight: 1000 },
-    { key: "oz", label: "אונקיה (oz)", weight: 28.3495 },
-    { key: "lb", label: "ליברה (lb)", weight: 453.592 },
+    { key: "oz", label: "אונקיה oz", weight: 28.3495 },
+    { key: "lb", label: "ליברה lb", weight: 453.592 },
     { key: "ml", label: 'מ"ל', volume: 1 },
     { key: "l", label: "ליטר", volume: 1000 },
     { key: "tsp", label: "כפית", volume: 4.929 },
     { key: "tbsp", label: "כף", volume: 14.787 },
-    { key: "cup", label: "כוס (US)", volume: 236.588 },
+    { key: "cup", label: "כוס US", volume: 236.588 },
     { key: "floz", label: "fl oz", volume: 29.5735 },
 ];
 const UNIT_BY_KEY = Object.fromEntries(UNITS.map((u) => [u.key, u]));
@@ -70,7 +70,7 @@ export function densityFor(name) {
 // הערה למשתמש: מאיפה הצפיפות (ערך שהוא שמר / טבלה / לא זוהה)
 function densityNote(name, d, tip) {
     if (d && learnedDensityFor(name)) return "לפי הערך ששמרת למוצר הזה";
-    return d ? "הערכה לפי צפיפות ממוצעת של החומר" : `לא זוהה החומר - חושב כמו מים (1 גרם למ"ל). ${tip}`;
+    return d ? "הערכה לפי צפיפות ממוצעת של החומר" : `לא זוהה החומר - חושב כמו מים, 1 גרם למ"ל. ${tip}`;
 }
 
 // ממיר כמות ביחידה כלשהי לגרמים. מחזיר { grams, estimated, note } או null אם לא תקין.
@@ -141,7 +141,7 @@ export function scaleRecipe(items, factor, rows, { round = true } = {}) {
 // עיצוב כמות: גרמים, ומעל 1000 גם בק"ג
 export function fmtQty(g) {
     const n = Math.round(g * 100) / 100;
-    return n >= 1000 ? `${n} גרם (${+(n / 1000).toFixed(2)} ק"ג)` : `${n} גרם`;
+    return n >= 1000 ? `${n} גרם, ${+(n / 1000).toFixed(2)} ק"ג` : `${n} גרם`;
 }
 
 // המרה כמו ממיר מטבעות: מיחידה אחת לאחרת. משקל<->משקל ונפח<->נפח מדויקים; משקל<->נפח דורש צפיפות (הערכה לפי שם החומר).

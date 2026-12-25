@@ -53,7 +53,7 @@ function requestToken({ interactive }) {
     return new Promise(async (resolve, reject) => {
         try {
             const clientId = await getClientId();
-            if (!clientId) throw new Error("חסר מזהה לקוח של Google (ראה הגדרות)");
+            if (!clientId) throw new Error("חסר מזהה לקוח של Google, ראה הגדרות");
             await loadGis();
             const timer = setTimeout(() => reject(new DriveAuthError("ההתחברות לא הושלמה")), 120000);
             const client = window.google.accounts.oauth2.initTokenClient({
