@@ -12,6 +12,8 @@ import { whatsappUrl } from "../shareText.js";
 import { todayIso } from "../repo/prepPlansRepo.js";
 import { dbGetAll } from "../db.js";
 import { prepGrams } from "../prepStock.js";
+import { unitGrams, miseQtyText } from "../miseStock.js";
+import { buildMiseStock } from "../repo/miseRepo.js";
 import { addPrepLine, setTrayWeight, deleteSalesLine, loadSalesCtx } from "../repo/salesRepo.js";
 import { explodeSale } from "../salesCalc.js";
 import { buildInventoryView } from "../repo/inventoryRepo.js";
@@ -83,16 +85,17 @@ export async function renderPrepLists(container, onBack) {
         if (!c.checked) {
             if (item.log_id) { await deleteSalesLine(item.log_id); delete item.log_id; toast("הוחזר למלאי"); }
         } else if (recipe) {
-            const { grams, needTray } = prepGrams(item.qty, recipe.tray_g);
+            const { grams, needTray } = prepGrams(item.qty, recipe.tray_g, unitGrams(recipe));
             if (!grams) {
                 c.checked = false;
-                toast(needTray ? "יש להזין משקל מגש בקישור למתכון" : "יש להזין כמות במגשים, בקילו או בגרם");
+                toast(needTray ? "יש להזין משקל מגש בקישור למתכון" : unitGrams(recipe) ? "יש להזין כמות ביחידות" : "יש להזין כמות במגשים, בקילו או בגרם");
                 return;
             }
             try {
+                const before = await buildMiseStock();
                 const res = await addPrepLine(recipe.id, grams, today);
                 item.log_id = res.id;
-                await showPulled(res.line);
+                await showPulled(res.line, before);
             } catch (e) { c.checked = false; toast(e.message); return; }
         }
         item.done = c.checked;
@@ -204,7 +207,7 @@ function openImport(append) {
 }
 
 // כמה נמשך מהמלאי ומה נשאר
-async function showPulled(line) {
+async function showPulled(line, miseBefore) {
     const ctx = await loadSalesCtx();
     const units = explodeSale(line, ctx).pantry;
     const stock = new Map((await buildInventoryView()).map((p) => [p.id, p]));
@@ -217,7 +220,14 @@ async function showPulled(line) {
         const left = !s || !s.last_count_date ? '<span class="muted">לא נספר</span>' : `<span class="${s.theoretical_quantity < 0 ? "tag tag-danger" : ""}">נשאר <b>${num(s.theoretical_quantity)}</b></span>`;
         return `<div class="card-row" style="padding:5px 0;border-bottom:1px solid var(--border,#0001);"><span><b>${escapeHtml(row.name)}</b><br><span class="muted">${num(q)} ${unitName(row.unit_type)}</span></span>${left}</div>`;
     }).join("");
-    const ov = openModal(`<h2>נמשך מהמלאי</h2>${rows || '<div class="hint">אין במתכון חומרי גלם שמקושרים למזווה.</div>'}<div class="modal-actions"><button type="button" class="btn btn-primary" id="pl-ok">סגור</button></div>`);
+    // מה השתנה במלאי מיז אן פלאס: מה שנוסף, ומה שנלקח ממנו
+    const was = new Map(miseBefore.map((r) => [r.id, r.grams]));
+    const mise = (await buildMiseStock()).map((r) => {
+        const d = Math.round((r.grams - (was.get(r.id) || 0)) * 100) / 100;
+        if (!d) return "";
+        return `<div class="card-row" style="padding:5px 0;border-bottom:1px solid var(--border,#0001);"><span><b>${escapeHtml(r.name)}</b><br><span class="muted">${d > 0 ? "נוסף" : "ירד"} ${escapeHtml(miseQtyText(r, Math.abs(d)))}</span></span><span>נשאר <b>${escapeHtml(miseQtyText(r))}</b></span></div>`;
+    }).join("");
+    const ov = openModal(`${mise ? `<h2>מלאי מיז אן פלאס</h2>${mise}` : ""}<h2>נמשך מהמלאי</h2>${rows || '<div class="hint">אין במתכון חומרי גלם שמקושרים למזווה.</div>'}<div class="modal-actions"><button type="button" class="btn btn-primary" id="pl-ok">סגור</button></div>`);
     ov.querySelector("#pl-ok").onclick = () => closeModal();
 }
 

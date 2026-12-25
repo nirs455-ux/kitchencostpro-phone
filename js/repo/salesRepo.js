@@ -81,6 +81,14 @@ export async function listSalesLines() {
 export async function deleteSalesLine(id) {
     const row = await dbGet("salesLines", id);
     await dbDelete("salesLines", id);
+    // ביטול הכנה: תאריך תחילת ההכנה מראש נקבע לפי ההכנות שנשארו, אחרת המתכון לא היה יורד מהמלאי גם במכירה
+    if (row && row.line_type === "prep_made") {
+        const r = await dbGet("recipes", row.source_id);
+        if (r) {
+            const left = (await dbGetAll("salesLines")).filter((l) => l.line_type === "prep_made" && l.source_id === r.id).map((l) => l.report_date).sort();
+            await dbPut("recipes", { ...r, prep_since: left[0] || null });
+        }
+    }
     return row;
 }
 export async function updateSalesLineQty(id, qtyText) {

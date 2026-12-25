@@ -19,6 +19,7 @@ import { renderServicePdf } from "../servicePdf.js";
 import { chartSvg } from "../serviceCharts.js";
 import { renderThaw } from "./thawPage.js";
 import { renderPrepLists } from "./prepListPage.js";
+import { renderMiseStock } from "./misePage.js";
 import { syncServiceLog, serviceHistoryPlans } from "../repo/serviceRepo.js";
 import { deviation, recentAverage, LEVEL_COLOR } from "../menuDeviation.js";
 import { qtyText, orderText, whatsappUrl, mailtoUrl } from "../shareText.js";
@@ -43,7 +44,8 @@ let currentId = null; // התוכנית הפתוחה (נשמר בין מעברי
 let prepView = "service"; // התצוגה האחרונה בטאב, כשהתוסף סרוויסים פעיל
 export async function renderPrepTab(container) {
     // כניסה לרשימות ההכנות הקבועות מעל התוכן של מיז אן פלאס
-    container.innerHTML = `<button type="button" class="btn btn-primary btn-block" id="pv-lists" style="margin-bottom:10px;">📋 רשימות הכנות</button><div id="pv-main"></div>`;
+    container.innerHTML = `<button type="button" class="btn btn-primary btn-block" id="pv-lists" style="margin-bottom:10px;">📋 רשימות הכנות</button><button type="button" class="btn btn-secondary btn-block" id="pv-mise" style="margin-bottom:10px;">📦 מלאי מיז אן פלאס</button><div id="pv-main"></div>`;
+    container.querySelector("#pv-mise").onclick = () => renderMiseStock(container, () => renderPrepTab(container));
     container.querySelector("#pv-lists").onclick = () => renderPrepLists(container, () => renderPrepTab(container));
     await renderPrepMain(container.querySelector("#pv-main"));
 }
