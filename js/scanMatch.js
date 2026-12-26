@@ -1,3 +1,4 @@
+import { DICT_SAME, DICT_DIFFERENT } from "./matchDict.js";
 // התאמת שם מוצר שנסרק לחומר גלם קיים - טהור (בלי רשת/DB), כדי שחשבונית שנסרקת שוב לא תשאל על כל שורה.
 
 export const AUTO_ACCEPT = 0.85; // דמיון מעל זה: מתאימים אוטומטית (ומסמנים בשורה)
@@ -53,6 +54,14 @@ export function conflicts(a, b) {
     return x.some((p) => !y.includes(p) && y.some((q) => !x.includes(q) && oneLetterApart(p, q)));
 }
 
+// המילון: מפתח לזוג בלי תלות בסדר, ריבוי או סיומת
+const dictKey = (s) => `${[...new Set(stemsOf(s))].sort().join(" ")} ${digitsOf(s)}`.trim();
+const pairKey = (a, b) => [dictKey(a), dictKey(b)].sort().join("|");
+const dictSet = (text) => new Set(text.split("\n").filter(Boolean).map((l) => l.split("=")).filter(([a, b]) => dictKey(a) !== dictKey(b)).map(([a, b]) => pairKey(a, b)));
+let sameSet = null, differentSet = null;
+export const dictSame = (a, b) => digitsOf(a) === digitsOf(b) && (sameSet || (sameSet = dictSet(DICT_SAME))).has(pairKey(a, b));
+export const dictDifferent = (a, b) => (differentSet || (differentSet = dictSet(DICT_DIFFERENT))).has(pairKey(a, b));
+
 // pantryRows: חומרי גלם (בלי תתי-מוצרים). aliases: { שם-בקבלה-באותיות-קטנות: מזהה-חומר-גלם }. aiName: השם שה-AI בחר מהמזווה.
 // מחזיר { match } או null: התאמה רק כשהיא בטוחה (שם זהה, כינוי, בחירת AI, או אותן מילים). בלי הצעות ובלי ניחוש לפי אותיות.
 export function matchPantryName(name, pantryRows, aliases = {}, aiName = null, fixedId = null) {
@@ -71,9 +80,11 @@ export function matchPantryName(name, pantryRows, aliases = {}, aiName = null, f
     const aliased = aliasId != null ? pantryRows.find((r) => r.id === aliasId) : null;
     if (aliased && safePair(raw, aliased.name)) return { ...out, match: aliased, score: 1 };
     const ai = aiName ? byKey.get(normName(aiName)) : null;
-    if (ai && safePair(raw, ai.name)) return { ...out, match: ai, auto: true, score: 0.9 };
+    if (ai && safePair(raw, ai.name) && !dictDifferent(raw, ai.name)) return { ...out, match: ai, auto: true, score: 0.9 };
     const same = pantryRows.find((r) => sameWords(raw, r.name) && !conflicts(raw, r.name));
     if (same) return { ...out, match: same, auto: true, score: 0.9 };
+    const known = pantryRows.find((r) => dictSame(raw, r.name));
+    if (known) return { ...out, match: known, auto: true, score: 0.9 };
     return out;
 }
 
@@ -103,6 +114,7 @@ const FAMILIES = new Set(["שמן", "קמח", "חומץ", "גבינה", "גבי�
 // כל המילים כולל מספרים (00), בלי מילות אריזה
 const allStems = (s) => normName(s).split(/[\s,.;:\-\/()"'%!?]+/).filter((w) => w && !SUGGEST_NOISE.has(w)).map((w) => unfinal(stemWord(w)));
 export function otherKind(a, b) {
+    if (dictDifferent(a, b)) return true;
     const x = allStems(a), y = allStems(b);
     return x.length > 1 && y.length > 1 && x[0] === y[0] && FAMILIES.has(x[0]) && x[1] !== y[1];
 }

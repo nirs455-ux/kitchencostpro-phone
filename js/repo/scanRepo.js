@@ -3,7 +3,7 @@
 import { dbGetAll, dbGet, dbPut } from "../db.js";
 import { geminiFetch } from "./gemini.js";
 import { estimateYield } from "../yieldKb.js";
-import { matchPantryName, sameWords, conflicts, safePair, findSameNew, normName, suggestPantry, isLookalikeFix, fixKey, findSupplierId } from "../scanMatch.js";
+import { matchPantryName, sameWords, conflicts, safePair, findSameNew, normName, suggestPantry, isLookalikeFix, fixKey, findSupplierId, dictDifferent, dictSame, otherKind } from "../scanMatch.js";
 import { CATEGORY_GROUPS, UNIT_TYPES } from "../constants.js";
 import { saveInvoice, validateInvoicePayload, invoiceNo } from "./suppliersRepo.js";
 import { getSetting, setSetting } from "./settingsRepo.js";
@@ -143,6 +143,7 @@ export async function scanInvoiceImage(apiKey, file, onRetry) {
         }
     }
 
+    const rejects = (await getSetting("scan_rejects")) || {}; // תשובות "לא" של המשתמש: לא שואלים ולא מתאימים שוב
     for (const it of items) {
         const name = it.name;
         const quantity = it.quantity;
@@ -162,14 +163,20 @@ export async function scanInvoiceImage(apiKey, file, onRetry) {
         // שם זהה (בלי הבדלי רווחים/סימנים נסתרים) או דומה מאוד = מותאם לבד; רק דמיון בינוני נשאל
         // קודם לפי השם הפשוט; אם אין התאמה, לפי השם כפי שהודפס (גם כינויים שנלמדו נשמרו לפי השם המודפס)
         const fixedId = readSupplierId ? fixes[fixKey(readSupplierId, it.foreign_name || name)] ?? null : null;
-        let { match, auto, fixed } = matchPantryName(name, pantryRows, aliases, it.pantry_match, fixedId);
-        if (!match && it.foreign_name) ({ match, auto } = matchPantryName(it.foreign_name, pantryRows, aliases, it.pantry_match));
+        const no = new Set(rejects[normName(it.foreign_name || name)] || []);
+        const rows = no.size ? pantryRows.filter((r) => !no.has(r.id)) : pantryRows;
+        let { match, auto, fixed } = matchPantryName(name, rows, aliases, it.pantry_match, fixedId);
+        if (!match && it.foreign_name) ({ match, auto } = matchPantryName(it.foreign_name, rows, aliases, it.pantry_match));
         // ביצים עם אות גודל מול מוצר ביצים בלי אות: אותו מוצר, כדי לא ליצור כפול
         const sized = !match && /ביצ/.test(name) ? withEggSize(name, it.foreign_name).match(/^(.*?)\s*(?:^|\s)(XL|L|M|S)$/) : null;
         if (sized) {
-            const plain = matchPantryName(sized[1].trim(), pantryRows, aliases).match;
+            const plain = matchPantryName(sized[1].trim(), rows, aliases).match;
             if (plain && (!plain.egg_size || plain.egg_size === sized[2])) { match = plain; auto = true; }
         }
+
+        // ה-AI חיבר בין שני סוגים מאותה משפחה (קמח 00 וקמח לבן): לא מחליטים לבד, שואלים
+        let doubt = null;
+        if (match && auto && otherKind(name, match.name) && !dictSame(name, match.name)) { if (!dictDifferent(name, match.name)) doubt = match.name; match = null; auto = false; }
 
         enrichedItems.push({
             name: fixed ? match.name : match ? name : withEggSize(name, it.foreign_name), orig_name: it.foreign_name || name, translated_from: it.foreign_name || null, quantity, unit_price: unitPrice, qty_fixed: !!it.qty_fixed, line_mismatch: !!it.line_mismatch, printed_total: it.printed_total ?? null, deposit: detectDeposit(name),
@@ -183,8 +190,8 @@ export async function scanInvoiceImage(apiKey, file, onRetry) {
             matched_price: match ? match.price : null,
             matched_unit_type: match ? match.unit_type : null,
             known_suppliers: match ? knownSupplierIds(match, lastSupplier.get(match.id)) : [],
-            ask: match ? null : askAbout(it.pantry_maybe, pantryRows),
-            suggestions: match ? [] : suggestPantry(name, pantryRows).map((s) => { const r = pantryRows.find((x) => x.id === s.id); return { ...s, category: r.category, unit_type: r.unit_type }; }),
+            ask: match ? null : askAbout(doubt || it.pantry_maybe, rows.filter((r) => !dictDifferent(name, r.name))),
+            suggestions: match ? [] : suggestPantry(name, rows).map((s) => { const r = pantryRows.find((x) => x.id === s.id); return { ...s, category: r.category, unit_type: r.unit_type }; }),
         });
     }
 
@@ -611,3 +618,10 @@ async function askJson(apiKey, prompt, parts) {
     }
 }
 
+// המשתמש ענה "לא": המוצר הזה מהמזווה לא יוצע שוב לאותה שורה בחשבונית
+export async function rejectMatch(printedName, pantryId) {
+    const all = (await getSetting("scan_rejects")) || {};
+    const k = normName(printedName);
+    all[k] = [...new Set([...(all[k] || []), pantryId])];
+    await setSetting("scan_rejects", all);
+}

@@ -1,4 +1,4 @@
-import { scanInvoiceImage, applyScannedInvoice } from "../repo/scanRepo.js";
+import { scanInvoiceImage, applyScannedInvoice, rejectMatch } from "../repo/scanRepo.js";
 import { supNorm } from "../scanMatch.js";
 import { getSetting, setSetting } from "../repo/settingsRepo.js";
 import { getAgentKey } from "../agent.js";
@@ -581,13 +581,14 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
                 captureInputs();
                 const s = it.ask;
                 if (b.dataset.ask.endsWith(":yes")) Object.assign(it, { matched_pantry_item_id: s.id, matched_category: s.category, matched_price: s.price, matched_unit_type: s.unit_type, auto_matched: null, _manual: s.name });
-                else it.suggestions = (it.suggestions || []).filter((x) => x.id !== s.id);
+                else { it.suggestions = (it.suggestions || []).filter((x) => x.id !== s.id); rejectMatch(it.orig_name || it.name, s.id).catch(() => {}); }
                 it.ask = null;
                 renderResults();
             }; });
             const unlinkBtn = row.querySelector("[data-unlink]");
             if (unlinkBtn) unlinkBtn.onclick = () => {
                 captureInputs();
+                if (it.matched_pantry_item_id) rejectMatch(it.orig_name || it.name, it.matched_pantry_item_id).catch(() => {});
                 Object.assign(it, { matched_pantry_item_id: null, matched_category: null, matched_price: null, matched_unit_type: null, auto_matched: null, _manual: null });
                 renderResults();
             };
