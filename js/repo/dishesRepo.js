@@ -1,6 +1,6 @@
 // לוגיקת מנות - תרגום מדויק של _resolve_dish_items / _parse_dish_payload / add_dish / update_dish / delete_dish.
 import { dbGetAll, dbGet, dbPut, dbDelete, dbGetByIndex, dbDeleteWhere, dbAtomic, txReplaceChildren } from "../db.js";
-import { pricePerGram, itemCost as calcItemCost, computeDishPricing, isCountItem, lacksWeight, noWeightMessage } from "../formulas.js";
+import { pricePerGram, itemCost as calcItemCost, computeDishPricing, isCountItem, lacksWeight } from "../formulas.js";
 import { freezeBeforeDelete } from "./salesRepo.js";
 import { dishLineRow, dishLineEligible } from "../yieldKb.js";
 import { dealPrices, withDeal } from "../deals.js";
@@ -43,7 +43,7 @@ export async function resolveDishItems(items, { cache = null } = {}) {
         } else if (sourceType === "recipe") {
             const row = cache ? cache.recipes.get(sourceId) : await dbGet("recipes", sourceId);
             if (!row) throw new Error("מתכון לא נמצא");
-            ppg = row.cost_per_gram;
+            ppg = Number(row.cost_per_gram) || 0; // מתכון בלי משקל סופי: נשמר, והמנה מסומנת חלקית
             sourceName = row.name;
             // שורה ביחידות: הגרמים נגזרים מהמתכון, כך ששינוי במתכון מתעדכן במנה
             if (Number(it.yield_qty) > 0 && row.yield_units > 0 && row.final_weight > 0) {
@@ -64,8 +64,9 @@ function parseDishPayload(data) {
     const name = (data.name || "").trim();
     if (!name) throw new Error("יש להזין שם מנה");
     if (!data.items || data.items.length === 0) throw new Error("יש להוסיף לפחות מרכיב אחד");
-    const sellingPrice = parseFloat(data.selling_price);
-    if (Number.isNaN(sellingPrice) || sellingPrice <= 0) throw new Error("יש להזין מחיר מכירה תקין");
+    // מנה לא גמורה נשמרת גם בלי מחיר מכירה
+    const sellingPrice = parseFloat(data.selling_price) || 0;
+    if (sellingPrice < 0) throw new Error("יש להזין מחיר מכירה תקין");
     if (sellingPrice > 1000000) throw new Error("מחיר המכירה גבוה מדי - בדוק שלא הוזן מספר שגוי");
     let vatPct = parseFloat(data.vat_pct);
     if (Number.isNaN(vatPct)) vatPct = 0;
@@ -84,11 +85,6 @@ export async function saveDish(existingId, data) {
         const prevName = existingId ? String(((await dbGet("dishes", existingId)) || {}).name || "").trim().toLowerCase() : null;
         const clash = prevName === key ? null : (await dbGetAll("dishes")).find((d) => d.id !== existingId && String(d.name || "").trim().toLowerCase() === key);
         if (clash) throw new Error("כבר קיימת מנה בשם הזה. יש לשנות את השם או לערוך את הקיימת.");
-    }
-    for (const it of clean.items) {
-        if (it.source_type !== "recipe") continue;
-        const r = await dbGet("recipes", parseInt(it.source_id, 10));
-        if (lacksWeight(r)) throw new Error(noWeightMessage(r.name));
     }
     const { resolved, totalCost } = await resolveDishItems(clean.items);
     const pricing = computeDishPricing(totalCost, clean.selling_price, clean.vat_pct);

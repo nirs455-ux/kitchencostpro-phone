@@ -166,7 +166,7 @@ async function openDishModal(existing, container) {
             <button type="button" class="pg-add" id="btn-add-row">＋ הוסף מרכיב או מתכון</button>
             <div class="pg-sec">מחיר ורווחיות</div>
             <div class="card-pg">
-                <div class="field"><label>מחיר מכירה, ${curLabel()}, לפני מע"מ</label><input type="number" step="any" id="f-price" value="${existing ? existing.price_before_vat : ""}"></div>
+                <div class="field"><label>מחיר מכירה, ${curLabel()}, לפני מע"מ</label><input type="number" step="any" id="f-price" value="${existing && existing.price_before_vat ? existing.price_before_vat : ""}"></div>
                 <div id="price-suggest"></div>
                 <div id="pricing-preview"></div>
                 <div id="dish-extra"></div>
@@ -452,6 +452,7 @@ async function openDishModal(existing, container) {
             const el = overlay.querySelector(".error-msg");
             el.textContent = e.message;
             el.style.display = "block";
+            el.scrollIntoView({ block: "center" }); // שהסיבה לא תישאר מחוץ למסך
         }
     });
 }
