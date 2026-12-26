@@ -4,6 +4,7 @@ import { dbGetAll } from "../db.js";
 import { dayLines } from "../salesCalc.js";
 import { addSalesReport, listSalesLines, deleteSalesLine, updateSalesLineQty, parseCsvForDishes, importSalesLines, countAlreadySaved, buildGapReport, todayIso, SALES_LINE_TYPES, SALES_LINE_LABELS } from "../repo/salesRepo.js";
 import { listRow, groupsEl } from "./listKit.js";
+import { openStockReport } from "./stockReportPage.js";
 
 const shortDate = (d) => { const [y, m, day] = String(d || "").split("-"); return day ? `${parseInt(day, 10)}.${parseInt(m, 10)}.${y}` : String(d || ""); };
 const addDays = (iso, n) => { const [y, m, d] = iso.split("-").map(Number); const dt = new Date(y, m - 1, d + n); return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`; };
@@ -29,7 +30,7 @@ export async function renderSalesTab(container) {
     const recipes = (await dbGetAll("recipes")).filter((r) => r.status !== "draft").sort((a, b) => a.name.localeCompare(b.name, "he"));
     const pending = [];
     container.innerHTML = `
-        <div class="hint" style="margin-bottom:8px;">מזינים מה נמכר באותו יום. האפליקציה מפרקת כל מנה לחומרי הגלם שלה, ומורידה אותם מהמלאי התיאורטי. בדוח הסטיות היא משווה לספירה האמיתית.</div>
+        <div class="hint" style="margin-bottom:8px;">מזינים מה נמכר באותו יום. האפליקציה מפרקת כל מנה לחומרי הגלם שלה, ומורידה אותם מהמלאי המוערך. בדוח הסטיות היא משווה לספירה האמיתית.</div>
         ${dishes.length || recipes.length ? `
         <div class="card">
             <div class="field"><label>תאריך</label><input type="date" id="sl-date" value="${yesterdayIso()}"></div>
@@ -53,7 +54,7 @@ export async function renderSalesTab(container) {
         </details>
         <div class="btn-row"><button type="button" class="btn btn-secondary" id="sl-csv">ייבוא מקובץ CSV</button></div>
         ` : '<div class="empty-state">כדי לדווח מכירות צריך קודם להוסיף מנות בלשונית "מנות".</div>'}
-        <div class="card-title" style="margin:14px 4px 6px;">היסטוריה ${info("שורות שדווחו. מחיקה של שורה מחזירה את הצריכה שלה למלאי התיאורטי. 'בוטל - חזר למלאי' לא צורך חומר גלם.")}</div>
+        <div class="card-title" style="margin:14px 4px 6px;">היסטוריה ${info("שורות שדווחו. מחיקה של שורה מחזירה את הצריכה שלה למלאי המוערך. 'בוטל - חזר למלאי' לא צורך חומר גלם.")}</div>
         <div id="sl-history"></div>`;
 
     const pendEl = container.querySelector("#sl-pending");
@@ -197,6 +198,7 @@ export async function renderGapTab(container) {
     const to0 = dates.length ? dates[dates.length - 1] : todayIso();
     const from0 = dates.length > 1 ? dates[dates.length - 2] : addDays(to0, -7);
     container.innerHTML = `
+        <button type="button" class="btn btn-secondary btn-block" id="gp-month" style="margin-bottom:8px;">📊 דוח מלאי חודשי</button>
         <div class="hint" style="margin-bottom:8px;">משווה את מה שירד בפועל מהמלאי, ספירה בתחילת התקופה + קניות - ספירה בסופה, למה שהמכירות והפחת מסבירים. סטייה חיובית = ירד יותר ממה שמוסבר, בזבוז, מנות גדולות, טעות בספירה או גניבה. כדי שהדוח יעבוד צריך ספירה בתחילת התקופה ובסופה.</div>
         <div class="card">
             <div class="form-row"><div class="field"><label>מתאריך, ספירה</label><input type="date" id="gp-from" value="${from0}"></div>
@@ -206,6 +208,7 @@ export async function renderGapTab(container) {
         </div>
         <div id="gp-out"></div>`;
     const out = container.querySelector("#gp-out");
+    container.querySelector("#gp-month").onclick = () => openStockReport();
     container.querySelector("#gp-go").onclick = busy(async () => {
         const err = container.querySelector("#gp-err");
         err.style.display = "none";
@@ -219,11 +222,11 @@ export async function renderGapTab(container) {
                 <div class="card">
                     ${r.rows.length ? `<div class="card-row"><span>תקופת הדוח, בין ספירות מלאי</span><b>${shortDate(r.period.from)} - ${shortDate(r.period.to)}</b></div>` : ""}
                     <div class="card-row"><span>הכנסה ממכירות, לפני מע"מ</span><b>${money(t.revenue)}</b></div>
-                    <div class="card-row"><span>פודקוסט תיאורטי</span><b>${cost(t.theoreticalCost)} · ${pct(r.rows.length ? t.theoreticalPct : null)}</b></div>
+                    <div class="card-row"><span>פודקוסט מוערך</span><b>${cost(t.theoreticalCost)} · ${pct(r.rows.length ? t.theoreticalPct : null)}</b></div>
                     <div class="card-row"><span>פודקוסט בפועל</span><b>${cost(t.actualCost)} · ${pct(r.rows.length ? t.actualPct : null)}</b></div>
-                    <div class="card-row"><span>סטייה, בפועל פחות תיאורטי</span><b style="color:${t.gapValue > 0.5 ? "var(--danger)" : t.gapValue < -0.5 ? "var(--ok)" : "inherit"};">${t.gapValue > 0 ? "+" : ""}${money(t.gapValue)}</b></div>
+                    <div class="card-row"><span>סטייה, בפועל פחות מוערך</span><b style="color:${t.gapValue > 0.5 ? "var(--danger)" : t.gapValue < -0.5 ? "var(--ok)" : "inherit"};">${t.gapValue > 0 ? "+" : ""}${money(t.gapValue)}</b></div>
                 </div>
-                ${!r.salesCount ? '<div class="hint-warn">לא דווחו מכירות בתקופה הזאת, ולכן העלות התיאורטית היא אפס. יש להזין מכירות בלשונית "מכירות".</div>' : ""}
+                ${!r.salesCount ? '<div class="hint-warn">לא דווחו מכירות בתקופה הזאת, ולכן העלות המוערכת היא אפס. יש להזין מכירות בלשונית "מכירות".</div>' : ""}
                 ${t.unpricedLines ? `<div class="hint-warn">${t.unpricedLines} שורות מכירה בלי מחיר ידוע, מתכון שנמכר ישירות או מנה שנמחקה, לא נכללו בהכנסה.</div>` : ""}
                 ${r.missing.length ? `<div class="hint">${r.missing.length} מוצרים בלי ספירה בתחילת התקופה ובסופה לא נכללו בדוח.</div>` : ""}
                 ${r.rows.length ? `<div class="card-title" style="margin:12px 4px 4px;">הסטיות הגדולות ${info("לכל מוצר: כמה ירד בפועל, כמה מוסבר במכירות ובפחת, והסטייה בכסף לפי מחיר הקנייה.")}</div>

@@ -6,50 +6,51 @@ import { getCloseMatches } from "./fuzzyMatch.js";
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 // ---------- דף ספירה להדפסה ----------
-// cats: קבוצת קטגוריות להדפסה (ריק = הכול). מחזיר מסמך HTML מלא לכתיבה ידנית: # | מוצר | יחידה | צפוי | נספר
-export function countSheetHtml(rows, { date = "", cats = null, title = "דף ספירת מלאי" } = {}) {
+// cats: קבוצות להדפסה (ריק = הכול). מחזיר מסמך HTML מלא לכתיבה ידנית: מוצר | כמות. בלי כמות מוערכת, כדי שהעובד יספור באמת
+const EMPTY_ROWS = 6;
+export function countSheetHtml(rows, { date = "", cats = null, title = "דף ספירה", restaurant = "", when = "" } = {}) {
     const use = rows.filter((r) => !cats || !cats.size || cats.has(r.cat));
     let body = "";
     let lastCat = null;
     for (const r of use) {
-        if (r.cat !== lastCat) { body += `<tr class="cat"><td colspan="5">${esc(r.cat)}</td></tr>`; lastCat = r.cat; }
-        body += `<tr><td class="n">${r.n}</td><td class="nm">${esc(r.name)}</td><td>${esc(r.unit)}</td><td class="ex">${r.expected == null ? "" : esc(r.expected)}</td><td class="box"></td></tr>`;
+        if (r.cat !== lastCat) { body += `<tr class="cat"><td colspan="2">${esc(r.cat)}</td></tr>`; lastCat = r.cat; }
+        body += `<tr><td class="nm"><span class="n">${r.n}</span>${esc(r.name)}</td><td class="box">${esc(r.unit)}</td></tr>`;
     }
+    body += `<tr class="cat"><td colspan="2">נוספים</td></tr>` + '<tr><td class="nm"></td><td class="box"></td></tr>'.repeat(EMPTY_ROWS);
     return `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><title>${esc(title)}</title><style>
 @page{size:A4;margin:10mm}
-body{font-family:Arial,"Segoe UI",sans-serif;font-size:13px;color:#000;margin:0}
-h1{font-size:18px;margin:0 0 4px}.sub{margin:0 0 8px;font-size:12px}
+body{font-family:Arial,"Segoe UI",sans-serif;font-size:14px;color:#000;margin:0}
+h1{font-size:18px;margin:0 0 6px}.sub{margin:0 0 10px;font-size:13px;line-height:2}
 table{width:100%;border-collapse:collapse}
-td,th{border:1px solid #000;padding:0 5px;height:9mm}
+td,th{border:1px solid #000;padding:0 6px;height:9mm}
 th{background:#eee;font-size:12px;height:7mm}
-td.n{width:9mm;text-align:center;font-weight:700}
+span.n{display:inline-block;min-width:7mm;font-size:10px;color:#777}
 td.nm{font-weight:700}
-td.ex{width:20mm;text-align:center;color:#555}
-td.box{width:34mm}
+td.box{width:60mm;text-align:left;font-size:12px;color:#444}
 tr.cat td{background:#ddd;font-weight:700;height:7mm;border-top:2px solid #000}
 tr{page-break-inside:avoid}
 </style></head><body>
-<h1>${esc(title)}</h1><div class="sub">תאריך: ${esc(date) || "____________"} &nbsp; שם הסופר: ____________ &nbsp; כותבים את הכמות בעמודה "נספר" ביחידה שמודפסת, מספר עשרוני עם נקודה, למשל 4.5</div>
-<table><thead><tr><th>#</th><th>מוצר</th><th>יחידה</th><th>צפוי</th><th>נספר</th></tr></thead><tbody>${body}</tbody></table>
+<h1>${esc(title)}${restaurant ? ` - ${esc(restaurant)}` : ""}</h1><div class="sub">תאריך: ${esc(date) || "____________"} &nbsp;&nbsp; מועד הספירה: ${esc(when) || "____________"} &nbsp;&nbsp; שם הסופר: ____________</div>
+<table><thead><tr><th>מוצר</th><th>כמות</th></tr></thead><tbody>${body}</tbody></table>
 <script>window.onload=function(){setTimeout(function(){window.print()},300)}</script>
 </body></html>`;
 }
 
-// רשימת הספירה כטקסט לשליחה בהודעה: קבוצה, ואז שורה לכל מוצר עם היחידה והצפוי (אם יש)
-export function countSheetText(rows, { date = "", cats = null, title = "דף ספירת מלאי" } = {}) {
+// רשימת הספירה כטקסט לשליחה בהודעה: קבוצה, ואז שורה לכל מוצר עם מקום לכמות והיחידה
+export function countSheetText(rows, { date = "", cats = null, title = "דף ספירה", restaurant = "", when = "" } = {}) {
     const use = rows.filter((r) => !cats || !cats.size || cats.has(r.cat));
-    const out = [`${title}${date ? " " + date : ""}`];
+    const out = [[title, restaurant, date, when].filter(Boolean).join(" - "), "שם הסופר:"];
     let last = null;
     for (const r of use) {
         if (r.cat !== last) { out.push("", `*${r.cat}*`); last = r.cat; }
-        out.push(`${r.n}. ${r.name} (${r.unit})${r.expected == null || r.expected === "" ? "" : " - צפוי " + r.expected}`);
+        out.push(`${r.n}. ${r.name}: ______ ${r.unit}`);
     }
     return out.join("\n");
 }
 
 // ---------- קריאת דף בכתב יד (Gemini) ----------
-export const COUNT_SCAN_PROMPT = `You are reading a photo of a handwritten inventory count sheet (Hebrew). The sheet is a printed table with columns: # (row number), product name, unit, expected quantity (printed), counted quantity (filled in BY HAND, last column). There may be several categories.
-For EVERY row that has a handwritten number in the counted column, return it. Skip rows whose counted cell is empty. NEVER copy the printed expected quantity as the counted value. Numbers may use a decimal point or comma ("4.5" or "4,5"); "½" means .5. If a handwritten number is hard to read, still give your best reading and set "uncertain" to true.
+export const COUNT_SCAN_PROMPT = `You are reading a photo of a handwritten inventory count sheet (Hebrew). The sheet is a printed table with two columns: product name (preceded by a small printed row number) and quantity (filled in BY HAND; the unit may be pre-printed in that cell). Rows under the last heading are empty lines where the worker may write extra product names by hand. There may be several category headings.
+For EVERY row that has a handwritten number in the quantity column, return it. Skip rows whose quantity cell has no handwriting. NEVER return the printed row number or unit as the quantity. Numbers may use a decimal point or comma ("4.5" or "4,5"); "½" means .5. If a handwritten number is hard to read, still give your best reading and set "uncertain" to true.
 Return ONLY valid JSON, no markdown, in exactly this shape:
 { "rows": [ { "n": number or null (the printed row number), "name": string (the printed product name), "counted": number, "uncertain": boolean } ], "notes": string or null }`;
 

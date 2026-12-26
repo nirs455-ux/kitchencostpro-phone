@@ -293,7 +293,7 @@ async function openProductSheet(it, children, container, root) {
         ${Math.abs(eff - Number(it.price)) > 0.004 ? row("מחיר אמיתי, אחרי ניצולת", `${cur()}${eff.toFixed(2)} (${Number(it.yield_pct).toFixed(0)}%${it.yield_est ? " מוערכת" : ""})`) : ""}
         ${it.unit_type === "unit" ? row("משקל ליחידה", it.unit_amount ? `${gramsToKgText(it.unit_amount)} ${isGramMode() ? "גרם" : 'ק"ג'}` : '<span class="muted">לא הוגדר, בסדר, אפשר לעבוד ביחידות</span>') : ""}
         ${it.unit_type !== "unit" && it.piece_g ? row("משקל ליחידה", `${it.piece_g} גרם`) : ""}
-        ${stock ? row("מלאי תיאורטי", `${+Number(stock.theoretical_quantity).toFixed(3)} ${unitWord(it)}`) : ""}
+        ${stock ? row("מלאי מוערך", `${+Number(stock.theoretical_quantity).toFixed(3)} ${unitWord(it)}`) : ""}
         ${labelInfo && labelInfo.ingredients ? row("רכיבים, מהתווית", escapeHtml(labelInfo.ingredients.length > 160 ? labelInfo.ingredients.slice(0, 160) + "…" : labelInfo.ingredients)) : ""}
         ${labelInfo && labelInfo.may_contain && labelInfo.may_contain.length ? row("עלול להכיל עקבות", escapeHtml(allergenLabels(labelInfo.may_contain).join(", "))) : ""}
         <div class="sh-actions" style="flex-wrap:wrap;">

@@ -1,4 +1,4 @@
-const CACHE_NAME = "kcp-v265";
+const CACHE_NAME = "kcp-v266";
 const NET_TIMEOUT_MS = 4000;
 const ASSETS = [
     "./",
@@ -82,6 +82,9 @@ const ASSETS = [
     "./js/repo/ordersRepo.js",
     "./js/orderReminders.js",
     "./js/countAssist.js",
+    "./js/countExtras.js",
+    "./js/stockReport.js",
+    "./js/pages/stockReportPage.js",
     "./js/deviceSettings.js",
     "./js/dates.js",
     "./js/pages/countAssistModals.js",

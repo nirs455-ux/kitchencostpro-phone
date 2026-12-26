@@ -50,7 +50,7 @@ const PAGES = {
         info: "מעקב הזמנות וחשבוניות לפי ספק. בחשבונית שמשויכת למוצר בחומרי הגלם, המחיר והמלאי מתעדכנים." },
     waste: { title: "פחת", render: renderPantryPage, info: "" },
     inventory: { title: "ספירת מלאי", render: renderInventoryPage,
-        info: "מזינים את הכמות שנספרה בפועל, והמערכת מחשבת את היתרה התיאורטית ומציגה את ההפרש." },
+        info: "מזינים את הכמות שנספרה בפועל, והמערכת מחשבת את היתרה המוערכת ומציגה את ההפרש." },
     producer: { title: "יצרן", render: renderProducerPage, info: "פרטי העסק, המוצרים שאתה משווק ומדבקות להדפסה עם רכיבים, אלרגנים, תאריך ייצור ותוקף וערכים תזונתיים." },
     files: { title: "קבצים", render: renderFilesPage, info: "כל התמונות והמסמכים שנשמרו באפליקציה: קבלות וחשבוניות, מתכונים, וקבצים שהתקבלו. בהמשך יסונכרנו לתיקייה KitchenCostPro בענן." },
     settings: { title: "הגדרות", render: renderSettingsPage, info: "" },

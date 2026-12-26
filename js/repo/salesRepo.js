@@ -3,6 +3,8 @@ import { dbGetAll, dbGet, dbPut, dbDelete } from "../db.js";
 import { SALES_LINE_TYPES, SALES_LINE_LABELS, consumptionEvents, gapReport, parseSalesCsv, freezeAffected, saleKey } from "../salesCalc.js";
 import { lacksWeight, noWeightMessage } from "../formulas.js";
 import { serviceConsumptionEvents } from "./serviceRepo.js";
+import { stockReport } from "../stockReport.js";
+import { notCounted } from "../countExtras.js";
 
 const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 export { todayIso };
@@ -117,6 +119,25 @@ async function purchasesList() {
         out.push({ pantry_item_id: it.pantry_item_id, date: inv.invoice_date || "", qty: inv.document_type === "credit" ? -q : q });
     }
     return out;
+}
+
+// דוח מלאי חודשי: month בצורת "2026-12"
+export async function loadStockReport(month) {
+    const ctx = await loadSalesCtx();
+    const salesLines = await dbGetAll("salesLines");
+    const events = consumptionEvents(salesLines, await dbGetAll("wasteLogs"), ctx, await serviceConsumptionEvents(ctx));
+    const invoices = new Map((await dbGetAll("invoices")).filter((i) => !i.deleted_at).map((i) => [i.id, i]));
+    const suppliers = new Map((await dbGetAll("suppliers")).map((s) => [s.id, s.name]));
+    const purchases = [];
+    for (const it of await dbGetAll("invoiceItems")) {
+        const inv = invoices.get(it.invoice_id);
+        if (!inv || !it.pantry_item_id) continue;
+        const sign = inv.document_type === "credit" ? -1 : 1;
+        const sum = Number(it.line_total ?? (Number(it.quantity) || 0) * (Number(it.unit_price) || 0)) || 0;
+        purchases.push({ pantry_item_id: it.pantry_item_id, date: inv.invoice_date || "", qty: sign * (Number(it.quantity) || 0) * (it.stock_factor ?? 1), sum: sign * Math.abs(sum), supplier: suppliers.get(inv.supplier_id) || "" });
+    }
+    const products = [...ctx.pantry.values()].filter((p) => !p.parent_id && !notCounted(p));
+    return stockReport({ month, products, counts: await dbGetAll("inventoryCounts"), purchases, events, salesLines, dishes: ctx.dishes });
 }
 
 // דוח סטיות לתקופה (from, to]: מחשב עלות בפועל (ספירה + קניות - ספירה) מול תיאורטית (מכירות + פחת)

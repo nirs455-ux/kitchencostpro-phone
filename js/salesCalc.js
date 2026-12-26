@@ -50,7 +50,7 @@ const topId = (row) => row.parent_id || row.id;
 function addUnits(out, id, units) { out[id] = (out[id] || 0) + units; }
 
 // מפרק גרמים של מתכון (לפי משקל סופי) לחומרי גלם ביחידות קנייה. תת-מתכונים נפרשים לרכיביהם.
-function explodeRecipe(ctx, recipeId, grams, pantryOut, date = "") {
+export function explodeRecipe(ctx, recipeId, grams, pantryOut, date = "") {
     const recipe = ctx.recipes.get(recipeId);
     if (!recipe || !(Number(recipe.final_weight) > 0) || !(grams > 0)) return;
     const factor = grams / recipe.final_weight; // אותה חלוקה במשקל הסופי שבה עלות לגרם מחושבת

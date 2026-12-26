@@ -10,11 +10,11 @@ import { whatsappUrl } from "../shareText.js";
 const fmt = (n) => String(+Number(n).toFixed(3));
 
 // ---------- דף ספירה להדפסה ----------
-export function openCountSheet(rows, date) {
+export function openCountSheet(rows, date, meta = {}) {
     const cats = [...new Set(rows.map((r) => r.cat))];
     const ov = openModal(`
         <h2>🖨️ דף ספירה להדפסה</h2>
-        <div class="muted" style="margin-bottom:8px;">דף עם כל המוצרים לפי הסדר, ועמודה ריקה לכתיבת הכמות. מדפיסים, סופרים בעט, ואז מצלמים את הדף, "📷 צילום דף". בחר אילו קבוצות להדפיס:</div>
+        <div class="muted" style="margin-bottom:8px;">דף לעובד: שם מוצר וכמות בלבד. מדפיסים, סופרים בעט, ואז מצלמים את הדף. אילו קבוצות להדפיס?</div>
         <div class="chips" id="cs-cats">${cats.map((c) => `<span class="chip active" data-c="${escapeHtml(c)}">${escapeHtml(c)}</span>`).join("")}</div>
         <div class="error-msg"></div>
         <div class="modal-actions"><button type="button" class="btn btn-secondary" id="cs-cancel">סגור</button><button type="button" class="btn btn-secondary" id="cs-wa">💬 שלח בוואטסאפ</button><button type="button" class="btn btn-primary" id="cs-print">🖨️ הדפס / שמור PDF</button></div>`);
@@ -24,14 +24,14 @@ export function openCountSheet(rows, date) {
         const sel = new Set([...ov.querySelectorAll("#cs-cats .chip.active")].map((c) => c.dataset.c));
         const err = ov.querySelector(".error-msg");
         if (!sel.size) { err.textContent = "יש לבחור לפחות קבוצה אחת"; err.style.display = "block"; return; }
-        const text = countSheetText(rows, { date: date.split("-").reverse().join("/"), cats: sel });
+        const text = countSheetText(rows, { ...meta, date: date.split("-").reverse().join("/"), cats: sel });
         if (!window.open(whatsappUrl(text), "_blank", "noopener")) { err.textContent = "הדפדפן חסם את פתיחת הדף. יש לאפשר חלונות קופצים לאתר ולנסות שוב."; err.style.display = "block"; }
     };
     ov.querySelector("#cs-print").onclick = () => {
         const sel = new Set([...ov.querySelectorAll("#cs-cats .chip.active")].map((c) => c.dataset.c));
         const err = ov.querySelector(".error-msg");
         if (!sel.size) { err.textContent = "יש לבחור לפחות קבוצה אחת"; err.style.display = "block"; return; }
-        const html = countSheetHtml(rows, { date: date.split("-").reverse().join("/"), cats: sel });
+        const html = countSheetHtml(rows, { ...meta, date: date.split("-").reverse().join("/"), cats: sel });
         const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
         const w = window.open(url, "_blank");
         if (!w) { err.textContent = "הדפדפן חסם את פתיחת הדף. יש לאפשר חלונות קופצים לאתר ולנסות שוב."; err.style.display = "block"; return; }
@@ -71,7 +71,7 @@ export function openCountPhoto(rows, apply) {
             <div class="muted" style="margin-bottom:8px;">${list.length ? `נקראו ${list.length} מוצרים. יש לתקן מה שלא נכון, ⚠️ = כדאי לבדוק.` : "לא נקרא אף מוצר. יש לנסות לצלם שוב קרוב וברור יותר."}</div>
             <div id="cp-list">${list.map((m) => {
                 const warn = m.uncertain || suspicious(m.qty, m.row.expected);
-                return `<div class="inv-item"><div class="inv-info"><div class="px-name">${warn ? "⚠️ " : ""}${escapeHtml(m.row.name)}</div><div class="px-meta">צפוי: ${m.row.expected == null ? "-" : fmt(m.row.expected)} ${escapeHtml(m.row.unit)}</div></div><input type="text" inputmode="decimal" class="count-input" data-id="${m.row.id}" value="${fmt(m.qty)}"></div>`;
+                return `<div class="inv-item"><div class="inv-info"><div class="px-name">${warn ? "⚠️ " : ""}${escapeHtml(m.row.name)}</div><div class="px-meta">${m.row.expected == null ? "" : `מוערך: ${fmt(m.row.expected)} `}${escapeHtml(m.row.unit)}</div></div><input type="text" inputmode="decimal" class="count-input" data-id="${m.row.id}" value="${fmt(m.qty)}"></div>`;
             }).join("")}</div>
             ${unmatched.length ? `<div class="muted" style="margin-top:8px;">לא זוהו: ${unmatched.map((u) => `${escapeHtml(u.name)} (${fmt(u.qty)})`).join(", ")}</div>` : ""}
             <div class="error-msg"></div>
@@ -118,7 +118,7 @@ export function openCountVoice(rows, apply) {
     function drawList() {
         $("#cv-list").innerHTML = entries.length ? entries.map((e, i) => `<div class="inv-item" data-i="${i}">
             <div class="inv-info">${e.row ? `<div class="px-name">${escapeHtml(e.row.name)}</div>` : `<select class="cv-pick"><option value="">? ${escapeHtml(e.name || "לא זוהה")} - בחר מוצר</option>${rows.map((r) => `<option value="${r.id}">${escapeHtml(r.name)}</option>`).join("")}</select>`}
-                <div class="px-meta">${e.row ? `צפוי: ${e.row.expected == null ? "-" : fmt(e.row.expected)} ${escapeHtml(e.row.unit)}` : "לא זיהיתי את המוצר"} <a href="#" class="cv-del" style="margin-inline-start:8px;">✕ מחק</a></div></div>
+                <div class="px-meta">${e.row ? `${e.row.expected == null ? "" : `מוערך: ${fmt(e.row.expected)} `}${escapeHtml(e.row.unit)}` : "לא זיהיתי את המוצר"} <a href="#" class="cv-del" style="margin-inline-start:8px;">✕ מחק</a></div></div>
             <input type="text" inputmode="decimal" class="count-input cv-qty" value="${fmt(e.qty)}"></div>`).join("") : '<div class="muted">עוד לא נקלט כלום.</div>';
         $("#cv-list").querySelectorAll(".inv-item").forEach((el) => {
             const e = entries[+el.dataset.i];

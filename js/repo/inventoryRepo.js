@@ -3,6 +3,7 @@ import { dbGetAll, dbGet, dbAtomic } from "../db.js";
 import { loadSalesCtx } from "./salesRepo.js";
 import { consumptionEvents, consumedBetween, theoreticalStock, countCutoff } from "../salesCalc.js";
 import { serviceConsumptionEvents } from "./serviceRepo.js";
+import { countableExtras, extrasToRaw, notCounted } from "../countExtras.js";
 
 function lastCountOf(rows) {
     if (!rows || rows.length === 0) return null;
@@ -35,7 +36,7 @@ export async function buildInventoryView() {
         const ctx = await loadSalesCtx();
         events = consumptionEvents(await dbGetAll("salesLines"), await dbGetAll("wasteLogs"), ctx, await serviceConsumptionEvents(ctx));
     } catch (e) { events = []; }
-    const topLevel = all.filter((it) => !it.parent_id).sort((a, b) => a.category.localeCompare(b.category, "he") || a.name.localeCompare(b.name, "he"));
+    const topLevel = all.filter((it) => !it.parent_id && !notCounted(it)).sort((a, b) => a.category.localeCompare(b.category, "he") || a.name.localeCompare(b.name, "he"));
 
     // טוענים הכול פעם אחת (קודם נטענו כל החשבוניות עם התמונות מחדש לכל מוצר)
     const invoiceById = Object.fromEntries((await dbGetAll("invoices")).map((i) => [i.id, { invoice_date: i.invoice_date, deleted_at: i.deleted_at, document_type: i.document_type }]));
@@ -60,9 +61,29 @@ export async function buildInventoryView() {
     return out;
 }
 
-export async function saveInventoryCounts(countDate, counts, atStart = false) {
+export async function buildCountExtras(countDate) {
+    return countableExtras(await loadSalesCtx(), countDate);
+}
+
+// extras: מוצרים מעובדים והכנות שנספרו [{ id, qty }]. מחזיר מה נוסף לחומרי הגלם, ואילו חומרי גלם לא נספרו על המדף
+export async function planCountExtras(countDate, counts, extras) {
+    if (!extras || !extras.length) return { added: [], missing: [] };
+    if (extras.some((e) => !(e.qty >= 0))) throw new Error("נתוני ספירה לא תקינים");
+    const ctx = await loadSalesCtx();
+    const raw = extrasToRaw(ctx, extras, countDate);
+    const shelf = new Set((counts || []).map((c) => parseInt(c.pantry_item_id, 10)));
+    const added = [], missing = [];
+    for (const [key, qty] of Object.entries(raw)) {
+        const p = ctx.pantry.get(Number(key));
+        (shelf.has(p.id) ? added : missing).push({ id: p.id, name: p.name, unit_type: p.unit_type, qty });
+    }
+    return { added, missing };
+}
+
+export async function saveInventoryCounts(countDate, counts, atStart = false, added = []) {
     if (!countDate) throw new Error("יש לבחור תאריך ספירה");
     if (!counts || counts.length === 0) throw new Error("יש להזין כמות שנספרה לפחות למוצר אחד");
+    const plus = new Map(added.map((a) => [a.id, a.qty]));
     // קודם מאמתים הכול, ורק אז כותבים בטרנזקציה אחת: ערך לא תקין באמצע לא משאיר ספירה חלקית (ושמירה חוזרת לא יוצרת כפילויות)
     const rows = [];
     for (const c of counts) {
@@ -72,7 +93,8 @@ export async function saveInventoryCounts(countDate, counts, atStart = false) {
         if (countedQuantity < 0) throw new Error("כמות שנספרה לא יכולה להיות שלילית");
         const item = await dbGet("pantryItems", pantryItemId);
         if (!item) throw new Error(`מוצר לא נמצא, מזהה ${pantryItemId}`);
-        rows.push({ pantry_item_id: pantryItemId, count_date: countDate, counted_quantity: countedQuantity, ...(atStart ? { at_start: true } : {}) });
+        const prep = plus.get(pantryItemId) || 0;
+        rows.push({ pantry_item_id: pantryItemId, count_date: countDate, counted_quantity: Math.round((countedQuantity + prep) * 10000) / 10000, ...(prep ? { prep_quantity: prep } : {}), ...(atStart ? { at_start: true } : {}) });
     }
     await dbAtomic(["inventoryCounts"], (t) => { for (const r of rows) t.objectStore("inventoryCounts").put(r); });
 }
