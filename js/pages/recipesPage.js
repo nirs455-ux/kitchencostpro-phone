@@ -990,9 +990,9 @@ async function openRecipeModal(existing, container, draft = null) {
             <details class="pg-more"><summary>הערות</summary><textarea id="f-notes" rows="3" style="width:100%;" placeholder="חיי מדף, ציוד, דגשי הגשה. לא משפיע על העלות">${existing && existing.notes ? escapeHtml(existing.notes) : ""}</textarea></details>
             <div class="card-pg" style="margin-top:10px;">
                 <div class="hint" style="margin:0 0 4px;">איך נמדד מה שיוצא?</div>
-                <div class="seg" id="yield-mode" style="margin-bottom:8px;"><button type="button" data-ym="weight" class="${src && src.yield_units ? "" : "active"}">משקל</button><button type="button" data-ym="units" class="${src && src.yield_units ? "active" : ""}">יחידות</button></div>
+                <div class="seg" id="yield-mode" style="margin-bottom:8px;"><button type="button" data-ym="weight" class="${src && (src.yield_units || src.measure === "l") ? "" : "active"}">משקל</button><button type="button" data-ym="liter" class="${src && !src.yield_units && src.measure === "l" ? "active" : ""}">ליטר</button><button type="button" data-ym="units" class="${src && src.yield_units ? "active" : ""}">יחידות</button></div>
                 <div class="field" id="units-box" style="margin:0;${src && src.yield_units ? "" : "display:none;"}"><label>כמה יחידות יוצאות</label><input type="text" inputmode="decimal" id="f-units" value="${src && src.yield_units ? src.yield_units : ""}" placeholder="למשל 62"><div class="hint" id="f-unit-cost"></div></div>
-                <div class="field" id="weight-box" style="margin:0;${src && src.yield_units ? "display:none;" : ""}"><label>${isGramMode() ? "משקל סופי אחרי בישול וסינון, גרם, לא חובה" : 'משקל סופי אחרי בישול וסינון, ק"ג, לא חובה'} ${info('ריק = סכום הרכיבים הגולמיים. אם המתכון מתבשל, מתמצה או מסונן והמשקל יורד, למשל מ-0.733 ל-0.550, יש להוסיף נתון משקל סופי. העלות לגרם והעלות לק"ג יחושבו על המשקל הסופי, כך שהם מדויקים.')}</label>
+                <div class="field" id="weight-box" style="margin:0;${src && src.yield_units ? "display:none;" : ""}"><label><span id="liter-label" style="${src && src.measure === "l" ? "" : "display:none;"}">${isGramMode() ? "נפח סופי, מ\"ל, לא חובה" : "נפח סופי בליטר, לא חובה"}</span><span id="weight-label" style="${src && src.measure === "l" ? "display:none;" : ""}">${isGramMode() ? "משקל סופי אחרי בישול וסינון, גרם, לא חובה" : 'משקל סופי אחרי בישול וסינון, ק"ג, לא חובה'}</span> ${info('ריק = סכום הרכיבים הגולמיים. אם המתכון מתבשל, מתמצה או מסונן והמשקל יורד, למשל מ-0.733 ל-0.550, יש להוסיף נתון משקל סופי. העלות לגרם והעלות לק"ג יחושבו על המשקל הסופי, כך שהם מדויקים.')}</label>
                     <input type="text" inputmode="decimal" id="f-manual-weight" value="${existing ? (existing.is_auto_weight ? "" : gramsToKgText(existing.final_weight)) : draft && draft.final_weight > 0 ? gramsToKgText(draft.final_weight) : ""}" placeholder="${isGramMode() ? "למשל 550" : "למשל 0.550"}">
                     <div class="hint" id="f-weight-echo"></div></div>
             </div>
@@ -1350,6 +1350,8 @@ async function openRecipeModal(existing, container, draft = null) {
         overlay.querySelectorAll("#yield-mode [data-ym]").forEach((x) => x.classList.toggle("active", x === b));
         overlay.querySelector("#units-box").style.display = b.dataset.ym === "units" ? "" : "none";
         overlay.querySelector("#weight-box").style.display = b.dataset.ym === "units" ? "none" : "";
+        overlay.querySelector("#liter-label").style.display = b.dataset.ym === "liter" ? "" : "none";
+        overlay.querySelector("#weight-label").style.display = b.dataset.ym === "liter" ? "none" : "";
         markDirty(overlay);
         recalc();
     }; });
@@ -1687,6 +1689,7 @@ async function openRecipeModal(existing, container, draft = null) {
             items,
             draft_ingredients: draftIngredients,
             method: overlay.querySelector("#f-method").value,
+            measure: overlay.querySelector("#yield-mode .active").dataset.ym === "liter" ? "l" : "",
             yield_units: unitsMode() ? textToCount(overlay.querySelector("#f-units").value) || 0 : 0,
             notes: overlay.querySelector("#f-notes").value,
             final_weight: unitsMode() ? "" : String(textToGrams(overlay.querySelector("#f-manual-weight").value) ?? ""),

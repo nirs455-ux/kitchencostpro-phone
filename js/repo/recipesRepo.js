@@ -166,6 +166,7 @@ export async function saveRecipe(existingId, data) {
         status: draftIngredients.length ? "draft" : "ready",
         draft_ingredients: draftIngredients,
         ...(units ? { yield_units: units } : {}),
+        ...(data.measure === "l" ? { measure: "l" } : {}),
         method: (data.method || "").trim() || null,
         ...(data.notes !== undefined ? { notes: String(data.notes || "").trim() || null } : {}),
     };
@@ -182,6 +183,7 @@ export async function saveRecipe(existingId, data) {
             if (prev.tray_g) recipeRow.tray_g = prev.tray_g;
             if (prev.prep_since) recipeRow.prep_since = prev.prep_since;
             if (data.yield_units === undefined && prev.yield_units) recipeRow.yield_units = prev.yield_units;
+            if (data.measure === undefined && prev.measure) recipeRow.measure = prev.measure;
         }
         recipeRow.id = existingId;
     }

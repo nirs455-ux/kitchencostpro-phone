@@ -5,6 +5,7 @@ import { lacksWeight, noWeightMessage } from "../formulas.js";
 import { serviceConsumptionEvents } from "./serviceRepo.js";
 import { stockReport } from "../stockReport.js";
 import { notCounted } from "../countExtras.js";
+import { getSetting } from "./settingsRepo.js";
 
 const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 export { todayIso };
@@ -137,7 +138,10 @@ export async function loadStockReport(month) {
         purchases.push({ pantry_item_id: it.pantry_item_id, date: inv.invoice_date || "", qty: sign * (Number(it.quantity) || 0) * (it.stock_factor ?? 1), sum: sign * Math.abs(sum), supplier: suppliers.get(inv.supplier_id) || "" });
     }
     const products = [...ctx.pantry.values()].filter((p) => !p.parent_id && !notCounted(p));
-    return stockReport({ month, products, counts: await dbGetAll("inventoryCounts"), purchases, events, salesLines, dishes: ctx.dishes });
+    const report = stockReport({ month, products, counts: await dbGetAll("inventoryCounts"), purchases, events, salesLines, dishes: ctx.dishes });
+    const list = (await getSetting("extra_counts", [])).filter((x) => x.date >= report.range.from && x.date <= report.range.to).sort((a, b) => a.date.localeCompare(b.date));
+    report.processed = list.length ? list[list.length - 1] : null;
+    return report;
 }
 
 // דוח סטיות לתקופה (from, to]: מחשב עלות בפועל (ספירה + קניות - ספירה) מול תיאורטית (מכירות + פחת)

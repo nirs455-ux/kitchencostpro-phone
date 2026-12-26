@@ -35,6 +35,7 @@ function body(rep, open) {
     ${t.compared ? "" : '<div class="hint">להשוואה מול ספירה נדרשות שתי ספירות: בתחילת החודש ובסופו.</div>'}
     ${bars(rep.rows)}
     ${group(`מלאי לפי מוצר: ${rep.rows.length}`, byCategory(rep.rows).map(([c, rows]) => sub(c, rows.map((r) => item(r.name, gapText(r), `${rowLine(r)}${r.inPrep ? ` · מתוך הנספר בהכנות ${num(r.inPrep)}` : ""}${r.openDate ? `<br>ספירות: ${day(r.openDate)}${r.closeDate ? ` עד ${day(r.closeDate)}` : ""}` : ""}`, gapColor(r))).join(""))).join("") || '<div class="muted">אין נתונים לחודש זה.</div>')}
+    ${rep.processed ? group(`מועבד שנספר: ${rep.processed.rows.length}`, `<div class="muted">${day(rep.processed.date)}</div>` + rep.processed.rows.map((x) => item(x.name, `${num(x.qty)} ${escapeHtml(x.unit)}`, "")).join("")) : ""}
     ${group(`מה נמכר: ${rep.sold.length}`, rep.sold.map((s) => item(s.name, s.revenue ? money(s.revenue) : "", `${num(s.qty)} ${s.grams ? "גרם" : "מנות"}`)).join("") || '<div class="muted">לא דווחו מכירות.</div>')}
     ${group(`מה נקנה: ${rep.bought.length}`, byCategory(rep.bought).map(([c, rows]) => sub(c, rows.map((b) => item(b.name, money(b.sum), `${num(b.qty)} ${unitWord(b.unit_type)}${b.suppliers ? ` · ${escapeHtml(b.suppliers)}` : ""}`)).join(""))).join("") || '<div class="muted">אין קניות בחודש זה.</div>')}`;
 }
@@ -45,6 +46,7 @@ function text(rep, title) {
     if (t.compared) out.push(`חוסר בספירה: ${money(t.missing)}`, `עודף בספירה: ${money(t.extra)}`);
     const top = biggest(rep.rows);
     if (top.length) out.push("", "*ההפרשים הגדולים*", ...top.map((r) => `${r.name}: ${gapText(r)}. מוערך ${num(r.expected)}, נספר ${num(r.counted)} ${unitWord(r.unit_type)}`));
+    if (rep.processed) out.push("", "*מועבד שנספר*", ...rep.processed.rows.map((x) => `${x.name}: ${num(x.qty)} ${x.unit}`));
     if (rep.sold.length) out.push("", "*מה נמכר*", ...rep.sold.map((s) => `${s.name}: ${num(s.qty)}`));
     if (rep.bought.length) out.push("", "*מה נקנה*", ...rep.bought.map((b) => `${b.name}: ${num(b.qty)} ${unitWord(b.unit_type)}, ${money(b.sum)}`));
     return out.join("\n");

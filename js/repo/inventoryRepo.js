@@ -4,6 +4,8 @@ import { loadSalesCtx } from "./salesRepo.js";
 import { consumptionEvents, consumedBetween, theoreticalStock, countCutoff } from "../salesCalc.js";
 import { serviceConsumptionEvents } from "./serviceRepo.js";
 import { countableExtras, extrasToRaw, notCounted } from "../countExtras.js";
+import { getSetting, setSetting } from "./settingsRepo.js";
+import { getPrepLists } from "./prepListRepo.js";
 
 function lastCountOf(rows) {
     if (!rows || rows.length === 0) return null;
@@ -61,8 +63,17 @@ export async function buildInventoryView() {
     return out;
 }
 
-export async function buildCountExtras(countDate) {
-    return countableExtras(await loadSalesCtx(), countDate);
+export async function buildCountExtras() {
+    const prepIds = (await getPrepLists()).flatMap((l) => (l.items || []).map((i) => i.recipe_id).filter(Boolean));
+    return countableExtras(await loadSalesCtx(), prepIds);
+}
+
+// מה נספר בדף המועבד, לפי תאריך (לדוח החודשי)
+export async function saveExtraCounts(date, rows) {
+    if (!rows.length) return;
+    const all = await getSetting("extra_counts", []);
+    const prev = (all.find((x) => x.date === date) || { rows: [] }).rows.filter((r) => !rows.some((n) => n.id === r.id));
+    await setSetting("extra_counts", [...all.filter((x) => x.date !== date), { date, rows: [...prev, ...rows] }]);
 }
 
 // extras: מוצרים מעובדים והכנות שנספרו [{ id, qty }]. מחזיר מה נוסף לחומרי הגלם, ואילו חומרי גלם לא נספרו על המדף
