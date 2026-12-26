@@ -74,3 +74,19 @@ export function similarNames(names, item, pantryRows, saved = {}) {
         && !formWordConflict(name, item.name) && !formWordConflict(item.name, name)
         && (suggestPantry(name, [item]).length > 0 || !!smartMatch(name, [item])));
 }
+
+// רכיבים שנשמרו במזווה בלי מחיר ומוצרים עם מחיר שדומים להם: [{ item, options }]. משמש להצעת איחוד אחרי חשבונית
+export function pricelessPairs(pantryRows, usedIds, dismissed = []) {
+    const skip = new Set(dismissed);
+    const count = (p) => p.unit_type === "unit" && Number(p.unit_amount) > 0;
+    const fits = (a, b) => count(a) === count(b) && (a.unit_type === b.unit_type || [a, b].every((x) => x.unit_type === "weight" || x.unit_type === "liter"));
+    const priced = pantryRows.filter((p) => !p.parent_id && Number(p.price) > 0);
+    const out = [];
+    for (const item of pantryRows) {
+        if (item.parent_id || !item.price_missing || Number(item.price) > 0 || !usedIds.has(item.id)) continue;
+        const options = priced.filter((c) => fits(item, c) && !skip.has(`${item.id}:${c.id}`)
+            && (!!localSuggestion(item.name, [c]) || similarNames([item.name], c, [c]).length > 0));
+        if (options.length) out.push({ item, options });
+    }
+    return out;
+}

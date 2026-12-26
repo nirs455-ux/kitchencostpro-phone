@@ -1,6 +1,6 @@
 // אחרי הוספת חומר גלם: מה שוודאי משויך לבד למתכונים, ועל דומה שואלים פעם אחת
 import { openModal, closeModal, toast, busy, escapeHtml } from "../ui.js";
-import { autoLink, similarToItem, similarToItems, addLinks, applyLinks } from "../repo/linkRepo.js";
+import { autoLink, similarToItem, similarToItems, addLinks, applyLinks, findPricelessPairs, dismissPairs, mergeIntoPriceless } from "../repo/linkRepo.js";
 import { linkKey } from "../linkIngredients.js";
 import { linkQty } from "./recipesPage.js";
 
@@ -44,7 +44,9 @@ export async function linkAfterInvoice(itemIds) {
     const res = await autoLink(linkQty);
     if (res.lines) toast(`שויכו ${res.lines} רכיבים אוטומטית`);
     const rows = await similarToItems(ids);
-    if (!rows.length) return;
+    if (!rows.length) { await askMergePriceless(); return; }
+    let done;
+    const closed = new Promise((resolve) => { done = resolve; });
     // הצעה אחת: כבר מסומנת. כמה הצעות: בוחרים
     const ov = openModal(`
         <h2>🔗 שיוך למתכונים</h2>
@@ -55,7 +57,7 @@ export async function linkAfterInvoice(itemIds) {
         <div class="modal-actions">
             <button type="button" class="btn btn-secondary" id="ai-cancel">לא עכשיו</button>
             <button type="button" class="btn btn-primary" id="ai-save">שייך</button>
-        </div>`);
+        </div>`, { onClose: () => done() });
     ov.querySelector("#ai-cancel").onclick = () => closeModal();
     ov.querySelector("#ai-save").onclick = busy(async () => {
         const map = {};
@@ -65,5 +67,41 @@ export async function linkAfterInvoice(itemIds) {
             if (id) map[linkKey(r.name)] = id;
         });
         await saveLinks(map);
+    });
+    await closed;
+    await askMergePriceless();
+}
+
+// רכיבים בלי מחיר שיש להם מוצר דומה עם מחיר: שואלים אם זה אותו מוצר, ומאחדים
+export async function askMergePriceless(onMerged) {
+    const rows = await findPricelessPairs();
+    if (!rows.length) return;
+    const ov = openModal(`
+        <h2>🔗 איחוד מוצרים</h2>
+        <div class="hint">לרכיבים האלה אין מחיר. יש לסמן את המוצר שמתאים לכל אחד.</div>
+        ${rows.map((r, i) => r.options.length === 1
+            ? `<label style="display:flex;gap:10px;align-items:center;padding:8px 0"><input type="checkbox" id="mp-${i}" checked style="width:20px;height:20px;flex:none"><span><b>${escapeHtml(r.item.name)}</b> ← ${escapeHtml(r.options[0].name)}</span></label>`
+            : `<div class="field"><label><b>${escapeHtml(r.item.name)}</b></label><select id="mp-${i}"><option value="">לא לאחד</option>${r.options.map((o) => `<option value="${o.id}">${escapeHtml(o.name)}</option>`).join("")}</select></div>`).join("")}
+        <div class="modal-actions">
+            <button type="button" class="btn btn-secondary" id="mp-cancel">לא עכשיו</button>
+            <button type="button" class="btn btn-primary" id="mp-save">איחוד</button>
+        </div>`);
+    ov.querySelector("#mp-cancel").onclick = busy(async () => {
+        await dismissPairs(rows.flatMap((r) => r.options.map((o) => `${r.item.id}:${o.id}`)));
+        closeModal();
+    });
+    ov.querySelector("#mp-save").onclick = busy(async () => {
+        let merged = 0;
+        const failed = [], no = [];
+        for (const [i, r] of rows.entries()) {
+            const el = ov.querySelector(`#mp-${i}`);
+            const id = r.options.length === 1 ? (el.checked ? r.options[0].id : 0) : Number(el.value);
+            if (!id) { no.push(...r.options.map((o) => `${r.item.id}:${o.id}`)); continue; }
+            try { await mergeIntoPriceless(r.item.id, id); merged++; } catch (e) { failed.push(r.item.name); }
+        }
+        await dismissPairs(no);
+        closeModal();
+        if (failed.length) window.alert(`לא אוחדו: ${failed.join(", ")}`); else toast(`אוחדו ${merged} מוצרים`);
+        if (merged && onMerged) await onMerged();
     });
 }

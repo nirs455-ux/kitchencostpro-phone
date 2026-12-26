@@ -1,9 +1,10 @@
 // שמירת חיבורי רכיב-מוצר שאושרו, הפעלתם על כל המתכונים עם אותו רכיב, והצעות מעוזר ה-AI (רק שמות רכיבים ושמות מוצרים נשלחים).
-import { dbGetAll, dbGetByIndex } from "../db.js";
+import { dbGet, dbPut, dbGetAll, dbGetByIndex } from "../db.js";
 import { getSetting, setSetting } from "./settingsRepo.js";
 import { saveRecipe } from "./recipesRepo.js";
+import { mergePantryItems } from "./pantryMerge.js";
 import { geminiFetch } from "./gemini.js";
-import { buildLinkPrompt, parseLinkAnswer, splitDrafts, linkKey, certainLinks, similarNames } from "../linkIngredients.js";
+import { buildLinkPrompt, parseLinkAnswer, splitDrafts, linkKey, certainLinks, similarNames, pricelessPairs } from "../linkIngredients.js";
 
 const KEY = "ingredient_links";
 export async function getLinks() { return (await getSetting(KEY, {})) || {}; }
@@ -90,4 +91,21 @@ export async function similarToItems(itemIds) {
         if (options.length) out.push({ name: d.name, recipes: d.recipes, options });
     }
     return out;
+}
+
+export async function findPricelessPairs() {
+    const used = new Set((await dbGetAll("recipeItems")).map((r) => r.pantry_item_id));
+    return pricelessPairs(await dbGetAll("pantryItems"), used, (await getSetting("merge_dismissed", [])) || []);
+}
+
+export async function dismissPairs(keys) {
+    await setSetting("merge_dismissed", [...((await getSetting("merge_dismissed", [])) || []), ...keys]);
+}
+
+// השם של המטבח נשאר, והמחיר ושורות החשבונית עוברים אליו
+export async function mergeIntoPriceless(keepId, dropId) {
+    const keep = await dbGet("pantryItems", keepId), drop = await dbGet("pantryItems", dropId);
+    if (keep && drop && keep.unit_type !== drop.unit_type) await dbPut("pantryItems", { ...keep, unit_type: drop.unit_type }); // בלי מחיר: מקבל את יחידת הקנייה
+    try { await mergePantryItems(keepId, dropId); }
+    catch (e) { if (keep) await dbPut("pantryItems", keep); throw e; }
 }

@@ -50,6 +50,7 @@ import { translateRecipeTexts } from "../repo/translateRepo.js";
 import { langPickerHtml, bindLangPicker, translateForShare, hasForeignText, openWhatsapp } from "../shareLang.js";
 import { openLinkModal } from "./linkModal.js";
 import { autoLink } from "../repo/linkRepo.js";
+import { askMergePriceless } from "./autoLinkModal.js";
 
 let recipeFilter = "all"; // all | ready | draft
 
@@ -93,6 +94,7 @@ export async function renderRecipesPage(container) {
             const res = await autoLink(linkQty); // מוצרים שנוספו בינתיים (גם מחשבונית) משויכים כאן
             if (res.lines) toast(`שויכו ${res.lines} רכיבים אוטומטית`);
         } catch (e) { /* עזר בלבד */ }
+        askMergePriceless(() => renderRecipesPage(container)).catch(() => {}); // גם לחשבוניות שנשמרו קודם
     }
     const recipes = await listRecipesWithItems();
     recipes.sort((a, b) => a.category.localeCompare(b.category, "he") || a.name.localeCompare(b.name, "he"));
