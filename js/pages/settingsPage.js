@@ -13,6 +13,7 @@ import { saveQtyMode } from "../locale.js";
 import { getQtyMode } from "../qty.js";
 import { openTour } from "./tour.js";
 import { t, LANGS, getLang } from "../i18n.js";
+import { DISH_STYLES } from "./dishCard.js";
 import { renderCloudCard } from "../cloud/cloudUi.js";
 import { getUsdaKey, setUsdaKey } from "../repo/nutritionRepo.js";
 import { loadDemoData } from "../demoData.js";
@@ -26,6 +27,7 @@ export async function renderSettingsPage(container) {
     const producerOn = !!((await getSetting("producer_mode")) || (await getSetting("role")) === "producer");
     const lastExport = await getSetting("last_export");
     const currentTheme = (await getSetting("theme")) || "";
+    const cardStyle = (await getSetting("dish_card_style")) === "color" ? "color" : "bar";
     const pinSet = await hasPin();
     const trashCount = (await listInvoicesWithItems({ trashed: true })).length;
     const autoSave = !!(await getSetting("scan_autosave"));
@@ -78,6 +80,8 @@ export async function renderSettingsPage(container) {
                 <div class="card">
             <div class="card-title">שפה / Language</div>
             <div class="chips" id="lang-chips" style="margin-bottom:14px;">${LANGS.map((l) => `<button type="button" class="chip ${l.key === getLang() ? "active" : ""}" data-lang-key="${l.key}">${l.name}</button>`).join("")}</div>
+            <div class="card-title">עיצוב כרטיסי המנות</div>
+            <div class="chips" id="cards-chips" style="margin-bottom:14px;">${DISH_STYLES.map(([k, label]) => `<button type="button" class="chip ${k === cardStyle ? "active" : ""}" data-cards-key="${k}">${label}</button>`).join("")}</div>
             <div class="card-title">מראה האפליקציה ${info("יש לבחור ערכת עיצוב. השינוי מיידי, ואפשר להחליף בכל רגע.")}</div>
             <div class="chips" id="theme-chips">${THEMES.map((t) => `<button type="button" class="chip ${t.key === currentTheme ? "active" : ""}" data-theme-key="${t.key}"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${t.color};margin-left:6px;"></span>${t.label}</button>`).join("")}</div>
         </div>
@@ -178,6 +182,12 @@ export async function renderSettingsPage(container) {
     container.querySelector("#btn-save-usda").onclick = async () => { await setUsdaKey(container.querySelector("#f-usdakey").value); toast("נשמר"); };
     container.querySelectorAll("[data-lang-key]").forEach((b) => {
         b.onclick = async () => { await setSetting("language", b.dataset.langKey); location.reload(); };
+    });
+    container.querySelectorAll("[data-cards-key]").forEach((b) => {
+        b.onclick = async () => {
+            await setSetting("dish_card_style", b.dataset.cardsKey);
+            container.querySelectorAll("[data-cards-key]").forEach((x) => x.classList.toggle("active", x === b));
+        };
     });
     container.querySelectorAll("[data-theme-key]").forEach((b) => {
         b.onclick = async () => {

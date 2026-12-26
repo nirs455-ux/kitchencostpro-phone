@@ -11,9 +11,8 @@ import { needsWeighing } from "../freeItems.js";
 import { bindPickerButton, refreshPickerButton, resetPickerMemory } from "./ingredientPicker.js";
 import { attachBulk } from "../bulkSelect.js";
 import { matchesDeep, groupsEl, orderCategories } from "./listKit.js";
-import { dishCard, DISH_STYLES } from "./dishCard.js";
-import { getSetting, setSetting } from "../repo/settingsRepo.js";
-import { pickOption } from "../picker.js";
+import { dishCard } from "./dishCard.js";
+import { getSetting } from "../repo/settingsRepo.js";
 import { renderSalesTab, renderGapTab } from "./salesPage.js";
 import { assignAutoSubs, subOf } from "../autoGroups.js";
 import { h, openModal, closeModal, confirmDialog, toast, escapeHtml, money, info, busy, attemptClose, markDirty, cur, curLabel } from "../ui.js";
@@ -71,8 +70,8 @@ export async function renderDishesPage(container) {
     const dishes = await listDishesWithItems();
     dishes.sort((a, b) => a.name.localeCompare(b.name, "he"));
     let q = "", selecting = false;
-    let style = (await getSetting("dish_card_style", "bar")) === "color" ? "color" : "bar";
-    container.innerHTML = `${segHtml()}${dishes.length ? `<div class="px-top" style="flex-direction:row;align-items:center;"><input type="search" id="ds-q" placeholder="חיפוש מנה..." autocomplete="off" style="flex:1;min-width:0;"><button type="button" class="btn btn-secondary btn-small" id="ds-style" aria-label="תצוגה" style="flex:none;">🎨</button><span id="ds-bulk"></span></div>` : ""}<div id="dishes-list"></div><button class="fab-add" id="btn-add">+</button>`;
+    const style = (await getSetting("dish_card_style", "bar")) === "color" ? "color" : "bar";
+    container.innerHTML = `${segHtml()}${dishes.length ? `<div class="px-top" style="flex-direction:row;align-items:center;"><input type="search" id="ds-q" placeholder="חיפוש מנה..." autocomplete="off" style="flex:1;min-width:0;"><span id="ds-bulk"></span></div>` : ""}<div id="dishes-list"></div><button class="fab-add" id="btn-add">+</button>`;
     wireSeg(container);
     const list = container.querySelector("#dishes-list");
     if (dishes.length) {
@@ -98,14 +97,6 @@ export async function renderDishesPage(container) {
     const onBtn = container.querySelector('[data-b="on"]'), offBtn = container.querySelector('[data-b="off"]');
     if (onBtn) onBtn.addEventListener("click", () => { selecting = true; draw(); });
     if (offBtn) offBtn.addEventListener("click", () => { selecting = false; draw(); });
-    const styleBtn = container.querySelector("#ds-style");
-    if (styleBtn) styleBtn.onclick = async () => {
-        const v = await pickOption({ title: "תצוגה", options: DISH_STYLES.map(([value, label]) => ({ value, label })), value: style });
-        if (!v) return;
-        style = v;
-        await setSetting("dish_card_style", v);
-        draw();
-    };
     container.querySelector("#btn-add").onclick = () => openDishModal(null, container);
 }
 

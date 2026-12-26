@@ -31,6 +31,7 @@ export async function openSetupWizard({ onDone } = {}) {
         currency: (await getSetting("currency")) || "ILS",
         units: (await getSetting("units")) || "metric",
         qty: (await getSetting("qty_mode")) === "kg" ? "kg" : "g",
+        cards: (await getSetting("dish_card_style")) === "color" ? "color" : "bar",
         producer: !!((await getSetting("producer_mode")) || (await getSetting("role")) === "producer"),
     };
     const root = document.createElement("div");
@@ -41,6 +42,7 @@ export async function openSetupWizard({ onDone } = {}) {
     const close = async (save) => {
         if (save) await saveLocale({ country: state.country, currency: state.currency, units: state.units, language: state.lang });
         if (save) await saveQtyMode(state.qty);
+        if (save) await setSetting("dish_card_style", state.cards);
         await setSetting("setup_done", true);
         if (!(await getSetting("role"))) await setSetting("role", "manager");
         if (save) await setAddon("producer", !!state.producer); // מסנכרן גם את producer_mode
@@ -57,6 +59,7 @@ export async function openSetupWizard({ onDone } = {}) {
             <div class="wiz-body">
                 <h1>${t("w1.title")}</h1><p class="muted">${t("w1.sub")}</p>
                 ${LANGS.map((l) => `<button type="button" class="wiz-opt ${state.lang === l.key ? "on" : ""}" data-lang="${l.key}"><b>${escapeHtml(l.name)}</b></button>`).join("")}
+                <div class="field" style="margin-top:14px;"><label>${t("w1.cards")}</label>${["bar", "color"].map((k) => `<button type="button" class="wiz-opt ${state.cards === k ? "on" : ""}" data-cards="${k}"><b>${t(`w1.cards.${k}`)}</b></button>`).join("")}</div>
                 <div class="field" style="margin-top:14px;"><label>${t("c.country")}</label><select id="w-country">${COUNTRIES.map((x) => `<option value="${x.key}" ${x.key === state.country ? "selected" : ""}>${t(`country.${x.key}`)}</option>`).join("")}</select></div>
                 <div class="field"><label>${t("c.currency")}</label><select id="w-cur">${Object.keys(CURRENCIES).map((k) => `<option value="${k}" ${k === state.currency ? "selected" : ""}>${t(`cur.${k}`)}</option>`).join("")}</select></div>
                 <div class="field"><label>${t("c.qty")}</label><select id="w-qty"><option value="g" ${state.qty === "g" ? "selected" : ""}>${t("qty.g")}</option><option value="kg" ${state.qty === "kg" ? "selected" : ""}>${t("qty.kg")}</option></select></div>
@@ -67,6 +70,7 @@ export async function openSetupWizard({ onDone } = {}) {
         q("#w-exit").onclick = () => close(false);
         q("#w-go").onclick = () => close(true);
         root.querySelectorAll("[data-lang]").forEach((o) => { o.onclick = () => { state.lang = o.dataset.lang; setLang(state.lang); draw(); }; });
+        root.querySelectorAll("[data-cards]").forEach((o) => { o.onclick = () => { state.cards = o.dataset.cards; draw(); }; });
         q("#w-country").onchange = (e) => { const c = countryByKey(e.target.value); state.country = c.key; state.currency = c.currency; state.units = c.units; draw(); };
         q("#w-cur").onchange = (e) => { state.currency = e.target.value; };
         q("#w-qty").onchange = (e) => { state.qty = e.target.value === "kg" ? "kg" : "g"; };

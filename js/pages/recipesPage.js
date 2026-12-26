@@ -879,17 +879,13 @@ function openAllergenModal(row, byId, labelNames, onSaved) {
 function scanNoticeHtml(draft) {
     const unmatched = [], fuzzy = [], noQty = [];
     for (const ing of draft.ingredients) {
-        if (!ing.pantry_item_id) {
-            unmatched.push(`${ing.original_name}${ing.original_quantity ? ` (${ing.original_quantity} ${ing.original_unit || ""})` : ""}`);
-        } else if (ing.fuzzy) {
-            fuzzy.push(`"${ing.original_name}" ← "${ing.matched_name}"`);
-        }
+        if (!ing.pantry_item_id) unmatched.push(ing.original_name);
+        else if (ing.fuzzy) fuzzy.push(`${ing.original_name} ← ${ing.matched_name}`);
         if (ing.pantry_item_id && !ing.quantity_g) noQty.push(ing.original_name);
     }
-    let html = "";
-    if (unmatched.length) html += `<div><b>לא נמצאו בחומרי הגלם:</b> ${unmatched.map(escapeHtml).join(", ")}<br>אפשר להוסיף אותם לחומרי הגלם, ➕ בכל שורה, לבחור מוצר קיים, או לשמור כטיוטה ולהשלים אחר כך.</div>`;
-    if (fuzzy.length) html += `<div style="margin-top:6px;"><b>התאמות משוערות - בדוק:</b> ${fuzzy.map(escapeHtml).join(", ")}</div>`;
-    if (noQty.length) html += `<div style="margin-top:6px;"><b>חסרה כמות:</b> ${noQty.map(escapeHtml).join(", ")}</div>`;
+    // כותרת קצרה ושורה לכל מוצר, בלי הסברים
+    const group = (title, list) => (list.length ? `<div style="margin-bottom:8px;"><b>${title}</b>${list.map((x) => `<div>${escapeHtml(x)}</div>`).join("")}</div>` : "");
+    const html = group("חסרים בחומרי הגלם", unmatched) + group("שויכו, יש לבדוק", fuzzy) + group("חסרה כמות", noQty);
     return `<div class="hint-warn">${html || "כל המרכיבים זוהו. יש לבדוק את הכמויות לפני שמירה."}</div>`;
 }
 

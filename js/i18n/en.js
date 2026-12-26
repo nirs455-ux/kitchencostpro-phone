@@ -12,7 +12,10 @@ export default {
     "w1.sub": "Choose a language and a currency and you are ready. You can change everything later in Settings.",
     "w1.producer": "I am also a producer",
     "w1.producerSub": "I sell packaged products: labels, allergens and nutrition values",
-    "w1.go": "Start",
+    "w1.cards": "Dish card style",
+"w1.cards.bar": "Clean with a bar",
+"w1.cards.color": "Colorful",
+"w1.go": "Start",
 
     "w.s.lang": "Language",
     "w.s.agent": "AI assistant",

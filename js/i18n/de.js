@@ -12,7 +12,10 @@ export default {
     "w1.sub": "Wähle Sprache und Währung, und es kann losgehen. Alles lässt sich später in den Einstellungen ändern.",
     "w1.producer": "Ich bin auch Hersteller",
     "w1.producerSub": "Ich verkaufe verpackte Produkte: Etiketten, Allergene und Nährwerte",
-    "w1.go": "Los geht's",
+    "w1.cards": "Design der Gerichtekarten",
+"w1.cards.bar": "Schlicht mit Balken",
+"w1.cards.color": "Farbig",
+"w1.go": "Los geht's",
 
     "w.s.lang": "Sprache",
     "w.s.agent": "KI-Assistent",

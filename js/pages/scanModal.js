@@ -462,7 +462,7 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
             const special = !!(it.deposit || it.fee); // פיקדון וחיוב נלווה תמיד מוצגים, כדי שאפשר לראות ולשנות את הסוג
             if (needsAttention) attentionCount++; else if (!promo && !special) okCount++;
             const row = h(`
-                <div class="item-row-inputs" data-ok="${needsAttention || promo || special ? 0 : 1}" style="${needsAttention || promo || special ? "" : "display:none;"}${priceChanged ? "border-color:var(--danger);background:#fdecea;" : ""}">
+                <div class="item-row-inputs" data-ok="${needsAttention || promo || special ? 0 : 1}" style="${needsAttention || promo || special ? "" : "display:none;"}${priceChanged ? "border-color:var(--danger);background:var(--danger-soft);" : ""}">
                     <div class="top-line">
                         <span><strong>שורה ${idx + 1}</strong>${promo ? ` ${promoBadge()}` : ""}</span>
                         <div class="btn-row">
