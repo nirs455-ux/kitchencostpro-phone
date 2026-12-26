@@ -76,3 +76,18 @@ export async function aiLinkSuggestions(apiKey, names, pantryRows) {
     if (text.startsWith("```")) { text = text.split("```")[1]; if (text.startsWith("json")) text = text.slice(4); }
     return parseLinkAnswer(JSON.parse(text.trim()), names, pantryRows);
 }
+
+// אחרי חשבונית: רכיבים פתוחים שדומים למוצרים שהגיעו בה: [{ name, recipes, options: [{ id, name }] }]
+export async function similarToItems(itemIds) {
+    const all = await dbGetAll("pantryItems");
+    const ids = new Set(itemIds.map(Number));
+    const items = all.filter((p) => ids.has(p.id));
+    const open = await openDraftNames();
+    const saved = await getLinks();
+    const out = [];
+    for (const d of open.values()) {
+        const options = items.filter((it) => similarNames([d.name], it, all, saved).length).map((it) => ({ id: it.id, name: it.name }));
+        if (options.length) out.push({ name: d.name, recipes: d.recipes, options });
+    }
+    return out;
+}

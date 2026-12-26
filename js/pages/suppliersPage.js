@@ -1,3 +1,4 @@
+import { linkAfterInvoice } from "./autoLinkModal.js";
 import { linkPromos } from "../deals.js";
 import { promoBadge, promoDetails, bindPromoBadges } from "./promoBadge.js";
 import { listSuppliers, addSupplier, renameSupplier, deleteSupplier, getSupplierDeleteInfo, listInvoicesWithItems, saveInvoice, validateInvoicePayload, deleteInvoice, monthlySummaryBySupplier,
@@ -893,6 +894,7 @@ function openInvoiceModal(existing, suppliers, pantryItems, container) {
             renderSuppliersPage(container);
             const changes = await priceChanges({ thresholdPct: 10, invoiceId: savedId });
             if (changes.length) await showPriceChangesDialog(changes);
+            if (data.document_type !== "credit") linkAfterInvoice((data.items || []).map((x) => x.pantry_item_id)).catch(() => {}); // עזר בלבד
         } catch (e) {
             const el = overlay.querySelector(".error-msg");
             el.textContent = e.message;

@@ -59,12 +59,13 @@ export function showAffectedDishesDialog(dishes) {
 export async function showPriceChangesDialog(changes, title = "שינויי מחיר בחשבונית") {
     if (!changes.length) return;
     const html = await renderPriceChangeRows(changes);
+    let done;
+    const closed = new Promise((resolve) => { done = resolve; });
     const overlay = openModal(`
         <h2>${title} ${info("מחיר ליחידת חומרי גלם מול הקנייה הקודמת של אותו מוצר, שינוי של 10% ומעלה.")}</h2>
         ${html}
         <div class="modal-actions"><button type="button" class="btn btn-primary" id="pa-close">הבנתי</button></div>
-    `);
-    await new Promise((resolve) => {
-        overlay.querySelector("#pa-close").onclick = () => { closeModal(); resolve(); };
-    });
+    `, { onClose: () => done() }); // גם סגירה בלחיצה בחוץ ממשיכה הלאה
+    overlay.querySelector("#pa-close").onclick = () => closeModal();
+    await closed;
 }

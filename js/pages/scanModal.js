@@ -13,6 +13,7 @@ import { FILE_ACCEPT, DOC_ACCEPT } from "../filePrep.js";
 import { driveButtonHtml, pickFromDrive, warmDrivePicker, ONEDRIVE_LOGO } from "../cloud/drivePicker.js";
 import { logError } from "../errorLog.js";
 import { priceChanges, findDuplicateInvoice } from "../repo/suppliersRepo.js";
+import { linkAfterInvoice } from "./autoLinkModal.js";
 import { duplicateHtml } from "./duplicateWarn.js";
 import { depositTotal } from "../deposits.js";
 import { totalsReference, vatLines, reconcileGap, depositFromKind } from "../invoiceParse.js";
@@ -722,6 +723,7 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
                 const changes = await priceChanges({ thresholdPct: 10, invoiceId: result.invoice_id });
                 if (changes.length) await showPriceChangesDialog(changes);
             }
+            linkAfterInvoice(result.pantry_item_ids).catch(() => {}); // עזר בלבד
         } catch (e) {
             const el = overlay.querySelector("#scan-apply-error");
             el.textContent = e.message;
