@@ -3,7 +3,7 @@
 import { dbGetAll, dbGet, dbPut } from "../db.js";
 import { geminiFetch } from "./gemini.js";
 import { estimateYield } from "../yieldKb.js";
-import { matchPantryName, sameWords, conflicts, safePair, findSameNew, normName, suggestPantry, isLookalikeFix, fixKey, findSupplierId, dictDifferent, dictSame, otherKind } from "../scanMatch.js";
+import { matchPantryName, sameWords, conflicts, safePair, findSameNew, normName, suggestPantry, isLookalikeFix, fixKey, findSupplierId, dictDifferent, dictSame, dictAsk, otherKind } from "../scanMatch.js";
 import { CATEGORY_GROUPS, UNIT_TYPES } from "../constants.js";
 import { saveInvoice, validateInvoicePayload, invoiceNo } from "./suppliersRepo.js";
 import { getSetting, setSetting } from "./settingsRepo.js";
@@ -176,7 +176,7 @@ export async function scanInvoiceImage(apiKey, file, onRetry) {
 
         // ה-AI חיבר בין שני סוגים מאותה משפחה (קמח 00 וקמח לבן): לא מחליטים לבד, שואלים
         let doubt = null;
-        if (match && auto && otherKind(name, match.name) && !dictSame(name, match.name)) { if (!dictDifferent(name, match.name)) doubt = match.name; match = null; auto = false; }
+        if (match && auto && (dictAsk(name, match.name) || (otherKind(name, match.name) && !dictSame(name, match.name)))) { if (!dictDifferent(name, match.name)) doubt = match.name; match = null; auto = false; }
 
         enrichedItems.push({
             name: fixed ? match.name : match ? name : withEggSize(name, it.foreign_name), orig_name: it.foreign_name || name, translated_from: it.foreign_name || null, quantity, unit_price: unitPrice, qty_fixed: !!it.qty_fixed, line_mismatch: !!it.line_mismatch, printed_total: it.printed_total ?? null, deposit: detectDeposit(name),

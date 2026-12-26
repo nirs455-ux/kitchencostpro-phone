@@ -1,4 +1,4 @@
-import { DICT_SAME, DICT_DIFFERENT } from "./matchDict.js";
+import { DICT_SAME, DICT_DIFFERENT, DICT_ASK } from "./matchDict.js";
 // התאמת שם מוצר שנסרק לחומר גלם קיים - טהור (בלי רשת/DB), כדי שחשבונית שנסרקת שוב לא תשאל על כל שורה.
 
 export const AUTO_ACCEPT = 0.85; // דמיון מעל זה: מתאימים אוטומטית (ומסמנים בשורה)
@@ -18,9 +18,12 @@ export function normName(s) {
         .toLowerCase();
 }
 
+// מילים שקיצור הסיומת הופך אותן למוצר אחר ("אורזו" אינו "אורז")
+const KEEP_WORDS = new Set(["אורזו", "בייגלה"]);
 // מילה בלי סיומות ריבוי ונקבה ובלי ה' הידיעה, כדי ש"עגבניה" ו"עגבניות" ייחשבו אותה מילה
 export function stemWord(w) {
     let s = w.replace(/^ה(?=.{3})/, "");
+    if (KEEP_WORDS.has(s)) return s;
     if (s.length > 4 && /(ים|ות)$/.test(s)) s = s.slice(0, -2);
     else if (s.length > 3 && /[היתו]$/.test(s)) s = s.slice(0, -1);
     return s;
@@ -37,7 +40,7 @@ const oneLetterApart = (a, b) => {
 };
 // אותן מילים (בלי סדר, ריבוי ויחיד זהים)
 // קבוצת המספרים בשם (3.0 = 3, בלי סדר): חלב 3% ו-חלב 2% הם מוצרים שונים
-const digitsOf = (s) => [...new Set((normName(s).match(/\d+(?:[.,]\d+)?/g) || []).map((n) => String(parseFloat(n.replace(",", ".")))))].sort().join("|");
+const digitsOf = (s) => [...new Set((normName(s).match(/\d+(?:[.,]\d+)?/g) || []).map((n) => (/^0+$/.test(n) ? n : String(parseFloat(n.replace(",", "."))))))].sort().join("|"); // "00" אינו "0"
 export const sameDigits = (a, b) => digitsOf(a) === digitsOf(b);
 // אחוזים בשם (3%): חייבים להיות זהים. מספרים אחרים (גודל אריזה) נבדקים רק כששני הצדדים מכילים מספרים
 const pctOf = (s) => [...new Set((normName(s).match(/\d+(?:[.,]\d+)?\s*%/g) || []).map((n) => String(parseFloat(n.replace(",", ".")))))].sort().join("|");
@@ -58,9 +61,30 @@ export function conflicts(a, b) {
 const dictKey = (s) => `${[...new Set(stemsOf(s))].sort().join(" ")} ${digitsOf(s)}`.trim();
 const pairKey = (a, b) => [dictKey(a), dictKey(b)].sort().join("|");
 const dictSet = (text) => new Set(text.split("\n").filter(Boolean).map((l) => l.split("=")).filter(([a, b]) => dictKey(a) !== dictKey(b)).map(([a, b]) => pairKey(a, b)));
-let sameSet = null, differentSet = null;
+let sameSet = null, differentSet = null, askSet = null;
 export const dictSame = (a, b) => digitsOf(a) === digitsOf(b) && (sameSet || (sameSet = dictSet(DICT_SAME))).has(pairKey(a, b));
-export const dictDifferent = (a, b) => (differentSet || (differentSet = dictSet(DICT_DIFFERENT))).has(pairKey(a, b));
+export const dictDifferent = (a, b) => (differentSet || (differentSet = dictSet(DICT_DIFFERENT))).has(pairKey(a, b)) || otherFlour(a, b) || freshVsPickle(a, b);
+// זוגות שטבח היה שואל עליהם: גם כשה-AI חיבר ביניהם, לא מחליטים לבד
+export const dictAsk = (a, b) => (askSet || (askSet = dictSet(DICT_ASK))).has(pairKey(a, b));
+
+// קמח עם סוג ברור (00, לחם, מלא, כוסמין) מול קמח מסוג אחר: מוצר אחר, בלי לשאול. "קמח" סתם נשאר לשאלה
+const FLOUR_TYPES = new Set(["00", "0", "70", "80", "לבן", "לחם", "מלא", "תופח", "כוסמין", "כוסמת", "שיפון", "שקדים", "תירס", "חומוס", "אורז", "קוקוס", "מניטובה", "דורום", "קייק"].map((w) => unfinal(stemWord(w))));
+function flourType(name) {
+    const s = allStems(name);
+    return s[0] === "קמח" ? [...new Set(s.slice(1).filter((w) => FLOUR_TYPES.has(w)))].sort().join(" ") : "";
+}
+function otherFlour(a, b) {
+    const x = flourType(a), y = flourType(b);
+    return !!x && !!y && x !== y && !dictSame(a, b);
+}
+
+// מלפפון עם גודל (81/95) הוא מלפפון חמוץ מפח
+const isCucumber = (n) => /(^|\s)ה?מלפ(פון|פונים|'|׳)/.test(normName(n));
+const isSizedPickle = (n) => isCucumber(n) && /\d{2,3}\s*[\/-]\s*\d{2,3}/.test(normName(n));
+const isPickle = (n) => /חמוץ|חמוצ|כבוש|במלח|בחומץ/.test(n) || isSizedPickle(n);
+function freshVsPickle(a, b) {
+    return isCucumber(a) && isCucumber(b) && isPickle(a) !== isPickle(b);
+}
 
 // pantryRows: חומרי גלם (בלי תתי-מוצרים). aliases: { שם-בקבלה-באותיות-קטנות: מזהה-חומר-גלם }. aiName: השם שה-AI בחר מהמזווה.
 // מחזיר { match } או null: התאמה רק כשהיא בטוחה (שם זהה, כינוי, בחירת AI, או אותן מילים). בלי הצעות ובלי ניחוש לפי אותיות.
@@ -85,6 +109,10 @@ export function matchPantryName(name, pantryRows, aliases = {}, aiName = null, f
     if (same) return { ...out, match: same, auto: true, score: 0.9 };
     const known = pantryRows.find((r) => dictSame(raw, r.name));
     if (known) return { ...out, match: known, auto: true, score: 0.9 };
+    if (isSizedPickle(raw)) {
+        const pickles = pantryRows.filter((r) => isCucumber(r.name) && isPickle(r.name) && !isSizedPickle(r.name));
+        if (pickles.length === 1) return { ...out, match: pickles[0], auto: true, score: 0.9 };
+    }
     return out;
 }
 
