@@ -98,6 +98,15 @@ export function findSupplierId(suppliers, aliasMap, printed, aiMatch = null) {
 const SUGGEST_NOISE = new Set(["מס", "חלק", "ארגז", "אריזה", "יח", "קג", "ק", "ג", "גר", "של", "עם", "בלי"]);
 const coreStems = (s) => [...new Set(stemsOf(s).filter((w) => w.length > 1 && !SUGGEST_NOISE.has(w)))];
 
+// משפחות שבהן המילה השנייה היא המוצר: שמן זית אינו שמן קנולה, קמח 00 אינו קמח לבן
+const FAMILIES = new Set(["שמן", "קמח", "חומץ", "גבינה", "גבינת", "רוטב", "אבקת", "סוכר", "מלח", "רסק", "מיץ", "אורז"].map((w) => unfinal(stemWord(w))));
+// כל המילים כולל מספרים (00), בלי מילות אריזה
+const allStems = (s) => normName(s).split(/[\s,.;:\-\/()"'%!?]+/).filter((w) => w && !SUGGEST_NOISE.has(w)).map((w) => unfinal(stemWord(w)));
+export function otherKind(a, b) {
+    const x = allStems(a), y = allStems(b);
+    return x.length > 1 && y.length > 1 && x[0] === y[0] && FAMILIES.has(x[0]) && x[1] !== y[1];
+}
+
 // הצעות לשורה בחשבונית שלא הותאמה: שם גלם ואז תארים. שם הגלם הוא המילה הראשונה ("בצל" ב"בצל לבן מקולף").
 // מוצעים חומרי גלם עם אותו שם גלם (כל הסוגים והצבעים), או כאלה שכל מילותיהם מופיעות בשורה. תואר לבדו ("לבן") לא יוצר הצעה.
 // שם גלם דו-מילתי ("תפוח אדמה"): כשמילה שנייה משותפת לחלק מהמוצרים, רק הם מוצעים (תפוח אדמה ולא תפוח עץ).
@@ -111,7 +120,7 @@ export function suggestPantry(name, pantryRows, limit = 4) {
         if (r.parent_id) continue;
         const p = coreStems(r.name);
         if (!p.length) continue;
-        if (conflicts(name, r.name) || pctOf(name) !== pctOf(r.name)) continue;
+        if (conflicts(name, r.name) || otherKind(name, r.name) || pctOf(name) !== pctOf(r.name)) continue;
         const strong = p.every((w) => q.includes(w));
         if (p[0] !== head && !strong) continue;
         cands.push({ r, p, strong });

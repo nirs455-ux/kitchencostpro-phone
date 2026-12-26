@@ -55,6 +55,12 @@ const estYieldFields = (name, unitType, frozen) => {
 // שם הספק זהה לשם הלקוח = ה-AI לקח את הלקוח ("לכבוד") בטעות: לא מציעים אותו כספק
 const sameName = (a, b) => { const n = (x) => String(x || "").replace(/[^\p{L}\p{N}]/gu, "").toLowerCase(); return !!n(a) && !!n(b) && (n(a) === n(b) || n(a).includes(n(b)) || n(b).includes(n(a))); };
 
+// ה-AI לא בטוח אם זה אותו מוצר: שואלים את המשתמש כן או לא
+function askAbout(maybe, pantryRows) {
+    const r = maybe ? pantryRows.find((x) => !x.parent_id && normName(x.name) === normName(maybe)) : null;
+    return r ? { id: r.id, name: r.name, price: r.price, category: r.category, unit_type: r.unit_type } : null;
+}
+
 export async function scanInvoiceImage(apiKey, file, onRetry) {
     if (!apiKey) throw new Error("עוזר AI לא זמין כרגע.");
     // הכנת הקובץ: תמונה (מכווצת) / PDF נשלחים כמו שהם; Word / Excel / טקסט וכו' - חילוץ טקסט
@@ -177,6 +183,7 @@ export async function scanInvoiceImage(apiKey, file, onRetry) {
             matched_price: match ? match.price : null,
             matched_unit_type: match ? match.unit_type : null,
             known_suppliers: match ? knownSupplierIds(match, lastSupplier.get(match.id)) : [],
+            ask: match ? null : askAbout(it.pantry_maybe, pantryRows),
             suggestions: match ? [] : suggestPantry(name, pantryRows).map((s) => { const r = pantryRows.find((x) => x.id === s.id); return { ...s, category: r.category, unit_type: r.unit_type }; }),
         });
     }

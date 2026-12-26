@@ -1,6 +1,6 @@
 // חיבור בין שם רכיב כפי שכתוב במתכון ("שומן בוקס") לבין מוצר בחומרי הגלם ("שומן בקר B קפוא..."). טהור (בלי DOM/DB/רשת).
 // חיבור שהמשתמש אישר נשמר לפי שם הרכיב ומשמש בפעם הבאה. לבד מתחבר רק מה שוודאי (חיבור שמור או אותו שם); דומה: שואלים.
-import { normName, matchPantryName, suggestPantry } from "./scanMatch.js";
+import { otherKind, normName, matchPantryName, suggestPantry } from "./scanMatch.js";
 import { smartMatch, formWordConflict } from "./nameMatch.js";
 
 export const linkKey = (name) => normName(name);
@@ -71,7 +71,7 @@ export function certainLinks(names, pantryRows, saved = {}) {
 // אחרי הוספת מוצר: שמות רכיב שדומים לו אבל לא ודאיים, לשאלה. מילות צורה (מיץ, אבקת, זרעי) מפרידות בין מוצרים
 export function similarNames(names, item, pantryRows, saved = {}) {
     return names.filter((name) => !localSuggestion(name, pantryRows, saved)
-        && !formWordConflict(name, item.name) && !formWordConflict(item.name, name)
+        && !otherKind(name, item.name) && !formWordConflict(name, item.name) && !formWordConflict(item.name, name)
         && (suggestPantry(name, [item]).length > 0 || !!smartMatch(name, [item])));
 }
 

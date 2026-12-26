@@ -456,7 +456,7 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
                 flags.push("השם מופיע יותר מפעם אחת בקבלה - ייתכן שצריך לאחד שורות");
             }
             // שורה "תקינה" = מוכרת בחומרי הגלם, בלי חריגות ובלי שינוי מחיר מעל 5% - מוסתרת, ורק מה שדורש תשומת לב מוצג
-            const needsAttention = (!it.matched_pantry_item_id && !it.deposit && !it.promo && !it.fee) || nameEmpty || noPrice || it.qty_fixed || it.line_mismatch || flags.length > 0 || relChange >= 0.05;
+            const needsAttention = (!!it.ask || !it.matched_pantry_item_id && !it.deposit && !it.promo && !it.fee) || nameEmpty || noPrice || it.qty_fixed || it.line_mismatch || flags.length > 0 || relChange >= 0.05;
             const promo = links.get(idx);
             // שורה עם מבצע מוצגת תמיד, כדי שהתג ייראה
             const special = !!(it.deposit || it.fee); // פיקדון וחיוב נלווה תמיד מוצגים, כדי שאפשר לראות ולשנות את הסוג
@@ -479,13 +479,14 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
                     ${it.translated_from ? `<div class="hint">בחשבונית: ${escapeHtml(it.translated_from)}</div>` : ""}
                     <div class="field"><label>שם מוצר</label><input type="text" id="scan-name-${idx}" value="${escapeHtml(it.name)}"></div>
                     <div class="field"><label>סוג שורה</label><select id="scan-kind-${idx}">${KIND_OPTIONS.map(([v, l]) => `<option value="${v}" ${kindOf(it) === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
-                    ${it.auto_matched ? `<div class="hint">זוהה כ-"${escapeHtml(it.auto_matched)}" שבחומרי הגלם</div>` : ""}
+                    ${it.auto_matched ? `<div class="hint">זוהה כ-"${escapeHtml(it.auto_matched)}" שבחומרי הגלם <button type="button" class="btn btn-secondary btn-small" data-unlink="${idx}">זה מוצר חדש</button></div>` : ""}
+                    ${it.ask && !it.matched_pantry_item_id && !it.deposit && !it.promo && !it.fee ? `<div class="hint">זה אותו מוצר כמו <b>${escapeHtml(it.ask.name)}</b>?</div><div class="btn-row" style="margin:4px 0;"><button type="button" class="btn btn-primary btn-small" data-ask="${idx}:yes">כן</button><button type="button" class="btn btn-secondary btn-small" data-ask="${idx}:no">לא</button></div>` : ""}
                     ${askSupplier(it) ? `<div class="hint-warn">${it.known_suppliers.map((id) => escapeHtml(supplierName(id))).join(", ")} כבר מספק את המוצר הזה. זה ספק נוסף למוצר?</div>
                         <div class="btn-row" style="margin:4px 0;"><button type="button" class="btn ${it._sup === "add" ? "btn-primary" : "btn-secondary"} btn-small" data-sup="${idx}:add">כן, ספק נוסף</button><button type="button" class="btn ${it._sup === "add" ? "btn-secondary" : "btn-primary"} btn-small" data-sup="${idx}:replace">לא, במקום</button></div>
                         ${it._sup === "add" ? `<div class="hint">מחיר חדש לפריט: ממוצע של ${cur()}${Number(it.matched_price || 0).toFixed(2)} ${escapeHtml(supplierName(it.known_suppliers[0]))} ו-${cur()}${cmpPrice.toFixed(2)} ${escapeHtml(supplierName(askSupplier(it).current))} = ${cur()}${((Number(it.matched_price || 0) + cmpPrice) / 2).toFixed(2)}</div>` : ""}` : ""}
                     ${it._manual ? `<div class="hint">חובר ל-"${escapeHtml(it._manual)}" לפי בחירתך. השם יישמר לפעם הבאה. <button type="button" class="btn btn-secondary btn-small" data-unlink="${idx}">זה מוצר חדש</button></div>` : ""}
                     ${it.deposit_return ? '<div class="hint">החזרת פיקדון: הסכום יורד מהחשבונית, והכמות יורדת מהיתרה אצל הספק</div>' : it.promo ? '<div class="hint">מבצע / הנחה</div>' : it.fee ? '<div class="hint">חיוב נלווה: נשמר בחשבונית בלבד, לא בחומרי הגלם</div>' : it.deposit === "crate" ? '<div class="hint">פיקדון על אריזה שחוזרת לספק</div>' : it.deposit === "keg" ? '<div class="hint">פיקדון חבית</div>' : it.deposit === "bottle" ? '<div class="hint">פיקדון בקבוקים</div>' : ""}
-                    ${!it.matched_pantry_item_id && !it.deposit && !it.promo && !it.fee && it.suggestions && it.suggestions.length ? `<div class="hint">אולי זה אחד מחומרי הגלם האלה? לחיצה מחברת אליו:</div><div class="pk-chips" style="flex-wrap:wrap;">${it.suggestions.map((s, k) => `<button type="button" class="chip" data-sug="${idx}:${k}">${escapeHtml(s.name)}${s.unpriced ? ", ללא מחיר" : ` (${cur()}${Number(s.price).toFixed(2)})`}</button>`).join("")}</div>` : ""}
+                    ${!it.ask && !it.matched_pantry_item_id && !it.deposit && !it.promo && !it.fee && it.suggestions && it.suggestions.length ? `<div class="hint">אולי זה אחד מחומרי הגלם האלה? לחיצה מחברת אליו:</div><div class="pk-chips" style="flex-wrap:wrap;">${it.suggestions.map((s, k) => `<button type="button" class="chip" data-sug="${idx}:${k}">${escapeHtml(s.name)}${s.unpriced ? ", ללא מחיר" : ` (${cur()}${Number(s.price).toFixed(2)})`}</button>`).join("")}</div>` : ""}
                     <div class="field"><label id="scan-qty-label-${idx}">כמות</label><input type="number" step="any" id="scan-qty-${idx}" value="${it.quantity}"></div>
                     <div class="field">
                         <label><span id="scan-price-label-${idx}">${it.promo ? "סכום ההנחה" : "מחיר ליחידה"}</span>${priceChanged ? "<span> - שונה מהמחיר הקיים!</span>" : ""}</label>
@@ -576,10 +577,18 @@ export async function openScanModal({ supplierAware, onDone, initialFile = null 
                 Object.assign(scannedItems[i], { matched_pantry_item_id: s.id, matched_category: s.category, matched_price: s.price, matched_unit_type: s.unit_type, auto_matched: null, _manual: s.name });
                 renderResults();
             }; });
+            row.querySelectorAll("[data-ask]").forEach((b) => { b.onclick = () => {
+                captureInputs();
+                const s = it.ask;
+                if (b.dataset.ask.endsWith(":yes")) Object.assign(it, { matched_pantry_item_id: s.id, matched_category: s.category, matched_price: s.price, matched_unit_type: s.unit_type, auto_matched: null, _manual: s.name });
+                else it.suggestions = (it.suggestions || []).filter((x) => x.id !== s.id);
+                it.ask = null;
+                renderResults();
+            }; });
             const unlinkBtn = row.querySelector("[data-unlink]");
             if (unlinkBtn) unlinkBtn.onclick = () => {
                 captureInputs();
-                Object.assign(it, { matched_pantry_item_id: null, matched_category: null, matched_price: null, matched_unit_type: null, _manual: null });
+                Object.assign(it, { matched_pantry_item_id: null, matched_category: null, matched_price: null, matched_unit_type: null, auto_matched: null, _manual: null });
                 renderResults();
             };
             const promoBtn = row.querySelector("[data-promo]");
