@@ -101,12 +101,12 @@ async function gemini(parts) {
 const listElements = (page) => page.evaluate(() => {
     document.querySelectorAll("[data-jimmy]").forEach((e) => e.removeAttribute("data-jimmy"));
     const out = [];
-    const overlays = document.querySelectorAll(".modal-overlay");
+    const overlays = document.querySelectorAll(".modal-overlay, .picker"); // גם בוחר המרכיבים הוא חלון עליון
     const scope = overlays.length ? overlays[overlays.length - 1] : document.body;
     for (const el of scope.querySelectorAll("*")) {
         const tag = el.tagName.toLowerCase();
         const control = ["button", "a", "input", "select", "textarea", "summary"].includes(tag);
-        const clickable = !control && getComputedStyle(el).cursor === "pointer" && getComputedStyle(el.parentElement).cursor !== "pointer";
+        const clickable = !control && (el.classList.contains("pk-row") || (getComputedStyle(el).cursor === "pointer" && getComputedStyle(el.parentElement).cursor !== "pointer"));
         if (!control && !clickable) continue;
         const r = el.getBoundingClientRect();
         if (!r.width || !r.height || getComputedStyle(el).visibility === "hidden") continue;
