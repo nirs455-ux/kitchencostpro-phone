@@ -1,0 +1,42 @@
+name: ג'ימי טסטים
+
+on:
+  push:
+    branches: [main]
+    paths: ["js/**", "css/**", "index.html", "jimmy/**", ".github/workflows/jimmy.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jimmy
+  cancel-in-progress: true
+
+jobs:
+  jimmy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install browser
+        run: |
+          npm install --no-save --no-package-lock playwright@1.65.2
+          npx playwright install --with-deps chromium
+      - name: Calculation checks
+        run: node jimmy/run.mjs checks
+      - name: New chef
+        if: always()
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: node jimmy/run.mjs chef
+      - name: Keep report, screenshots and backup
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jimmy
+          path: jimmy-out/
+          retention-days: 30
