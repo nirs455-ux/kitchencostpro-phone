@@ -1,0 +1,189 @@
+// ג'ימי טסטים. שני תפקידים:
+//   node jimmy/run.mjs checks  - בודק חישובים מול תשובות ידועות, בלי AI
+//   node jimmy/run.mjs chef    - שף חדש: Gemini רואה את המסך ומנסה לבצע משימות בלי הסבר
+import http from "node:http";
+import { readFile, writeFile, appendFile, mkdir } from "node:fs/promises";
+import path from "node:path";
+import { chromium } from "playwright";
+
+const ROOT = process.cwd();
+const OUT = path.join(ROOT, "jimmy-out");
+const PORT = 8799;
+const BASE = `http://127.0.0.1:${PORT}`;
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".webmanifest": "application/manifest+json", ".png": "image/png", ".svg": "image/svg+xml" };
+
+const server = http.createServer(async (req, res) => {
+    let p = decodeURIComponent(new URL(req.url, BASE).pathname);
+    if (p.endsWith("/")) p += "index.html";
+    const file = path.join(ROOT, p);
+    if (!file.startsWith(ROOT + path.sep)) { res.writeHead(403).end(); return; }
+    try {
+        const body = await readFile(file);
+        res.writeHead(200, { "content-type": `${TYPES[path.extname(file)] || "application/octet-stream"}; charset=utf-8` }).end(body);
+    } catch { res.writeHead(404).end(); }
+});
+
+async function openPhone() {
+    const browser = await chromium.launch();
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "he-IL", timezoneId: "Asia/Jerusalem", serviceWorkers: "block", hasTouch: true });
+    // ג'ימי לא נוגע בשום שירות חיצוני: לא בעוזר ה-AI של האפליקציה ולא במכסה שלו
+    await context.route("**/*", (route) => (route.request().url().startsWith(BASE) ? route.continue() : route.abort()));
+    const page = await context.newPage();
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("dialog", (d) => d.accept().catch(() => {}));
+    await page.goto(BASE);
+    await page.waitForTimeout(2500);
+    return { browser, page, errors };
+}
+
+const report = async (text) => {
+    await appendFile(path.join(OUT, "report.md"), text + "\n");
+    if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, text + "\n");
+};
+
+async function checks() {
+    const { browser, page, errors } = await openPhone();
+    const { results, backup } = await page.evaluate(async () => (await import("/jimmy/checks.js")).runChecks());
+    await writeFile(path.join(OUT, "jimmy-backup.json"), JSON.stringify(backup));
+    for (const tab of ["home", "pantry", "recipes", "dishes", "inventory"]) {
+        await page.goto(`${BASE}/#${tab}`);
+        await page.reload();
+        await page.waitForTimeout(1500);
+        await page.screenshot({ path: path.join(OUT, `screen-${tab}.png`), fullPage: true });
+    }
+    await browser.close();
+    const bad = results.filter((r) => !r.ok);
+    await report(`## בדיקת חישובים\n\n${results.length - bad.length} מתוך ${results.length} עברו.`);
+    if (bad.length) await report(`\n| בדיקה | יצא | צפוי |\n|---|---|---|\n${bad.map((r) => `| ${r.name} | ${r.got} | ${r.want} |`).join("\n")}`);
+    if (errors.length) await report(`\nשגיאות בדפדפן:\n${[...new Set(errors)].map((e) => `- ${e}`).join("\n")}`);
+    await report(`\nידוע ועדיין לא נבדק כאן: ניכוי מע"מ בסריקת קבלה.`);
+    if (bad.length || errors.length) process.exitCode = 1;
+}
+
+// ---- שף חדש ----
+const MODELS = ["gemini-3.6-flash", "gemini-2.5-flash", "gemini-2.5-flash-lite"];
+const TASKS = [
+    "להוסיף חומר גלם: עגבניה, 6 שקלים לקילו.",
+    "ליצור מתכון בשם סלט עגבניות עם 500 גרם מהעגבניה שהוספת.",
+    "לתמחר מנה מהמתכון ולמצוא כמה היא עולה לך וכמה אחוז זה מהמחיר. מחיר מכירה 40 שקלים.",
+    "למצוא איפה מזמינים סחורה מספק.",
+];
+const MAX_STEPS = 16;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let calls = 0;
+
+async function gemini(parts) {
+    let last = "";
+    for (let attempt = 0; attempt < 6; attempt++) {
+        const model = MODELS[Math.min(Math.floor(attempt / 2), MODELS.length - 1)];
+        await sleep(6000); // קצב איטי, לא לחרוג מהמכסה
+        calls++;
+        try {
+            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+                method: "POST",
+                headers: { "content-type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY },
+                body: JSON.stringify({ contents: [{ parts }], generationConfig: { responseMimeType: "application/json", temperature: 0.2 } }),
+                signal: AbortSignal.timeout(60000),
+            });
+            if (res.ok) {
+                const json = await res.json();
+                return JSON.parse(json.candidates[0].content.parts.map((p) => p.text || "").join(""));
+            }
+            last = `${model}: ${res.status}`;
+            if (res.status === 429) await sleep(30000);
+        } catch (e) { last = `${model}: ${e.name}`; }
+    }
+    throw new Error(`Gemini לא ענה (${last})`);
+}
+
+// מה שאפשר ללחוץ או למלא כרגע, ממוספר
+const listElements = (page) => page.evaluate(() => {
+    document.querySelectorAll("[data-jimmy]").forEach((e) => e.removeAttribute("data-jimmy"));
+    const out = [];
+    const overlays = document.querySelectorAll(".modal-overlay");
+    const scope = overlays.length ? overlays[overlays.length - 1] : document.body;
+    for (const el of scope.querySelectorAll("*")) {
+        const tag = el.tagName.toLowerCase();
+        const control = ["button", "a", "input", "select", "textarea", "summary"].includes(tag);
+        const clickable = !control && getComputedStyle(el).cursor === "pointer" && getComputedStyle(el.parentElement).cursor !== "pointer";
+        if (!control && !clickable) continue;
+        const r = el.getBoundingClientRect();
+        if (!r.width || !r.height || getComputedStyle(el).visibility === "hidden") continue;
+        const n = out.length;
+        el.setAttribute("data-jimmy", n);
+        const label = (el.getAttribute("aria-label") || el.closest("label")?.textContent || el.closest(".field")?.querySelector("label")?.textContent || el.textContent || el.placeholder || "").replace(/\s+/g, " ").trim().slice(0, 70);
+        const options = tag === "select" ? [...el.options].map((o) => o.textContent.trim()).slice(0, 20) : undefined;
+        out.push({ id: n, type: el.type && tag === "input" ? `input ${el.type}` : tag, label, ...(el.value && tag !== "button" ? { value: String(el.value).slice(0, 40) } : {}), ...(el.placeholder ? { placeholder: el.placeholder } : {}), ...(options ? { options } : {}) });
+        if (out.length >= 90) break;
+    }
+    return out;
+});
+
+async function act(page, a) {
+    const el = page.locator(`[data-jimmy="${Number(a.id)}"]`);
+    if (a.action === "click") await el.click({ timeout: 5000 });
+    else if (a.action === "type") await el.fill(String(a.text ?? ""), { timeout: 5000 });
+    else if (a.action === "select") await el.selectOption({ label: String(a.text ?? "") }, { timeout: 5000 });
+    else if (a.action === "scroll") await page.mouse.wheel(0, 600);
+    else if (a.action === "back") await page.goBack();
+    await page.waitForTimeout(900);
+}
+
+async function chef() {
+    if (!process.env.GEMINI_API_KEY) { await report("## שף חדש\n\nאין מפתח, התפקיד לא רץ."); return; }
+    const { browser, page, errors } = await openPhone();
+    const log = [];
+    for (let t = 0; t < TASKS.length; t++) {
+        const history = [];
+        let result = "לא הושלמה";
+        try {
+            for (let step = 0; step < MAX_STEPS; step++) {
+                const elements = await listElements(page);
+                const shot = await page.screenshot();
+                const prompt = `את/ה שף ישראלי שפותח בפעם הראשונה אפליקציה לניהול מטבח, בטלפון, בלי הוראות.
+המשימה: ${TASKS[t]}
+מה עשית עד עכשיו: ${JSON.stringify(history)}
+רכיבים על המסך: ${JSON.stringify(elements)}
+לפי צילום המסך והרשימה, בחר/י צעד אחד. אם משהו לא ברור, כתוב/כתבי בשדה confusion מה בדיוק לא ברור, במשפט קצר בעברית. אם אין בלבול, השאר/י ריק.
+להחזיר JSON בלבד: {"action":"click|type|select|scroll|back|done|give_up","id":0,"text":"","why":"","confusion":""}`;
+                const a = await gemini([{ text: prompt }, { inline_data: { mime_type: "image/png", data: shot.toString("base64") } }]);
+                const target = elements.find((e) => e.id === Number(a.id));
+                const entry = { action: a.action, on: target?.label || "", text: a.text || "", confusion: a.confusion || "" };
+                if (a.action === "done" || a.action === "give_up") {
+                    history.push(entry);
+                    result = a.action === "done" ? "לדעתו הושלמה" : `ויתר: ${a.why || ""}`;
+                    break;
+                }
+                try { await act(page, a); } catch { entry.failed = true; }
+                history.push(entry);
+            }
+        } catch (e) { result = e.message; }
+        await page.screenshot({ path: path.join(OUT, `chef-task-${t + 1}.png`) });
+        log.push({ task: TASKS[t], result, steps: history });
+        if (result.startsWith("Gemini")) break;
+    }
+    await browser.close();
+    await writeFile(path.join(OUT, "chef-log.json"), JSON.stringify(log, null, 2));
+
+    let text = `## שף חדש\n\n| משימה | צעדים | תוצאה |\n|---|---|---|\n${log.map((l) => `| ${l.task} | ${l.steps.length} | ${l.result.replace(/\s+/g, " ")} |`).join("\n")}\n`;
+    try {
+        const sum = await gemini([{ text: `לפניך יומן של שף שניסה אפליקציית מטבח בפעם הראשונה: ${JSON.stringify(log)}\nכתוב/כתבי סיכום קצר בעברית פשוטה. רק מה שעולה מהיומן, בלי להמציא. JSON בלבד: {"clear":["מה היה ברור ומהיר"],"stuck":["איפה נתקע או התלבט, ועל איזה כפתור"],"suggest":["הצעה קצרה לתיקון"]}` }]);
+        for (const [title, key] of [["ברור ומהיר", "clear"], ["נתקע או התלבט", "stuck"], ["הצעות", "suggest"]]) {
+            text += `\n### ${title}\n${(sum[key] || []).map((x) => `- ${x}`).join("\n")}\n`;
+        }
+    } catch (e) { text += `\nהסיכום לא נוצר: ${e.message}\n`; }
+    if (errors.length) text += `\nשגיאות בדפדפן:\n${[...new Set(errors)].map((e) => `- ${e}`).join("\n")}\n`;
+    await report(text + `\nקריאות ל-Gemini: ${calls}`);
+}
+
+await mkdir(OUT, { recursive: true });
+await new Promise((r) => server.listen(PORT, "127.0.0.1", r));
+try {
+    await (process.argv[2] === "chef" ? chef() : checks());
+} catch (e) {
+    await report(`ג'ימי נעצר: ${e.message}`);
+    process.exitCode = 1;
+} finally {
+    server.close();
+}
