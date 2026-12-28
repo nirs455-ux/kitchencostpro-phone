@@ -1,4 +1,4 @@
-const CACHE_NAME = "kcp-v267";
+const CACHE_NAME = "kcp-v268";
 const NET_TIMEOUT_MS = 4000;
 const ASSETS = [
     "./",

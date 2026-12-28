@@ -105,12 +105,12 @@ export async function renderInventoryPage(container) {
         const rows = [];
         for (const it of inCat) {
             const row = h(`<div class="inv-item" data-name="${escapeHtml(normalize(it.name + " " + cat))}">
-                <div class="inv-info"><div class="px-name">${escapeHtml(it.name)}</div><div class="px-meta">${escapeHtml(it.unit)}</div></div>
-                <input type="text" inputmode="decimal" class="count-input" id="count-${it.id}" data-extra="1" data-name="${escapeHtml(it.name)}" data-unit="${escapeHtml(it.unit)}" data-factor="1" placeholder="כמות">
+                <div class="inv-info"><div class="px-name">${escapeHtml(it.name)}</div><div class="px-meta">${escapeHtml(it.unit)}${it.expected != null ? ` · מוערך: <b>${it.expected}</b>` : ""}</div></div>
+                <input type="text" inputmode="decimal" class="count-input" id="count-${it.id}" data-extra="1" data-name="${escapeHtml(it.name)}" data-unit="${escapeHtml(it.unit)}" data-expected="${it.expected ?? ""}" data-factor="1" placeholder="כמות">
             </div>`);
             body.appendChild(row);
             rows.push({ el: row, it });
-            countRows.push({ n: countRows.length + 1, tab: "done", id: it.id, name: it.name, cat, unit: it.unit, expected: null });
+            countRows.push({ n: countRows.length + 1, tab: "done", id: it.id, name: it.name, cat, unit: it.unit, expected: it.expected ?? null });
             row.querySelector("input").addEventListener("input", () => updateProgress());
         }
         done.appendChild(sec);
@@ -186,12 +186,13 @@ export async function renderInventoryPage(container) {
             if (input.value === "") return;
             const pantry_item_id = input.id.replace("count-", "");
             const n = parseFloat(String(input.value).replace(",", "."));
-            if (input.dataset.extra) { prepared.push({ id: Number(pantry_item_id), qty: n, name: input.dataset.name, unit: input.dataset.unit }); return; }
+            if (input.dataset.extra) { prepared.push({ id: Number(pantry_item_id), qty: n, name: input.dataset.name, unit: input.dataset.unit, ...(input.dataset.expected ? { expected: Number(input.dataset.expected) } : {}) }); return; }
             counts.push({ pantry_item_id, counted_quantity: Number.isNaN(n) ? "x" : String(Math.round(n * (parseFloat(input.dataset.factor) || 1) * 10000) / 10000) });
         });
         try {
             const plan = await planCountExtras(countDate, counts, prepared);
-            await saveInventoryCounts(countDate, counts, container.querySelector("#count-when").value === "start", plan.added);
+            // ספירה של דף המועבד בלבד תקינה גם בלי חומרי גלם
+            if (counts.length || !prepared.length) await saveInventoryCounts(countDate, counts, container.querySelector("#count-when").value === "start", plan.added);
             await saveExtraCounts(countDate, prepared);
             toast("נשמר");
             await renderInventoryPage(container);

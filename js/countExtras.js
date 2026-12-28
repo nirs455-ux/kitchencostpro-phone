@@ -11,7 +11,7 @@ export const notCounted = (p) => !!(p && (p.free || p.category === "ללא על�
 
 // יחידת הספירה של מתכון, לפי מה שנשמר בו: יחידות, ליטר או ק"ג
 export const recipeUnit = (r) => (Number(r.yield_units) > 0 ? "יח'" : r.measure === "l" ? "ל'" : 'ק"ג');
-const gramsPer = (r) => (Number(r.yield_units) > 0 ? Number(r.final_weight) / Number(r.yield_units) : 1000);
+export const gramsPer = (r) => (Number(r.yield_units) > 0 ? Number(r.final_weight) / Number(r.yield_units) : 1000);
 
 // דף המועבד נבנה לפי המנות וההכנות: המתכונים שהן צריכות (כולל תתי-מתכונים), והמוצרים המעובדים שבתוכם
 export function countableExtras(ctx, prepRecipeIds = []) {
@@ -34,7 +34,7 @@ export function countableExtras(ctx, prepRecipeIds = []) {
         const r = ctx.recipes.get(id);
         if (r.status === "draft" || !(ctx.recipeItems.get(id) || []).length) continue;
         if (lacksWeight(r) || !(Number(r.final_weight) > 0)) { unweighed.push(r.name); continue; }
-        preps.push({ id: -id, name: r.name, sub: r.category || "מתכונים", unit: recipeUnit(r) });
+        preps.push({ id: -id, name: r.name, sub: r.category || "מתכונים", unit: recipeUnit(r), per: gramsPer(r) });
     }
     const processed = [...productIds].map((id) => ({ id, name: ctx.pantry.get(id).name, sub: "מוצרים מעובדים", unit: ctx.pantry.get(id).unit_type === "liter" ? "ל'" : 'ק"ג' }));
     return { preps: preps.sort(byName), processed: processed.sort(byName), unweighed };

@@ -1,9 +1,10 @@
 // לוגיקת ספירת מלאי - תרגום מדויק של inventory_page / save_inventory_counts.
 import { dbGetAll, dbGet, dbAtomic } from "../db.js";
 import { loadSalesCtx } from "./salesRepo.js";
-import { consumptionEvents, consumedBetween, theoreticalStock, countCutoff } from "../salesCalc.js";
+import { consumptionEvents, consumedBetween, theoreticalStock, countCutoff, prepSkipped } from "../salesCalc.js";
 import { serviceConsumptionEvents } from "./serviceRepo.js";
-import { countableExtras, extrasToRaw, notCounted } from "../countExtras.js";
+import { countableExtras, extrasToRaw, notCounted, gramsPer } from "../countExtras.js";
+import { buildMiseStock, saveMiseCount } from "./miseRepo.js";
 import { getSetting, setSetting } from "./settingsRepo.js";
 import { getPrepLists } from "./prepListRepo.js";
 
@@ -65,12 +66,24 @@ export async function buildInventoryView() {
 
 export async function buildCountExtras() {
     const prepIds = (await getPrepLists()).flatMap((l) => (l.items || []).map((i) => i.recipe_id).filter(Boolean));
-    return countableExtras(await loadSalesCtx(), prepIds);
+    const mise = new Map((await buildMiseStock()).map((r) => [r.id, r]));
+    const out = countableExtras(await loadSalesCtx(), [...prepIds, ...mise.keys()]);
+    // הכנה שבוצעה נמצאת במלאי מיז אן פלאס, ומשם הכמות המוערכת
+    for (const p of out.preps) { const m = mise.get(-p.id); if (m) p.expected = Math.round((m.grams / p.per) * 100) / 100; }
+    return out;
 }
 
 // מה נספר בדף המועבד, לפי תאריך (לדוח החודשי)
 export async function saveExtraCounts(date, rows) {
     if (!rows.length) return;
+    // הכנה שבוצעה: הספירה מעדכנת את מלאי מיז אן פלאס. חומרי הגלם שלה כבר ירדו
+    const ctx = await loadSalesCtx();
+    const done = {};
+    for (const { id, qty } of rows) {
+        const r = id < 0 ? ctx.recipes.get(-id) : null;
+        if (r && prepSkipped(r, date)) done[-id] = qty * gramsPer(r);
+    }
+    if (Object.keys(done).length) await saveMiseCount(done);
     const all = await getSetting("extra_counts", []);
     const prev = (all.find((x) => x.date === date) || { rows: [] }).rows.filter((r) => !rows.some((n) => n.id === r.id));
     await setSetting("extra_counts", [...all.filter((x) => x.date !== date), { date, rows: [...prev, ...rows] }]);
