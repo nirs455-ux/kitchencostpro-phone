@@ -77,7 +77,7 @@ const report = async (text) => {
 };
 
 async function checks() {
-    const { browser, page, errors } = await openPhone();
+    const { browser, page, errors } = await openPhone({ ai: process.argv[2] === "chef" });
     const { results, backup } = await page.evaluate(async () => (await import("/jimmy/checks.js")).runChecks());
     await writeFile(path.join(OUT, "jimmy-backup.json"), JSON.stringify(backup));
     await page.evaluate(async () => {
@@ -215,7 +215,7 @@ async function chef() {
     const started = Date.now();
     if (!process.env.GEMINI_API_KEY) { await report("## שף חדש\n\nאין מפתח, התפקיד לא רץ."); return; }
     try { await scanning(); } catch (e) { await report(`## צילום עם בינה\n\nנעצר: ${e.message}`); }
-    const { browser, page, errors } = await openPhone();
+    const { browser, page, errors } = await openPhone({ ai: process.argv[2] === "chef" });
     // השף מקבל מסעדה עובדת, עם אותם נתוני בדיקה
     await page.evaluate(async () => (await import("/jimmy/checks.js")).runChecks());
     await page.goto(`${BASE}/#home`);

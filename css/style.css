@@ -415,6 +415,19 @@ body[data-cook="1"] .cost-only, body[data-cook="1"] .mgr-only { display: none !i
 
 .inv-item { display: flex; align-items: center; gap: 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 9px 11px; margin-bottom: 6px; }
 .inv-info { flex: 1; min-width: 0; }
+.count-item, .rt-item { flex-wrap: wrap; gap: 6px; }
+.count-item .inv-info { flex-basis: 100%; }
+.count-ctl { display: flex; align-items: center; gap: 8px; width: 100%; }
+.step-btn { min-width: 48px; height: 44px; font-size: 22px; font-family: inherit; border-radius: 10px; border: 1px solid var(--input-border); background: var(--surface-2); color: var(--text); cursor: pointer; }
+.step-btn:disabled { opacity: 0.35; }
+.inv-item .count-ctl .count-input { flex: 1; width: auto; min-width: 0; height: 44px; }
+.count-plus { display: none; height: 44px; padding: 0 10px; font-family: inherit; border-radius: 10px; border: 1px solid var(--brand); background: var(--brand-soft); color: var(--text); }
+.count-ctl:focus-within .count-plus { display: block; }
+.count-sum { width: 100%; }
+.count-sum:empty { display: none; }
+.rt-head, .rt-picks { display: flex; align-items: center; gap: 8px; width: 100%; }
+.rt-head .px-name { flex: 1; min-width: 0; }
+.rt-picks select { flex: 1; min-width: 0; font-family: inherit; font-size: 15px; padding: 8px; border-radius: 10px; border: 1px solid var(--input-border); background: var(--bg); color: var(--text); }
 .inv-item .count-input { width: 88px; text-align: center; font-size: 16px; padding: 9px 6px; border-radius: 10px; border: 1px solid var(--input-border); background: var(--bg); color: var(--text); font-family: inherit; }
 .inv-sub { margin: 4px 14px 6px; color: var(--text-2); font-size: 13px; font-weight: 700; }
 

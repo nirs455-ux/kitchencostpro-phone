@@ -56,7 +56,7 @@ export async function buildInventoryView() {
         const wasted = consumedBetween(events, p.id, countCutoff(last), "", ["waste"]);
         const theoretical = theoreticalStock({ lastCounted: lastCountedQuantity, purchased, soldConsumed, wasted });
         out.push({
-            id: p.id, name: p.name, category: p.category, subcategory: p.subcategory || "", unit_type: p.unit_type, pkg_size: p.pkg_size || 0,
+            id: p.id, name: p.name, category: p.category, subcategory: p.subcategory || "", unit_type: p.unit_type, pkg_size: p.pkg_size || 0, price: p.price || 0, is_frozen: !!p.is_frozen,
             last_count_date: lastCountDate, last_counted_quantity: lastCountedQuantity,
             purchased_since: purchased, sold_since: soldConsumed, waste_since: wasted, theoretical_quantity: theoretical,
         });
