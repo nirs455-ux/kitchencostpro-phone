@@ -181,6 +181,7 @@ async function openDishModal(existing, container) {
             <div class="error-msg"></div>
         </div>
         <div class="pg-foot"><div class="hint-warn" id="dish-partial" style="display:none;">העלות חלקית: חסרים רכיבים או משקל סופי. אחוז העלות והרווח אינם מדויקים.</div><div class="pg-sum"><span>עלות המנה</span><b id="cost-display">${cur()}0.00</b></div>
+            <div class="pg-sum"><span>פודקוסט</span><b id="fc-display">—</b></div>
             <div class="pg-sum"><span>מחיר כולל מע"מ</span><b id="sell-display">—</b></div>
             <button type="button" class="btn btn-primary btn-block" id="btn-save">שמירת מנה</button></div>
     `, { page: true });
@@ -353,6 +354,8 @@ async function openDishModal(existing, container) {
         const vatPct = parseFloat(overlay.querySelector("#f-vat").value) || 0;
         const sellingPrice = priceBeforeVat * (1 + vatPct / 100);
         const preview = overlay.querySelector("#pricing-preview");
+        const fc = overlay.querySelector("#fc-display"); // בפס שתמיד רואים. עלות חלקית או בלי מחיר: אין מספר
+        fc.textContent = "—"; fc.style.color = "";
         if (priceBeforeVat > 0) {
             const r = computeDishPricing(total, sellingPrice, vatPct);
             const tone = r.food_cost_pct > 33 ? "var(--danger)" : r.food_cost_pct > 30 ? "var(--warn-border)" : "var(--ok)";
@@ -369,6 +372,7 @@ async function openDishModal(existing, container) {
             `;
             const sd = overlay.querySelector("#sell-display");
             if (sd) sd.textContent = money(sellingPrice);
+            if (overlay.querySelector("#dish-partial").style.display === "none" && total > 0) { fc.textContent = `${r.food_cost_pct.toFixed(1)}%`; fc.style.color = tone; }
         } else {
             preview.innerHTML = `<div class="card-row"><span class="muted">יש להזין מחיר, ידנית או דרך מכפיל/יעד למעלה, כדי לראות רווחיות</span></div>`;
             const sd = overlay.querySelector("#sell-display");
