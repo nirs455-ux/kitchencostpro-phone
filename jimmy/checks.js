@@ -13,6 +13,7 @@ import { buildInventoryView, saveInventoryCounts } from "../js/repo/inventoryRep
 import { dishAllergens } from "../js/dishInfo.js";
 import { planPrep } from "../js/prepPlan.js";
 import { exportAllData } from "../js/export.js";
+import { runOps } from "./ops.js";
 
 // ספק, שם, קטגוריה, יחידה, כמות בקבלה, מחיר נטו
 const PRODUCTS = [
@@ -50,8 +51,9 @@ export async function runChecks() {
     const results = [];
     const check = (name, got, want, tolerance = 0.011) => {
         const ok = typeof want === "number" ? Math.abs(Number(got) - want) <= tolerance : String(got) === String(want);
-        results.push({ name, got, want, ok });
+        results.push({ group, name, got: typeof got === "number" ? Math.round(got * 1000) / 1000 : got, want: typeof want === "number" ? Math.round(want * 1000) / 1000 : want, ok });
     };
+    let group = "בסיס";
     if ((await dbGetAll("pantryItems")).length) throw new Error("המסד לא ריק");
 
     await setSetting("addons", ["stock", "orders", "prep", "scan"]);
@@ -114,6 +116,8 @@ export async function runChecks() {
     check("אחרי התייקרות, רוטב בולונז", (await dbGet("recipes", recipes["רוטב בולונז"])).total_cost, 85.71);
     check("אחרי התייקרות, פנה בולונז", (await dbGet("dishes", dishes["פנה בולונז"])).total_cost, 8.87);
     check("אחרי התייקרות, פנה עגבניות", (await dbGet("dishes", dishes["פנה עגבניות"])).total_cost, 5.54);
+
+    await runOps((g, name, got, want, tolerance) => { group = g; check(name, got, want, tolerance); }, day);
 
     return { results, backup: await exportAllData({ images: false }) };
 }

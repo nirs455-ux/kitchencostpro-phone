@@ -46,30 +46,44 @@ async function checks() {
     const { browser, page, errors } = await openPhone();
     const { results, backup } = await page.evaluate(async () => (await import("/jimmy/checks.js")).runChecks());
     await writeFile(path.join(OUT, "jimmy-backup.json"), JSON.stringify(backup));
-    for (const tab of ["home", "pantry", "recipes", "dishes", "inventory"]) {
+    await page.evaluate(async () => {
+        const { setSetting } = await import("/js/repo/settingsRepo.js");
+        await setSetting("addons", ["stock", "orders", "prep", "scan", "producer", "pct", "est", "yield", "cloud"]);
+    });
+    const broken = [];
+    for (const tab of ["home", "pantry", "processing", "inventory", "waste", "recipes", "dishes", "suppliers", "prep", "producer", "files", "settings"]) {
+        const before = errors.length;
         await page.goto(`${BASE}/#${tab}`);
         await page.reload();
         await page.waitForTimeout(1500);
         await page.screenshot({ path: path.join(OUT, `screen-${tab}.png`), fullPage: true });
+        const text = await page.locator("#view").innerText();
+        if (errors.length > before || text.includes("שגיאה בטעינת הדף") || text.trim() === "טוען...") broken.push(tab);
     }
     await browser.close();
     const bad = results.filter((r) => !r.ok);
-    await report(`## בדיקת חישובים\n\n${results.length - bad.length} מתוך ${results.length} עברו.`);
+    await report(`## בדיקת תפעול מסעדה\n\n${results.length - bad.length} מתוך ${results.length} עברו.\n\n| נושא | עבר | מתוך |\n|---|---|---|`);
+    for (const g of new Set(results.map((r) => r.group))) await report(`| ${g} | ${results.filter((r) => r.group === g && r.ok).length} | ${results.filter((r) => r.group === g).length} |`);
+    await report(`\nמסכים שנפתחו: ${12 - broken.length} מתוך 12${broken.length ? `. תקולים: ${broken.join(", ")}` : ""}`);
     if (bad.length) await report(`\n| בדיקה | יצא | צפוי |\n|---|---|---|\n${bad.map((r) => `| ${r.name} | ${r.got} | ${r.want} |`).join("\n")}`);
     if (errors.length) await report(`\nשגיאות בדפדפן:\n${[...new Set(errors)].map((e) => `- ${e}`).join("\n")}`);
     await report(`\nידוע ועדיין לא נבדק כאן: ניכוי מע"מ בסריקת קבלה.`);
-    if (bad.length || errors.length) process.exitCode = 1;
+    if (bad.length || errors.length || broken.length) process.exitCode = 1;
 }
 
 // ---- שף חדש ----
 const MODELS = ["gemini-3.6-flash", "gemini-2.5-flash", "gemini-2.5-flash-lite"];
 const TASKS = [
-    "להוסיף חומר גלם: עגבניה, 6 שקלים לקילו.",
-    "ליצור מתכון בשם סלט עגבניות עם 500 גרם מהעגבניה שהוספת.",
-    "לתמחר מנה מהמתכון ולמצוא כמה היא עולה לך וכמה אחוז זה מהמחיר. מחיר מכירה 40 שקלים.",
+    "להוסיף חומר גלם: פלפל חריף, 14 שקלים לקילו.",
+    "ליצור מתכון בשם סלט בדיקה עם 500 גרם עגבניה.",
+    "לפתוח את המנה פנה בולונז ולמצוא כמה היא עולה ומה הפודקוסט.",
+    "לסמן במיז אן פלאס שהוכנו היום 2 קילו רוטב עגבניות.",
+    "לרשום פחת: קילו עגבניה התקלקל ונזרק.",
+    "לספור מלאי: יש עכשיו 3 קילו בצל יבש. לשמור את הספירה.",
+    "למצוא את דוח המלאי של החודש הזה.",
     "למצוא איפה מזמינים סחורה מספק.",
 ];
-const MAX_STEPS = 16;
+const MAX_STEPS = 14;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let calls = 0;
 
@@ -133,6 +147,11 @@ async function act(page, a) {
 async function chef() {
     if (!process.env.GEMINI_API_KEY) { await report("## שף חדש\n\nאין מפתח, התפקיד לא רץ."); return; }
     const { browser, page, errors } = await openPhone();
+    // השף מקבל מסעדה עובדת, עם אותם נתוני בדיקה
+    await page.evaluate(async () => (await import("/jimmy/checks.js")).runChecks());
+    await page.goto(`${BASE}/#home`);
+    await page.reload();
+    await page.waitForTimeout(2500);
     const log = [];
     for (let t = 0; t < TASKS.length; t++) {
         const history = [];
