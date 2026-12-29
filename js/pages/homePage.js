@@ -5,6 +5,7 @@ import { getAgentKey } from "../agent.js";
 import { dbGetAll } from "../db.js";
 import { listInvoicesWithItems, priceChanges, pettyCashOwed } from "../repo/suppliersRepo.js";
 import { openScanModal } from "./scanModal.js";
+import { openStockReport } from "./stockReportPage.js";
 import { addonOn } from "../addons.js";
 import { showPriceChangesDialog, affectedDishes, showAffectedDishesDialog } from "./priceAlerts.js";
 import { downloadExport } from "../export.js";
@@ -87,6 +88,7 @@ export async function renderHomePage(container) {
             <button type="button" class="qa-tile" id="qa-recipe"><span class="qa-ic">📖</span>מתכון חדש</button>
             ${addonOn("stock") ? '<button type="button" class="qa-tile" id="qa-count"><span class="qa-ic">📋</span>ספירת מלאי</button>' : ""}
             <button type="button" class="qa-tile" id="qa-files"><span class="qa-ic">📁</span>קבצים</button>
+            ${addonOn("stock") ? '<button type="button" class="qa-tile" id="qa-month" style="grid-column:1/-1;"><span class="qa-ic">📊</span>דוח מלאי חודשי</button>' : ""}
         </div>
         <div class="sec-title">פעילות אחרונה</div>
         <div id="home-recent"></div>
@@ -97,6 +99,8 @@ export async function renderHomePage(container) {
     const qc = container.querySelector("#qa-count");
     if (qc) qc.onclick = () => go("inventory");
     container.querySelector("#qa-files").onclick = () => go("files");
+    const qm = container.querySelector("#qa-month");
+    if (qm) qm.onclick = () => openStockReport();
 
     // ---- התראות ----
     const attn = container.querySelector("#home-attn");

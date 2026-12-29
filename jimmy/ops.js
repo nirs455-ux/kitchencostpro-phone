@@ -13,7 +13,6 @@ import { addWaste } from "../js/repo/wasteRepo.js";
 import { setSupplierContact, suggestOrderLines, recordOrder, dueOrders } from "../js/repo/ordersRepo.js";
 import { planPrep } from "../js/prepPlan.js";
 import { partGrams } from "../js/eggs.js";
-import { smartMatch } from "../js/nameMatch.js";
 
 // שם, יחידה, מחיר לק"ג או לליטר. null = מוצר שכבר קיים
 const GOODS = [
@@ -34,11 +33,13 @@ const BOOK = [
     ["טאבולה", 38, [["בורגול דק", 150], ["פטרוזיליה", 120], ["עגבניות טריות", 300], ["טחינה", 80], ["מיץ לימון", 60]]],
 ];
 // כפי שכתוב בקבצים, מול המוצר שטבח היה בוחר
-const WRITTEN = [
+export const WRITTEN = [
     ["חמאה קרה", "חמאה"], ["ביצים רכות", "ביצים L"], ["בוטנים קלויים קצוצים", "בוטנים"], ["שמן שומשום קלוי", "שמן שומשום"], ["רוטב סויה יפני", "רוטב סויה"],
     ["טחינה גולמית", "טחינה"], ["בצל לבן קצוץ", "בצל"], ["קמח לבן", "קמח"], ["תפוח אדמה לצ'יפס", "תפוח אדמה"], ["תפוח אדמה קלוף וחתוך", "תפוח אדמה"],
     ["עגבניות חתוכות לקוביות", "עגבניות"], ["פטרוזיליה טרייה", "פטרוזיליה"], ["אננס טרי קלוף", "אננס"], ["פלפל שחור גרוס טרי", "פלפל שחור"], ["ספגטי יבש", "ספגטי"], ["כוסברה טרייה", "כוסברה"],
 ];
+
+export const WRITTEN_PANTRY = ["חמאה", "ביצים L", "בוטנים", "שמן שומשום", "רוטב סויה", "טחינה", "בצל", "קמח", "תפוח אדמה", "עגבניות", "פטרוזיליה", "אננס", "פלפל שחור", "ספגטי", "כוסברה", "עגבניות מרוסקות", "חלב"];
 
 export async function runOps(check, day) {
     const pantry = await dbGetAll("pantryItems");
@@ -124,8 +125,4 @@ export async function runOps(check, day) {
     const plan = planPrep([{ source_type: "dish", source_id: (await dbGetAll("dishes")).find((d) => d.name === "פנה בולונז").id, quantity: 40 }], await loadSalesCtx(), 10);
     check("הזמנות", "40 מנות עם 10 אחוז ביטחון, פסטה", plan.pantry[idOf("פסטה פנה")], 5.28, 0.002);
 
-    // ---- שיוך כפי שכתוב בקבצים שלך ----
-    const names = ["חמאה", "ביצים L", "בוטנים", "שמן שומשום", "רוטב סויה", "טחינה", "בצל", "קמח", "תפוח אדמה", "עגבניות", "פטרוזיליה", "אננס", "פלפל שחור", "ספגטי", "כוסברה", "עגבניות מרוסקות", "חלב"];
-    const list = names.map((name, id) => ({ id, name }));
-    for (const [written, want] of WRITTEN) check("שיוך מהקבצים", `${written} אל ${want}`, smartMatch(written, list)?.item.name || "לא שויך", want);
 }

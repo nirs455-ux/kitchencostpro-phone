@@ -23,11 +23,45 @@ const server = http.createServer(async (req, res) => {
     } catch { res.writeHead(404).end(); }
 });
 
-async function openPhone() {
+// עם מפתח: הפניות של האפליקציה לעוזר ה-AI נענות כאן מול Gemini. המפתח לא נכנס לדפדפן,
+// והעוזר והמכסה של בעל האפליקציה לא נוגעים.
+let appCalls = 0;
+async function answerAgent(route) {
+    const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-expose-headers": "X-Model" };
+    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+    const { fast, ...body } = route.request().postDataJSON();
+    if (fast) body.generationConfig = { ...(body.generationConfig || {}), responseMimeType: "application/json" };
+    let status = 503, text = "{}", model = "";
+    for (let attempt = 0; attempt < 6; attempt++) {
+        model = MODELS[Math.min(Math.floor(attempt / 2), MODELS.length - 1)];
+        await sleep(3000);
+        appCalls++;
+        try {
+            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+                method: "POST",
+                headers: { "content-type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY },
+                body: JSON.stringify(body),
+                signal: AbortSignal.timeout(90000),
+            });
+            status = res.status;
+            text = await res.text();
+            if (res.ok) break;
+            if (res.status === 429) await sleep(20000);
+        } catch { status = 503; }
+    }
+    return route.fulfill({ status, headers: { ...cors, "content-type": "application/json", "X-Model": model }, body: text });
+}
+
+async function openPhone({ ai = false } = {}) {
     const browser = await chromium.launch();
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "he-IL", timezoneId: "Asia/Jerusalem", serviceWorkers: "block", hasTouch: true });
     // ג'ימי לא נוגע בשום שירות חיצוני: לא בעוזר ה-AI של האפליקציה ולא במכסה שלו
-    await context.route("**/*", (route) => (route.request().url().startsWith(BASE) ? route.continue() : route.abort()));
+    await context.route("**/*", (route) => {
+        const url = route.request().url();
+        if (url.startsWith(BASE)) return route.continue();
+        if (ai && url.startsWith("https://kcp-agent.")) return answerAgent(route);
+        return route.abort();
+    });
     const page = await context.newPage();
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
@@ -144,8 +178,43 @@ async function act(page, a) {
     await page.waitForTimeout(900);
 }
 
+async function scanning() {
+    const { browser, page, errors } = await openPhone({ ai: true });
+    const ai = (fn, arg) => page.evaluate(async ([fn, arg]) => (await import("/jimmy/ai.js"))[fn](arg), [fn, arg]);
+    const out = { invoices: [], recipes: [], composite: null, written: [], failed: [] };
+    const step = async (label, run) => { try { await run(); } catch (e) { out.failed.push(`${label}: ${e.message.split("\n")[0]}`); } };
+    await ai("aiSetup");
+    for (let i = 0; i < 8; i++) await step(`חשבונית ${i + 1}`, async () => out.invoices.push(await ai("aiInvoice", i)));
+    for (let i = 0; i < 12; i++) await step(`מתכון ${i + 1}`, async () => out.recipes.push(await ai("aiRecipe", i)));
+    await step("קינוח מורכב", async () => { out.composite = await ai("aiComposite"); });
+    await step("שמות מהקבצים", async () => { out.written = await ai("aiWritten"); });
+    for (const [name, url] of Object.entries(await ai("aiImages"))) await writeFile(path.join(OUT, `${name}.jpg`), Buffer.from(url.split(",")[1], "base64"));
+    await browser.close();
+    await writeFile(path.join(OUT, "ai.json"), JSON.stringify(out, null, 2));
+
+    const sum = (list, f) => list.reduce((n, x) => n + f(x), 0);
+    const links = out.recipes.flatMap((r) => r.links);
+    const dishes = [...out.recipes.filter((r) => !r.part), ...(out.composite ? [out.composite] : [])];
+    const fix = (n) => (n === null ? "-" : n.toFixed(2));
+    let t = `## צילום עם בינה\n\n### חשבוניות: ${sum(out.invoices, (x) => x.ok)} מתוך ${sum(out.invoices, (x) => x.lines)} שורות נכונות\n\n| # | ספק | מצב הצילום | שורות נכונות | מה לא |\n|---|---|---|---|---|\n`;
+    t += out.invoices.map((x) => `| ${x.n} | ${x.supplier} | ${x.look} | ${x.ok}/${x.lines} | ${x.problems.join("; ") || "-"} |`).join("\n");
+    t += `\n\n### שיוך מרכיבים במתכונים: ${links.filter((l) => l.ok).length} מתוך ${links.length}\n\nלפי מילים ${links.filter((l) => l.ok && l.by.startsWith("מילים")).length}, לפי בינה ${links.filter((l) => l.ok && l.by === "בינה").length}.\n\n| כתוב | שויך ל | צפוי | מי |\n|---|---|---|---|\n`;
+    t += links.filter((l) => !l.ok).map((l) => `| ${l.written} | ${l.got} | ${l.want} | ${l.by} |`).join("\n");
+    const notes = out.recipes.filter((r) => r.problems.length).map((r) => `- ${r.name}: ${r.problems.join("; ")}`);
+    if (notes.length) t += `\n\n${notes.join("\n")}`;
+    t += `\n\n### מנות\n\n| מנה | עלות באפליקציה | צפוי | פודקוסט |\n|---|---|---|---|\n`;
+    t += dishes.map((d) => `| ${d.name} | ${fix(d.cost)} | ${fix(d.want)} | ${d.cost === null ? "-" : `${(d.cost / (d.sell / 1.18) * 100).toFixed(1)}%`} |`).join("\n");
+    t += `\n\n### 16 השמות מהקבצים שלך: ${out.written.filter((l) => l.ok).length} מתוך ${out.written.length}\n\n| כתוב | שויך ל | צפוי | מי |\n|---|---|---|---|\n`;
+    t += out.written.filter((l) => !l.ok || l.by === "בינה").map((l) => `| ${l.written} | ${l.got} | ${l.want} | ${l.by} |`).join("\n");
+    if (out.failed.length) t += `\n\nנכשל לגמרי:\n${out.failed.map((f) => `- ${f}`).join("\n")}`;
+    if (errors.length) t += `\n\nשגיאות בדפדפן:\n${[...new Set(errors)].map((e) => `- ${e}`).join("\n")}`;
+    await report(t + `\n\nקריאות ל-Gemini בצילום: ${appCalls}\n`);
+}
+
 async function chef() {
+    const started = Date.now();
     if (!process.env.GEMINI_API_KEY) { await report("## שף חדש\n\nאין מפתח, התפקיד לא רץ."); return; }
+    try { await scanning(); } catch (e) { await report(`## צילום עם בינה\n\nנעצר: ${e.message}`); }
     const { browser, page, errors } = await openPhone();
     // השף מקבל מסעדה עובדת, עם אותם נתוני בדיקה
     await page.evaluate(async () => (await import("/jimmy/checks.js")).runChecks());
@@ -154,6 +223,7 @@ async function chef() {
     await page.waitForTimeout(2500);
     const log = [];
     for (let t = 0; t < TASKS.length; t++) {
+        if (Date.now() - started > 19 * 60000) break; // הריצה מוגבלת ל-25 דקות
         const history = [];
         let result = "לא הושלמה";
         try {
