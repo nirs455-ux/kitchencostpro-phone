@@ -978,7 +978,7 @@ async function openRecipeModal(existing, container, draft = null) {
                 <label>קטגוריה</label>
                 <select id="f-category">
                     <option value="">בחר...</option>
-                    ${categoryList.map((c) => `<option value="${escapeHtml(c)}" ${src && src.category === c ? "selected" : ""}>${escapeHtml(c)}</option>`).join("")}
+                    ${categoryList.map((c) => `<option value="${escapeHtml(c)}" ${((src && src.category) || "כללי") === c ? "selected" : ""}>${escapeHtml(c)}</option>`).join("")}
                     <option value="__new__">＋ קטגוריה חדשה...</option>
                 </select>
                 <input type="text" id="f-newcat" maxlength="30" placeholder="שם הקטגוריה החדשה" style="display:none;margin-top:6px;">

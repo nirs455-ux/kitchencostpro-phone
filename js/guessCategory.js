@@ -10,5 +10,7 @@ const CATEGORY_HINTS = [
     ["ירקניה", /שאלוט|עגבני|מלפפון|בצל|שום|פלפל|גזר|חסה|פטרוזיליה|כוסברה|נענע|בזיליקום|לימון|תפוח|תפו"א|בטטה|קישוא|חציל|סלרי|כרוב|תירס|פטריות|צ'ילי|ג'לפניו|עשבי|ירק/],
     ["מחלבה", /חלב|גבינה|שמנת|חמאה|ביצ|יוגורט|קוטג|מסקרפונה|פרמזן|מוצרלה|לבנה/],
 ];
+// רק כשיש מילה מזוהה בשם. ריק = לא ידוע, ולא בוחרים במקום המשתמש
+export const hintCategory = (name) => { const n = String(name || ""); if (isWaterName(n)) return "ללא עלות"; const hit = CATEGORY_HINTS.find(([, re]) => re.test(n)); return hit ? hit[0] : ""; };
 export const guessCategory = (name) => { const n = String(name || ""); if (isWaterName(n)) return "ללא עלות"; const hit = CATEGORY_HINTS.find(([, re]) => re.test(n)); return hit ? hit[0] : "יבשים"; };
 

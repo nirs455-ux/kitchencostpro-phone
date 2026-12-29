@@ -453,6 +453,8 @@ async function openDishModal(existing, container) {
             el.textContent = e.message;
             el.style.display = "block";
             el.scrollIntoView({ block: "center" }); // שהסיבה לא תישאר מחוץ למסך
+            const nameBox = overlay.querySelector("#f-name");
+            if (!nameBox.value.trim()) { nameBox.focus(); nameBox.scrollIntoView({ block: "center" }); } // חסר שם: קופצים לשדה
         }
     });
 }

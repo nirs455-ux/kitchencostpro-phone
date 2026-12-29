@@ -2,6 +2,7 @@ import { bindUnitChoice } from "../unitChoice.js";
 import { listTopLevelPantryItems, addPantryItem, updatePantryItem, deletePantryItem, getDeleteInfo, deleteConfirmText, dropPantrySupplier } from "../repo/pantryRepo.js";
 import { listSuppliers, listInvoicesWithItems, kegBalances } from "../repo/suppliersRepo.js";
 import { CATEGORY_GROUPS, UNIT_TYPES, UNIT_TYPE_LABELS } from "../constants.js";
+import { hintCategory } from "../guessCategory.js";
 import { h, openModal, closeModal, confirmDialog, toast, escapeHtml, busy, attemptClose, info, cur, curLabel } from "../ui.js";
 import { openScanModal } from "./scanModal.js";
 import { dbGetAll } from "../db.js";
@@ -468,7 +469,15 @@ function openPantryModal(existing, container) {
         overlay.querySelector("#f-piece-wrap").style.display = showPiece ? "block" : "none";
         overlay.querySelector("#f-piece-open").style.display = unitTypeSelect.value !== "unit" && !showPiece ? "" : "none";
     }
-    catSelect.onchange = syncSubcategory;
+    // מוצר חדש: קטגוריה לפי השם, כל עוד לא נבחרה ידנית
+    let catPicked = isEdit;
+    catSelect.onchange = () => { catPicked = true; syncSubcategory(); };
+    nameEl.addEventListener("input", () => {
+        if (catPicked || freeBox.checked) return;
+        const hint = hintCategory(nameEl.value);
+        catSelect.value = hint in CATEGORY_GROUPS ? hint : "";
+        syncSubcategory();
+    });
     packInput.addEventListener("input", () => { packInput.dataset.touched = "1"; });
     // גודל אריזה למשקל/נפח: 370 מ"ל, 800 גרם. נשמר מחיר לק"ג/ליטר מחושב מתוך מחיר האריזה
     const buyQty = overlay.querySelector("#f-buy-qty");

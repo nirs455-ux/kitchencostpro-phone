@@ -13,7 +13,7 @@ import { restoreInvoice } from "../repo/suppliersRepo.js";
 import { dbGet, dbPut, dbDelete } from "../db.js";
 import { h, openModal, closeModal, confirmDialog, toast, escapeHtml, money, info, busy, attemptClose, toastAction, cur } from "../ui.js";
 import { openScanModal } from "./scanModal.js";
-import { addonOn } from "../addons.js";
+import { addonOn, setAddon } from "../addons.js";
 import { openOrderModal } from "./orderModal.js";
 import { ordersOverview } from "../repo/ordersRepo.js";
 import { attachBulk } from "../bulkSelect.js";
@@ -68,8 +68,12 @@ export async function renderSuppliersPage(container) {
             <button data-tab="suppliers">ספקים <span class="seg-n">${suppliers.length}</span></button>
             ${addonOn("orders") ? '<button data-tab="orders">הזמנות</button>' : ""}
         </div>
+        ${addonOn("orders") ? "" : '<button type="button" class="btn btn-secondary btn-small" id="btn-enable-orders" style="margin-bottom:8px;">📦 הפעלת הזמנות לספקים</button>'}
         <div id="tab-body"></div>
     `;
+
+    const enableOrders = container.querySelector("#btn-enable-orders");
+    if (enableOrders) enableOrders.onclick = async () => { await setAddon("orders", true); uiTab = "orders"; rerender(); };
 
     // ---- פס התראות קטן (רק אם יש) ----
     const attn = container.querySelector("#attn");
