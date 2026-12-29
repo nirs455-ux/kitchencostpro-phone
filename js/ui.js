@@ -80,6 +80,7 @@ export function openModal(innerHtml, { onClose, page = false } = {}) {
 // סגירה זהירה: אם יש שינויים שלא נשמרו - שואלים. מחזיר true אם נסגר.
 export function attemptClose(overlay) {
     if (overlay && overlay.__dirty && !window.confirm("יש שינויים שלא נשמרו. לסגור בכל זאת?")) return false;
+    if (overlay && overlay.__onDiscard) overlay.__onDiscard();
     closeModal();
     return true;
 }

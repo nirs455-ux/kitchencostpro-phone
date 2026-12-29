@@ -25,6 +25,7 @@ export async function maybeShowOrderPopup() {
         if (!due.today.length) return;
         const today = localDate(new Date());
         if ((await getSetting("order_popup_day")) === today) return;
+        if (document.querySelector("#modal-root .modal-overlay, .picker")) return; // לא סוגרים מסך פתוח, למשל מתכון ששוחזר
         await setSetting("order_popup_day", today);
         const ov = openModal(`
             <h2>📦 הזמנות להיום</h2>

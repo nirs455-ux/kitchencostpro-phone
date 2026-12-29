@@ -28,7 +28,8 @@ import { recalcAllCosts, startAutoRecalc, ensureCostsFresh } from "./repo/recalc
 import { initStatusIcons, renderStatusIcons } from "./statusIcons.js";
 import { installErrorHandlers, crumb } from "./errorLog.js";
 import { openScanModal } from "./pages/scanModal.js";
-import { scanRecipeFile } from "./pages/recipesPage.js";
+import { scanRecipeFile, restoreUnsavedRecipe } from "./pages/recipesPage.js";
+import { readUnsaved } from "./unsavedRecipe.js";
 import { restaurantTitle, offerPendingRestore } from "./pages/restaurantPicker.js";
 import { openModal, closeModal, dropLayers, toast, toastAction, escapeHtml } from "./ui.js";
 import { openDB } from "./db.js";
@@ -202,7 +203,9 @@ try { if (sessionStorage.getItem("kcp_pulled")) { sessionStorage.removeItem("kcp
 let lastPage = "";
 try { lastPage = localStorage.getItem("kcp_last_page") || ""; } catch (e) { /* לא קריטי */ }
 const startKey = location.hash.replace("#", "");
-navigate(startKey === "share" ? "home" : startKey || (PAGES[lastPage] && lastPage !== "settings" ? lastPage : "home"));
+const startPage = navigate(startKey === "share" ? "home" : startKey || (PAGES[lastPage] && lastPage !== "settings" ? lastPage : "home"));
+// מתכון שהיה באמצע כשהטלפון סגר את האפליקציה: פותחים אותו שוב
+if (startKey !== "share" && !isStaffMode() && readUnsaved()) startPage.then(() => navigate("recipes")).then(() => restoreUnsavedRecipe(view)).catch((e) => console.error(e));
 offerPendingRestore(); // מסעדה שנבחרה לשחזור מדרייב
 
 // אשף הפעלה: רק בהתקנה ריקה לגמרי שעוד לא עברה אותו (מי שכבר יש לו נתונים לא יראה אותו אוטומטית)

@@ -17,6 +17,7 @@ import { openImagePicker } from "../imagePicker.js";
 import { scanRecipeImage, scanRecipeBatch, suggestRecipeBase } from "../repo/scanRepo.js";
 import { openBatchReview } from "./recipesBatchPage.js";
 import { getSetting, setSetting } from "../repo/settingsRepo.js";
+import { storeUnsaved, readUnsaved, clearUnsaved } from "../unsavedRecipe.js";
 import { LINE_YIELD_FLAG } from "../repo/lineYieldMigration.js";
 import { getLastYields, rememberYield } from "../repo/lineYieldMemory.js";
 import { getAgentKey } from "../agent.js";
@@ -941,7 +942,23 @@ let lastYields = {};
 let deals = new Map(); // מחיר לאחר הנחה לכל חומר גלם, לפי החשבונית האחרונה
 const lineYieldOf = (s, meta) => (meta.prep === "raw" ? 100 : Number(meta.lineYield) > 0 && Number(meta.lineYield) < 100 ? Number(meta.lineYield) : lineYieldReady ? 100 : (Number(s.item.yield_pct) > 0 && Number(s.item.yield_pct) < 100 ? Number(s.item.yield_pct) : 100));
 
-async function openRecipeModal(existing, container, draft = null) {
+// חוזרים למתכון שהיה באמצע כשהאפליקציה נסגרה
+export async function restoreUnsavedRecipe(container) {
+    const snap = readUnsaved();
+    if (!snap) return;
+    let existing = null;
+    if (snap.id != null) {
+        existing = (await listRecipesWithItems()).find((r) => r.id === snap.id);
+        if (!existing) { clearUnsaved(); return; }
+    }
+    let file = null;
+    if (snap.file) { try { file = await (await fetch(snap.file)).blob(); } catch (e) { /* בלי המסמך */ } }
+    const draft = !existing && (snap.fromScan || file) ? { source_file: file, manual: snap.manual, ingredients: [] } : null;
+    await openRecipeModal(existing, container, draft, snap);
+    toast("המתכון שוחזר");
+}
+
+async function openRecipeModal(existing, container, draft = null, restore = null) {
     lineYieldReady = (await getSetting(LINE_YIELD_FLAG, "")) === "done";
     lastYields = await getLastYields();
     deals = dealPrices(await dbGetAll("invoices"), await dbGetAll("invoiceItems"));
@@ -949,7 +966,7 @@ async function openRecipeModal(existing, container, draft = null) {
     setLearnedDensities(await getSetting("unit_density", {})); // כוס/כף של מוצר שנקבע בממיר
     const sources = await ingredientSources();
     const isEdit = !!existing;
-    const src = existing || draft;
+    const src = restore || existing || draft;
     const categoryList = await getRecipeCategories();
     if (src && src.category && !categoryList.includes(src.category)) categoryList.push(src.category);
     let rowCounter = 0;
@@ -972,7 +989,7 @@ async function openRecipeModal(existing, container, draft = null) {
         <div class="pg-top"><button type="button" class="pg-back" id="btn-cancel" aria-label="חזרה">→</button>
             <div class="pg-title">${isEdit ? (existing.status === "draft" ? "עריכת מתכון, טיוטה" : "עריכת מתכון") : draft && draft.manual ? "מתכון חדש למוצר מעובד" : draft ? "מתכון חדש מסריקה" : "מתכון חדש"}</div></div>
         <div class="pg-body">
-            ${draft && draft.manual ? '<div class="hint-warn">יש להוסיף את הכמויות, למשל שום ושמן, ומשקל סופי אחרי הטיגון אם יש ירידה. אחרי השמירה אפשר להחליף את המוצר במתכון הזה.</div>' : draft ? scanNoticeHtml(draft) : ""}
+            ${draft && draft.manual ? '<div class="hint-warn">יש להוסיף את הכמויות, למשל שום ושמן, ומשקל סופי אחרי הטיגון אם יש ירידה. אחרי השמירה אפשר להחליף את המוצר במתכון הזה.</div>' : draft && !restore ? scanNoticeHtml(draft) : ""}
             <div class="field"><label>שם המתכון</label><input type="text" id="f-name" value="${src ? escapeHtml(src.name) : ""}"></div>
             <div class="field">
                 <label>קטגוריה</label>
@@ -987,13 +1004,13 @@ async function openRecipeModal(existing, container, draft = null) {
             <div id="ingredients-box"></div>
             <button type="button" class="pg-add" id="btn-add-row">＋ הוספת מרכיב</button>
             <details class="pg-more"><summary>הוראות הכנה</summary><textarea id="f-method" rows="5" style="width:100%;">${src && src.method ? escapeHtml(src.method) : ""}</textarea></details>
-            <details class="pg-more"><summary>הערות</summary><textarea id="f-notes" rows="3" style="width:100%;" placeholder="חיי מדף, ציוד, דגשי הגשה. לא משפיע על העלות">${existing && existing.notes ? escapeHtml(existing.notes) : ""}</textarea></details>
+            <details class="pg-more"><summary>הערות</summary><textarea id="f-notes" rows="3" style="width:100%;" placeholder="חיי מדף, ציוד, דגשי הגשה. לא משפיע על העלות">${restore ? escapeHtml(restore.notes || "") : existing && existing.notes ? escapeHtml(existing.notes) : ""}</textarea></details>
             <div class="card-pg" style="margin-top:10px;">
                 <div class="hint" style="margin:0 0 4px;">איך נמדד מה שיוצא?</div>
                 <div class="seg" id="yield-mode" style="margin-bottom:8px;"><button type="button" data-ym="weight" class="${src && (src.yield_units || src.measure === "l") ? "" : "active"}">משקל</button><button type="button" data-ym="liter" class="${src && !src.yield_units && src.measure === "l" ? "active" : ""}">ליטר</button><button type="button" data-ym="units" class="${src && src.yield_units ? "active" : ""}">יחידות</button></div>
                 <div class="field" id="units-box" style="margin:0;${src && src.yield_units ? "" : "display:none;"}"><label>כמה יחידות יוצאות</label><input type="text" inputmode="decimal" id="f-units" value="${src && src.yield_units ? src.yield_units : ""}" placeholder="למשל 62"><div class="hint" id="f-unit-cost"></div></div>
                 <div class="field" id="weight-box" style="margin:0;${src && src.yield_units ? "display:none;" : ""}"><label><span id="liter-label" style="${src && src.measure === "l" ? "" : "display:none;"}">${isGramMode() ? "נפח סופי, מ\"ל, לא חובה" : "נפח סופי בליטר, לא חובה"}</span><span id="weight-label" style="${src && src.measure === "l" ? "display:none;" : ""}">${isGramMode() ? "משקל סופי אחרי בישול וסינון, גרם, לא חובה" : 'משקל סופי אחרי בישול וסינון, ק"ג, לא חובה'}</span> ${info('ריק = סכום הרכיבים הגולמיים. אם המתכון מתבשל, מתמצה או מסונן והמשקל יורד, למשל מ-0.733 ל-0.550, יש להוסיף נתון משקל סופי. העלות לגרם והעלות לק"ג יחושבו על המשקל הסופי, כך שהם מדויקים.')}</label>
-                    <input type="text" inputmode="decimal" id="f-manual-weight" value="${existing ? (existing.is_auto_weight ? "" : gramsToKgText(existing.final_weight)) : draft && draft.final_weight > 0 ? gramsToKgText(draft.final_weight) : ""}" placeholder="${isGramMode() ? "למשל 550" : "למשל 0.550"}">
+                    <input type="text" inputmode="decimal" id="f-manual-weight" value="${restore ? escapeHtml(restore.weightText || "") : existing ? (existing.is_auto_weight ? "" : gramsToKgText(existing.final_weight)) : draft && draft.final_weight > 0 ? gramsToKgText(draft.final_weight) : ""}" placeholder="${isGramMode() ? "למשל 550" : "למשל 0.550"}">
                     <div class="hint" id="f-weight-echo"></div></div>
             </div>
             ${(existing && existing.source_file) || (draft && draft.source_file) ? '<div class="hint">📎 המסמך המקורי יישמר עם המתכון.</div>' : ""}
@@ -1554,7 +1571,17 @@ async function openRecipeModal(existing, container, draft = null) {
         return total;
     }
 
-    if (existing) {
+    if (restore) {
+        for (const r of restore.rows) {
+            const sub = String(r.sel || "").startsWith("r");
+            const id = rowCounter;
+            addRow({ pantry_item_id: r.sel && !sub ? r.sel : null, sub_recipe_id: sub ? Number(r.sel.slice(1)) : null, um: r.um, read: r.read, line_yield: r.lineYield, prep: r.prep, egg_part: r.eggPart, egg_unit: r.eggUnit, use_deal: r.useDeal, pct_mode: r.pct === "base" || r.pct === "total" ? r.pct : null, est_mode: r.pct && r.pct !== "base" && r.pct !== "total" ? r.pct : null });
+            const meta = rowMeta.get(id);
+            Object.assign(meta, { eggSize: r.eggSize, eggUnit: r.eggUnit || meta.eggUnit, autoQty: r.autoQty, dealFor: r.dealFor });
+            overlay.querySelector(`#ing-qty-${id}`).value = r.qty || "";
+        }
+        overlay.querySelector("#f-units").value = restore.units || "";
+    } else if (existing) {
         for (const it of existing.direct_items) addRow(it);
         for (const d of existing.draft_ingredients || []) addRow({ pantry_item_id: null, quantity_g: null, um: d });
     } else if (draft && draft.ingredients.length) {
@@ -1590,7 +1617,35 @@ async function openRecipeModal(existing, container, draft = null) {
     });
     if (linked.length) toast(`חובר מתכון קיים: ${linked.join(", ")}`);
     recalc();
-    if (!existing && draft && draft.ingredients && draft.ingredients.some((g) => !g.blank && !g.pantry_item_id)) setTimeout(() => { const b = overlay.querySelector("#btn-add-missing"); if (b && b.style.display !== "none") b.click(); }, 350);
+    { // שמירה תוך כדי עבודה. מתחילה אחרי שינוי ראשון, או מיד כשזו סריקה
+        let file = restore ? restore.file || "" : "", timer = 0, closed = false;
+        const fromScan = restore ? !!restore.fromScan : !!(draft && !draft.manual);
+        const val = (s) => { const el = overlay.querySelector(s); return el ? el.value : ""; };
+        const snapshot = () => ({
+            id: existing ? existing.id : null, fromScan, manual: !!(draft && draft.manual), file,
+            name: val("#f-name"), category: val("#f-category") === "__new__" ? val("#f-newcat").trim() : val("#f-category"),
+            method: val("#f-method"), notes: val("#f-notes"), weightText: val("#f-manual-weight"), units: val("#f-units"),
+            yield_units: unitsMode() ? textToCount(val("#f-units")) || 1 : 0, measure: overlay.querySelector("#yield-mode .active").dataset.ym === "liter" ? "l" : "",
+            rows: [...box.querySelectorAll(".item-row-inputs")].map((row) => {
+                const id = row.id.replace("ing-row-", ""), m = rowMeta.get(Number(id));
+                const read = row.querySelector(`#ing-read-${id}`);
+                return { sel: val(`#ing-source-${id}`), qty: val(`#ing-qty-${id}`), um: m.um, read: read ? read.value : null, lineYield: m.lineYield, prep: m.prep, pct: m.pct, eggPart: m.eggPart, eggSize: m.eggSize, eggUnit: m.eggUnit, useDeal: m.useDeal, dealFor: m.dealFor, autoQty: m.autoQty };
+            }),
+        });
+        const save = () => { clearTimeout(timer); timer = 0; if (!closed && overlay.isConnected && overlay.__dirty) storeUnsaved(snapshot()); };
+        const later = () => { if (!timer) timer = setTimeout(save, 200); };
+        ["input", "change", "click"].forEach((t) => overlay.addEventListener(t, later));
+        box.addEventListener("change", later, true); // בחירת מוצר בבורר שולחת change שלא עולה למעלה
+        const onHide = () => { if (!overlay.isConnected) { document.removeEventListener("visibilitychange", onHide); window.removeEventListener("pagehide", onHide); return; } save(); };
+        document.addEventListener("visibilitychange", onHide);
+        window.addEventListener("pagehide", onHide);
+        overlay.__onDiscard = () => { closed = true; clearUnsaved(); };
+        overlay.__saved = overlay.__onDiscard;
+        if (restore || fromScan) { markDirty(overlay); save(); }
+        const blob = !restore && draft && draft.source_file instanceof Blob ? draft.source_file : null;
+        if (blob) { const rd = new FileReader(); rd.onload = () => { file = String(rd.result); save(); }; rd.readAsDataURL(blob); }
+    }
+    if (!restore && !existing && draft && draft.ingredients && draft.ingredients.some((g) => !g.blank && !g.pantry_item_id)) setTimeout(() => { const b = overlay.querySelector("#btn-add-missing"); if (b && b.style.display !== "none") b.click(); }, 350);
     overlay.querySelector("#f-category").addEventListener("change", (e) => {
         const nc = overlay.querySelector("#f-newcat");
         nc.style.display = e.target.value === "__new__" ? "block" : "none";
@@ -1702,6 +1757,7 @@ async function openRecipeModal(existing, container, draft = null) {
         try {
             for (const [eggId, size] of eggSizeChanges) await setEggSize(eggId, size);
             const savedId = await saveRecipe(existing ? existing.id : null, data);
+            overlay.__saved();
             closeModal();
             const saved = await dbGet("recipes", savedId);
             const noWeight = saved && !(saved.final_weight > 0) && saved.total_cost > 0;
