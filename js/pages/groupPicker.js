@@ -4,7 +4,7 @@ import { listRow, groupsEl, orderCategories } from "./listKit.js";
 
 export const NO_CAT = "כללי";
 
-export function pickGrouped({ title, items, none = "" }) {
+export function pickGrouped({ title, items, none = "", ic = "📖" }) {
     return new Promise((resolve) => {
         const overlay = document.createElement("div");
         overlay.className = "pk-overlay";
@@ -19,7 +19,7 @@ export function pickGrouped({ title, items, none = "" }) {
             const t = search.value.trim().toLowerCase();
             const shown = items.filter((i) => !t || i.name.toLowerCase().includes(t));
             const cats = orderCategories(shown.map((i) => i.cat || NO_CAT));
-            const groups = cats.map((c) => ({ key: c, title: c, rows: shown.filter((i) => (i.cat || NO_CAT) === c).map((i) => listRow({ ic: "📖", name: i.name, meta: escapeHtml(i.meta || ""), onClick: () => close(i.id) })) }));
+            const groups = cats.map((c) => ({ key: c, title: c, rows: shown.filter((i) => (i.cat || NO_CAT) === c).map((i) => listRow({ ic, name: i.name, meta: escapeHtml(i.meta || ""), onClick: () => close(i.id) })) }));
             list.replaceChildren(...(none ? [listRow({ ic: "✕", name: none, onClick: () => close(0) })] : []), groupsEl(groups, open, !!t, (k) => { if (open.has(k)) open.delete(k); else open.add(k); draw(); }));
             if (!shown.length) list.insertAdjacentHTML("beforeend", '<div class="pk-empty">לא נמצא</div>');
         };

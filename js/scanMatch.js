@@ -88,6 +88,14 @@ function freshVsPickle(a, b) {
     return isCucumber(a) && isCucumber(b) && isPickle(a) !== isPickle(b);
 }
 
+// אחוז כתוב רק בצד אחד, ושאר השם זהה ("חמאה 82%" מול "חמאה"): לא מחברים לבד, שואלים. מועמד אחד בלבד
+const noPct = (s) => String(s).replace(/\d+(?:[.,]\d+)?\s*%/g, " ");
+export function percentOnlyAsk(name, pantryRows) {
+    const hits = pantryRows.filter((r) => !r.parent_id && !pctOf(name) !== !pctOf(r.name) && !dictDifferent(name, r.name)
+        && (sameWords(noPct(name), noPct(r.name)) || dictSame(noPct(name), noPct(r.name)) || dictAsk(noPct(name), noPct(r.name))));
+    return hits.length === 1 ? hits[0].name : null;
+}
+
 // pantryRows: חומרי גלם (בלי תתי-מוצרים). aliases: { שם-בקבלה-באותיות-קטנות: מזהה-חומר-גלם }. aiName: השם שה-AI בחר מהמזווה.
 // מחזיר { match } או null: התאמה רק כשהיא בטוחה (שם זהה, כינוי, בחירת AI, או אותן מילים). בלי הצעות ובלי ניחוש לפי אותיות.
 export function matchPantryName(name, pantryRows, aliases = {}, aiName = null, fixedId = null) {

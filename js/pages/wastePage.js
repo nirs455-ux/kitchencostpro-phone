@@ -1,4 +1,5 @@
 // לשונית פחת (בחומרי הגלם): רישום מהיר של מה שנזרק, ודוח עלות. עובד רושם בלי לראות מחירים; מנהל רואה דוח ומוחק.
+import { pickGrouped } from "./groupPicker.js";
 import { dbGetAll } from "../db.js";
 import { addWaste, listWaste, deleteWaste, restoreWaste, purchasesSince, todayIso } from "../repo/wasteRepo.js";
 import { WASTE_REASONS, REASON_LABEL, WASTE_UNITS, pantryWasteCost, recipeWasteCost, periodStart, summarizeWaste } from "../waste.js";
@@ -77,7 +78,7 @@ async function openWasteModal(onSaved) {
     const overlay = openModal(`
         <h2>רישום פחת</h2>
         <div class="seg" id="wm-src"><button type="button" data-s="pantry" class="active">מוצר</button><button type="button" data-s="recipe">מתכון שהוכן</button></div>
-        <div class="field"><label>מה נזרק?</label><select id="wm-item"></select></div>
+        <div class="field"><label>מה נזרק?</label><button type="button" class="pk-btn" id="wm-pick"></button><select id="wm-item" hidden></select></div>
         <div class="form-row">
             <div class="field"><label>כמות</label><input type="number" step="any" id="wm-qty" inputmode="decimal"></div>
             <div class="field"><label>יחידה</label><select id="wm-unit"></select></div>
@@ -101,6 +102,21 @@ async function openWasteModal(onSaved) {
     const fillItems = () => {
         if (source === "recipe") itemSel.innerHTML = `<option value="">בחר מתכון...</option>` + recipes.map((r) => `<option value="${r.id}">${escapeHtml(r.name)}</option>`).join("");
         else itemSel.innerHTML = `<option value="">בחר מוצר...</option>` + tops.map((p) => `<option value="${p.id}">${escapeHtml(p.name)}</option>` + pantry.filter((c) => c.parent_id === p.id).map((c) => `<option value="${c.id}">↳ ${escapeHtml(c.name)}</option>`).join("")).join("");
+        showPick();
+        fillUnits();
+    };
+    // הבחירה מתוך קטגוריות סגורות; ה-select הנסתר מחזיק את הערך
+    const showPick = () => {
+        const it = current();
+        q("#wm-pick").textContent = it ? it.name : source === "recipe" ? "בחר מתכון..." : "בחר מוצר...";
+    };
+    q("#wm-pick").onclick = async () => {
+        const items = source === "recipe" ? recipes.map((r) => ({ id: r.id, name: r.name, cat: r.category }))
+            : pantry.map((p) => { const top = tops.find((t) => t.id === p.parent_id); return { id: p.id, name: p.name, cat: (top || p).category, meta: top ? top.name : "" }; });
+        const id = await pickGrouped({ title: "מה נזרק?", ic: source === "recipe" ? "📖" : "📦", items });
+        if (!id) return;
+        itemSel.value = String(id);
+        showPick();
         fillUnits();
     };
     const fillUnits = () => {
@@ -119,7 +135,7 @@ async function openWasteModal(onSaved) {
     q("#wm-src").querySelectorAll("[data-s]").forEach((b) => {
         b.onclick = () => { source = b.dataset.s; q("#wm-src").querySelectorAll("[data-s]").forEach((x) => x.classList.toggle("active", x === b)); fillItems(); };
     });
-    itemSel.onchange = fillUnits;
+    itemSel.onchange = () => { showPick(); fillUnits(); };
     unitSel.onchange = preview;
     qtyEl.oninput = preview;
     q("#wm-reasons").querySelectorAll("[data-r]").forEach((b) => {

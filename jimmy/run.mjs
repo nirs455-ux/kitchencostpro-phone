@@ -161,7 +161,7 @@ const listElements = (page) => page.evaluate(() => {
         const n = out.length;
         el.setAttribute("data-jimmy", n);
         const label = (el.getAttribute("aria-label") || el.closest("label")?.textContent || el.closest(".field")?.querySelector("label")?.textContent || el.textContent || el.placeholder || "").replace(/\s+/g, " ").trim().slice(0, 70);
-        const options = tag === "select" ? [...el.options].map((o) => o.textContent.trim()).slice(0, 20) : undefined;
+        const options = tag === "select" ? [...el.options].map((o) => o.textContent.trim()).slice(0, 90) : undefined;
         out.push({ id: n, type: el.type && tag === "input" ? `input ${el.type}` : tag, label, ...(el.value && tag !== "button" ? { value: String(el.value).slice(0, 40) } : {}), ...(el.placeholder ? { placeholder: el.placeholder } : {}), ...(options ? { options } : {}) });
         if (out.length >= 90) break;
     }
@@ -248,6 +248,9 @@ async function chef() {
         let result = "לא הושלמה";
         try {
             for (let step = 0; step < MAX_STEPS; step++) {
+                // אדם מחכה כשרשום שקוראים; בלי זה השף מוותר מיד
+                await page.waitForTimeout(500);
+                await page.waitForFunction(() => !/קורא את|נמצאו \d+ מתכונים|נקרא \d+ מתוך/.test(document.querySelector(".modal")?.textContent || ""), null, { timeout: 60000 }).catch(() => {});
                 const elements = await listElements(page);
                 const shot = await page.screenshot();
                 const prompt = `את/ה שף ישראלי שפותח בפעם הראשונה אפליקציה לניהול מטבח, בטלפון, בלי הוראות.

@@ -3,7 +3,7 @@
 import { dbGetAll, dbGet, dbPut } from "../db.js";
 import { geminiFetch } from "./gemini.js";
 import { estimateYield } from "../yieldKb.js";
-import { matchPantryName, sameWords, conflicts, safePair, learnedPair, findSameNew, normName, suggestPantry, isLookalikeFix, fixKey, findSupplierId, dictDifferent, dictSame, dictAsk, otherKind } from "../scanMatch.js";
+import { percentOnlyAsk, matchPantryName, sameWords, conflicts, safePair, learnedPair, findSameNew, normName, suggestPantry, isLookalikeFix, fixKey, findSupplierId, dictDifferent, dictSame, dictAsk, otherKind } from "../scanMatch.js";
 import { CATEGORY_GROUPS, UNIT_TYPES } from "../constants.js";
 import { saveInvoice, validateInvoicePayload, invoiceNo } from "./suppliersRepo.js";
 import { getSetting, setSetting } from "./settingsRepo.js";
@@ -190,7 +190,7 @@ export async function scanInvoiceImage(apiKey, file, onRetry) {
             matched_price: match ? match.price : null,
             matched_unit_type: match ? match.unit_type : null,
             known_suppliers: match ? knownSupplierIds(match, lastSupplier.get(match.id)) : [],
-            ask: match ? null : askAbout(doubt || it.pantry_maybe, rows.filter((r) => !dictDifferent(name, r.name))),
+            ask: match ? null : askAbout(doubt || it.pantry_maybe || percentOnlyAsk(name, rows), rows.filter((r) => !dictDifferent(name, r.name))),
             suggestions: match ? [] : suggestPantry(name, rows).map((s) => { const r = pantryRows.find((x) => x.id === s.id); return { ...s, category: r.category, unit_type: r.unit_type }; }),
         });
     }
