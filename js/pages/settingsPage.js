@@ -47,7 +47,7 @@ export async function renderSettingsPage(container) {
             <div class="set-body" ${setOpen.has("backup") ? "" : "hidden"}>
                 ${addonOn("cloud") ? '<div class="card" id="cloud-card"></div>' : ""}
                 <div class="card">
-            <div class="card-title">גיבוי ושחזור ${info("אין שרת ואין סנכרון אוטומטי - זה הגיבוי היחיד לנתונים שבטלפון. הגיבוי כולל את כל הנתונים ואת תמונות החשבוניות והקבלות. מומלץ לגבות אחרי כל עדכון משמעותי.")}</div>
+            <div class="card-title">גיבוי ושחזור ${info("גיבוי לקובץ. ללא חיבור לדרייב, זה הגיבוי היחיד לנתונים שבטלפון. הגיבוי כולל את כל הנתונים ואת תמונות החשבוניות והקבלות. מומלץ לגבות אחרי כל עדכון משמעותי.")}</div>
             <div class="hint" style="margin-bottom:6px;"><b>גיבוי אחרון:</b> ${lastExport ? new Date(lastExport).toLocaleString("he-IL") : "עדיין לא יוצא"}
                 <br><b>אחסון קבוע:</b> ${persisted === true ? "פעיל - הדפדפן לא ימחק נתונים אוטומטית" : persisted === false ? "לא אושר ע\"י הדפדפן - מומלץ לגבות לעיתים קרובות" : "לא נתמך בדפדפן הזה"}</div>
             <div class="btn-row">

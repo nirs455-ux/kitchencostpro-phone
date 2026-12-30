@@ -149,7 +149,7 @@ async function gemini(parts) {
 const listElements = (page) => page.evaluate(() => {
     document.querySelectorAll("[data-jimmy]").forEach((e) => e.removeAttribute("data-jimmy"));
     const out = [];
-    const overlays = document.querySelectorAll(".modal-overlay, .picker"); // גם בוחר המרכיבים הוא חלון עליון
+    const overlays = document.querySelectorAll(".modal-overlay, .picker, .pk-overlay"); // גם בוחר המרכיבים הוא חלון עליון
     const scope = overlays.length ? overlays[overlays.length - 1] : document.body;
     for (const el of scope.querySelectorAll("*")) {
         const tag = el.tagName.toLowerCase();
@@ -245,6 +245,10 @@ async function chef() {
     for (let t = 0; t < TASKS.length; t++) {
         if (Date.now() - started > 19 * 60000) break; // הריצה מוגבלת ל-25 דקות
         const history = [];
+        // כל משימה מתחילה ממסך הבית, בלי חלון פתוח מהמשימה הקודמת
+        await page.goto(`${BASE}/#home`);
+        await page.reload();
+        await page.waitForTimeout(1500);
         let result = "לא הושלמה";
         try {
             for (let step = 0; step < MAX_STEPS; step++) {

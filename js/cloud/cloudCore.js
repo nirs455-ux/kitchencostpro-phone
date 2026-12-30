@@ -82,7 +82,7 @@ export function createCloud(deps) {
         return parent;
     }
 
-    async function backup({ force = false, organize = false } = {}) {
+    async function backup({ force = false, organize = false, requireCopy = false } = {}) {
         if (running) { again = true; return { skipped: true }; }
         running = true;
         try {
@@ -98,7 +98,7 @@ export function createCloud(deps) {
                 try {
                     const old = await drive.downloadText(remote.id);
                     await drive.upsertByName({ name: `before-overwrite-${now().toISOString().replace(/[:.]/g, "-")}.json`, parentId: ids.backups, blob: new Blob([old], { type: "application/json" }), mime: "application/json" });
-                } catch (e) { /* עותק הביטחון נכשל: לא חוסמים את הגיבוי שהמשתמש אישר */ }
+                } catch (e) { if (requireCopy) throw e; /* דריסה אוטומטית בלי עותק ביטחון אסורה. כשהמשתמש אישר, לא חוסמים */ }
             }
 
             if (organize && !(await isOrganized())) { // לפני שמסדרים: עותק של הנתונים שבענן, לא נמחק אוטומטית
@@ -236,7 +236,13 @@ export function createCloud(deps) {
 
     // שמירת דוח (HTML) בתיקייה ייעודית: KitchenCostPro / folder / sub... / name. אותו שם = מעדכן את אותו קובץ
     const reportCache = {};
-    async function saveReport({ folder, sub = [], name, blob, mime = "text/html" }) {
+    let reportChain = Promise.resolve(); // לחיצה כפולה: שמירה אחת אחרי השנייה, כדי שלא ייווצרו תיקיות כפולות
+    function saveReport(args) {
+        const next = reportChain.then(() => writeReport(args));
+        reportChain = next.catch(() => {});
+        return next;
+    }
+    async function writeReport({ folder, sub = [], name, blob, mime = "text/html" }) {
         const ids = await ensureFolders();
         let parent = ids.root;
         for (const seg of [folder, ...sub]) {

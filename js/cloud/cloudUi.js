@@ -1,6 +1,6 @@
 // מסכי הענן: זרימת חיבור (כולל שאלה מה לעשות אם כבר יש גיבוי), כרטיס הגדרות, וטקסטים משותפים.
 import { openModal, closeModal, toast, escapeHtml } from "../ui.js";
-import { connectCloud, disconnectCloud, restoreFromCloud, runBackup, syncFromCloud, localHasData, getCloudStatus, isCloudAvailable, getClientId, setClientId, isCloudOrganized } from "./cloudGlue.js";
+import { connectCloud, disconnectCloud, restoreFromCloud, runBackup, syncFromCloud, localHasData, getCloudStatus, saveNow, setCloudMode, isCloudAvailable, getClientId, setClientId, isCloudOrganized } from "./cloudGlue.js";
 
 export const fmtWhen = (iso) => {
     if (!iso) return "עדיין לא";
@@ -59,6 +59,7 @@ export async function resolveCloudIssue() {
         if (c === "restore") { try { await restoreFromCloud(); toast("שוחזר מהענן ✓"); } catch (e) { toast("השחזור נכשל: " + e.message); } }
         else if (c === "overwrite") { try { await runBackup({ interactive: true, force: true }); toast("הענן עודכן ✓"); } catch (e) { toast(e.message); } }
     } else {
+        if (st.mode === "manual") { try { await saveNow(); toast("הגיבוי נשמר ✓"); } catch (e) { toast(e.message); } return; }
         const p = await syncFromCloud({ interactive: true }); // קודם מורידים אם מכשיר אחר שמר, ורק אז מגבים
         if (p.pulled) { location.reload(); return; }
         if (p.conflict) return resolveCloudIssue();
@@ -93,16 +94,20 @@ export async function renderCloudCard(container, onChange = () => {}) {
     const organized = await isCloudOrganized();
     container.innerHTML = `<div class="card-title">☁️ גיבוי בענן, Google Drive</div>
         <div class="card-row"><span>${STATE_TEXT[st.state] || "מחובר ✓"}</span><span class="muted">גיבוי אחרון: ${fmtWhen(st.lastBackup)}</span></div>
-        <div class="btn-row" style="margin-top:8px;">
-            <button class="btn btn-primary btn-small" id="cc-now">גבה עכשיו</button>
-            ${st.state === "conflict" || st.state === "needs-auth" || st.state === "error" ? '<button class="btn btn-accent btn-small" id="cc-fix">טפל בבעיה</button>' : ""}
+        <div class="seg" id="cc-mode" style="margin-top:8px;">${[["auto", "אוטומטי"], ["manual", "ידני"]].map(([v, t]) => `<button type="button" data-mode="${v}" class="${st.mode === v ? "active" : ""}">${t}</button>`).join("")}</div>
+        <div class="hint" style="margin-top:6px;">${st.mode === "auto" ? "הנתונים נשמרים ומתעדכנים לבד" : "שמירה ושחזור רק בלחיצה"}</div>
+        <div class="btn-row" style="margin-top:8px;flex-wrap:wrap;">
+            ${st.mode === "manual" ? '<button class="btn btn-primary btn-small" id="cc-now">שמירת גיבוי</button>' : ""}
+            ${st.mode === "auto" && (st.state === "conflict" || st.state === "needs-auth" || st.state === "error") ? '<button class="btn btn-primary btn-small" id="cc-fix">אישור וגיבוי</button>' : ""}
+            <button class="btn btn-secondary btn-small" id="cc-restore">שחזור נתונים</button>
             ${organized ? "" : '<button class="btn btn-secondary btn-small" id="cc-organize">סדר קבצים בדרייב</button>'}
-            <button class="btn btn-secondary btn-small" id="cc-restore">שחזר מהענן</button>
             <button class="btn btn-secondary btn-small" id="cc-off">התנתק</button>
         </div>
         ${organized ? '<div class="hint" style="margin-top:6px;">הקבצים בדרייב מסודרים: מתכונים לפי קטגוריה, וחשבוניות לפי ספק וחודש.</div>' : ""}`;
     const re = () => { renderCloudCard(container, onChange); onChange(); };
-    container.querySelector("#cc-now").onclick = async () => { try { const r = await runBackup({ interactive: true }); toast(r && r.conflict ? "בענן קיימת גרסה ממכשיר אחר" : "הגיבוי נשמר ✓"); } catch (e) { toast(e.message); } re(); };
+    container.querySelectorAll("#cc-mode [data-mode]").forEach((x) => { x.onclick = async () => { await setCloudMode(x.dataset.mode); re(); }; });
+    const now = container.querySelector("#cc-now");
+    if (now) now.onclick = async () => { try { const r = await saveNow(); toast(r && r.needsAuth ? "ההתחברות לא הושלמה" : "הגיבוי נשמר ✓"); } catch (e) { toast(e.message); } re(); };
     const org = container.querySelector("#cc-organize");
     if (org) org.onclick = async () => {
         const go = await ask({ title: "סידור הקבצים בדרייב", text: "מתכונים יועברו לתיקיות לפי קטגוריה, וחשבוניות לתיקיות לפי ספק וחודש, עם שמות קריאים. הקבצים רק מועברים ומשנים שם. שום קובץ לא נמחק ולא מועלה מחדש, ולפני כן נשמר עותק של הנתונים.", buttons: [{ label: "סדר", cls: "btn-primary", value: "yes" }, { label: "ביטול", value: "no" }] });
@@ -113,7 +118,7 @@ export async function renderCloudCard(container, onChange = () => {}) {
     const fix = container.querySelector("#cc-fix");
     if (fix) fix.onclick = async () => { await resolveCloudIssue(); re(); };
     container.querySelector("#cc-restore").onclick = async () => {
-        const go = await ask({ title: "שחזור מהענן", text: "הנתונים בטלפון הזה יוחלפו בגיבוי שבדרייב. להמשיך?", buttons: [{ label: "שחזר", cls: "btn-danger", value: "yes" }, { label: "ביטול", value: "no" }] });
+        const go = await ask({ title: "שחזור נתונים", text: "הנתונים בטלפון יוחלפו בגיבוי שבדרייב. להמשיך?", buttons: [{ label: "שחזור", cls: "btn-danger", value: "yes" }, { label: "ביטול", value: "no" }] });
         if (go === "yes") { try { await restoreFromCloud(); toast("שוחזר ✓"); } catch (e) { toast("השחזור נכשל: " + e.message); } }
         re();
     };

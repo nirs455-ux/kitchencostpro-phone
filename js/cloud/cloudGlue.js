@@ -125,13 +125,33 @@ const cloud = createCloud({
 export async function listCloudRestaurants() { return withInteractive(() => cloud.listRestaurants()); }
 
 // ---- סטטוס ----
-const status = { state: "idle", message: "", lastBackup: null, enabled: false };
+const status = { state: "idle", message: "", lastBackup: null, enabled: false, mode: "auto" };
 const emit = () => window.dispatchEvent(new CustomEvent("kcp-cloud-status", { detail: { ...status } }));
 function setState(state, message = "") { status.state = state; status.message = message; emit(); }
 export function getCloudStatus() { return { ...status }; }
 async function refreshStatus() {
     status.enabled = !!(await getSetting("cloud_enabled"));
     status.lastBackup = await getSetting("cloud_last_backup");
+    status.mode = (await getSetting("cloud_mode")) === "manual" ? "manual" : "auto";
+}
+export async function setCloudMode(mode) {
+    await setSetting("cloud_mode", mode === "manual" ? "manual" : "auto");
+    clearTimeout(timer);
+    await refreshStatus();
+    setState("idle");
+    if (status.mode === "auto" && (await getSetting("cloud_dirty"))) await runBackup({ auto: true });
+}
+// שני הצדדים השתנו, במצב אוטומטי: בלי לשאול. מה שבמכשיר הזה נשמר, והגרסה שבדרייב עוברת ל"גיבויים".
+// רק למכשיר שכבר סונכרן בעבר ויש בו נתונים: טלפון חדש או ריק לא דורס גיבוי
+async function canResolveAlone() {
+    return status.mode === "auto" && !!(await getSetting("cloud_remote_mtime")) && (await localHasData());
+}
+// "שמירת גיבוי": שומר את מה שבטלפון. אם הגרסה בדרייב שונה, היא נשמרת קודם בתיקיית הגיבויים
+export async function saveNow() {
+    const first = await runBackup({ interactive: true });
+    if (!first.conflict) return first;
+    if (!(await localHasData())) throw new Error("בטלפון אין נתונים. יש ללחוץ על שחזור נתונים");
+    return runBackup({ interactive: true, force: true, requireCopy: true });
 }
 
 // ---- גיבוי אוטומטי ----
@@ -142,7 +162,7 @@ async function markDirty() {
     if (status.state === "backing") rerun = true;
     await setSetting("cloud_dirty", true);
     clearTimeout(timer);
-    timer = setTimeout(() => runBackup({ auto: true }), DEBOUNCE_MS);
+    if (status.mode === "auto") timer = setTimeout(() => runBackup({ auto: true }), DEBOUNCE_MS);
 }
 // שמירת דוח בדרייב בתיקייה ייעודית. זורק שגיאה ברורה אם הענן לא מחובר
 export async function saveReportToDrive(args) {
@@ -151,14 +171,15 @@ export async function saveReportToDrive(args) {
     return withInteractive(() => cloud.saveReport(args));
 }
 export async function isCloudOrganized() { return !!(await getSetting("cloud_organized")); }
-export async function runBackup({ auto = false, force = false, interactive = false, organize = false } = {}) {
+export async function runBackup({ auto = false, force = false, interactive = false, organize = false, requireCopy = false } = {}) {
     await refreshStatus();
     if (!status.enabled) return { skipped: true };
     if (status.state === "backing") { rerun = true; return { skipped: true }; }
     rerun = false;
     setState("backing");
     try {
-        const res = await (interactive ? withInteractive(() => cloud.backup({ force, organize })) : cloud.backup({ force, organize }));
+        const run = () => cloud.backup({ force, organize, requireCopy });
+        const res = await (interactive ? withInteractive(run) : run());
         if (res && res.skipped) { setState("idle"); return res; }
         if (!rerun) await setSetting("cloud_dirty", false);
         await refreshStatus();
@@ -166,7 +187,11 @@ export async function runBackup({ auto = false, force = false, interactive = fal
         if (rerun || cloud.needsAgain()) { rerun = false; markDirty(); }
         return res;
     } catch (e) {
-        if (e instanceof CloudConflict) { setState("conflict", e.message); return { conflict: true }; }
+        if (e instanceof CloudConflict) {
+            setState("conflict", e.message);
+            if (!force && await canResolveAlone()) return runBackup({ auto, interactive, organize, force: true, requireCopy: true });
+            return { conflict: true };
+        }
         if (e instanceof DriveAuthError) { setState("needs-auth", e.message); return { needsAuth: true }; }
         logError("cloud-backup", e);
         setState("error", e.message || "הגיבוי נכשל");
@@ -200,7 +225,8 @@ export async function restoreFromCloud() {
     return res;
 }
 // משיכה מהענן כשמכשיר אחר שמר גרסה חדשה יותר. מחזיר { pulled } | { conflict } | { needsAuth } | { skipped }
-const noModalOpen = () => !document.querySelector("#modal-root")?.children.length;
+// לא מחליפים נתונים באמצע עבודה: חלון פתוח, בוחר פתוח או שדה בהקלדה
+const noModalOpen = () => !document.querySelector("#modal-root")?.children.length && !document.querySelector(".pk-overlay") && !document.activeElement?.matches?.("input, textarea, select");
 export async function syncFromCloud({ interactive = false } = {}) {
     await refreshStatus();
     if (!status.enabled || status.state === "backing") return { skipped: true };
@@ -213,7 +239,11 @@ export async function syncFromCloud({ interactive = false } = {}) {
         setState("idle");
         return res;
     } catch (e) {
-        if (e instanceof CloudConflict) { setState("conflict", e.message); return { conflict: true }; }
+        if (e instanceof CloudConflict) {
+            setState("conflict", e.message);
+            if (await canResolveAlone()) { const r = await runBackup({ auto: true, interactive, force: true, requireCopy: true }); return { pulled: false, resolved: true, ...r }; }
+            return { conflict: true };
+        }
         if (e instanceof DriveAuthError) { setState("needs-auth", e.message); return { needsAuth: true }; }
         logError("cloud-pull", e);
         setState("idle"); // אין רשת וכדומה: ננסה בפעם הבאה
@@ -224,7 +254,7 @@ export async function syncFromCloud({ interactive = false } = {}) {
 // בפתיחה ובחזרה לאפליקציה. לא מחליף נתונים כשחלון פתוח
 let lastPull = 0;
 async function autoPull() {
-    if (!status.enabled || !noModalOpen() || Date.now() - lastPull < 60000) return;
+    if (!status.enabled || status.mode !== "auto" || !noModalOpen() || Date.now() - lastPull < 60000) return;
     lastPull = Date.now();
     const res = await syncFromCloud();
     if (res.pulled) location.reload();
@@ -239,11 +269,12 @@ export async function initCloud() {
     await refreshStatus();
     onDbChange((store) => { if (!restoring) markDirty(); });
     document.addEventListener("visibilitychange", () => {
-        if (document.visibilityState === "hidden" && status.enabled && timer) { clearTimeout(timer); runBackup({ auto: true }); }
+        if (document.visibilityState === "hidden" && status.enabled && status.mode === "auto" && timer) { clearTimeout(timer); runBackup({ auto: true }); }
         else if (document.visibilityState === "visible") autoPull();
     });
     // יש שינויים שלא עלו: מגבים (והגיבוי מזהה התנגשות). אחרת בודקים אם יש בענן משהו חדש, בלי לעכב את הפתיחה
-    if (status.enabled && (await getSetting("cloud_dirty"))) runBackup({ auto: true });
+    if (status.enabled && status.mode === "auto" && (await getSetting("cloud_dirty"))) runBackup({ auto: true });
     else autoPull();
+    setInterval(() => { if (document.visibilityState === "visible") autoPull(); }, 65000);
     emit();
 }
