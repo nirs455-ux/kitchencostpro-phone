@@ -23,9 +23,10 @@ let freq = "all"; // מה מציגים: הכול / יומי / שבועי / חו�
 const stepper = (inputHtml) => `<div class="count-ctl"><button type="button" class="step-btn" data-step="-1" aria-label="הפחתה">−</button>${inputHtml}<button type="button" class="step-btn" data-step="1" aria-label="הוספה">+</button><button type="button" class="count-plus">+ חיבור</button></div><div class="count-sum muted"></div>`;
 
 // אחרי שמירה: פערים חריגים, ומה נוסף לחומרי הגלם מדף המועבד
-function showAfterSave(odd, { added, missing }) {
+function showAfterSave(saved, odd, { added, missing }) {
     const num = (n) => +Number(n).toFixed(3);
-    const ov = openModal(`<h2>סיכום הספירה</h2>
+    const ov = openModal(`<h2>הספירה נשמרה</h2>
+        <div style="margin-bottom:8px;">מוצרים שנספרו: ${saved}</div>
         ${odd.length ? `<div class="muted" style="margin-bottom:8px;">פערים חריגים:</div>${odd.map((o) => `<div class="card-row" style="padding:5px 0;"><span>${escapeHtml(o.name)}<div class="muted">נספר ${num(o.counted)} · מוערך ${num(o.expected)} ${unitWord(o.unit_type)}</div></span><b style="color:${o.diff < 0 ? "var(--danger)" : "var(--ok)"};">${o.diff > 0 ? "+" : ""}${num(o.diff)}${Math.abs(o.value) >= 1 ? `<div class="muted">${money(Math.abs(o.value))}</div>` : ""}</b></div>`).join("")}` : ""}
         ${added.length ? `<div class="muted" style="margin-bottom:8px;">נוסף לספירה מדף המועבד:</div>${added.map((a) => `<div class="card-row" style="padding:5px 0;"><span>${escapeHtml(a.name)}</span><b>${+a.qty.toFixed(3)} ${unitWord(a.unit_type)}</b></div>`).join("")}` : ""}
         ${missing.length ? `<div class="muted" style="margin-top:8px;">לא עודכנו, כי לא נספרו בחומרי הגלם: ${escapeHtml(missing.map((m) => m.name).join(", "))}</div>` : ""}
@@ -269,9 +270,9 @@ export async function renderInventoryPage(container) {
             await saveExtraCounts(countDate, prepared);
             const odd = exceptions(items, new Map(counts.map((c) => [Number(c.pantry_item_id), Number(c.counted_quantity)])));
             writeDraft(null);
-            toast("נשמר");
+            toast("הספירה נשמרה");
             await renderInventoryPage(container);
-            if (odd.length || plan.added.length || plan.missing.length) showAfterSave(odd, plan);
+            if (odd.length || plan.added.length || plan.missing.length) showAfterSave(counts.length + prepared.length, odd, plan);
         } catch (e) {
             errEl.textContent = e.message;
             errEl.style.display = "block";
