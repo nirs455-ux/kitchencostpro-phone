@@ -85,17 +85,17 @@ export const aiImages = () => images;
 
 // חשבונית אחת: קריאה, השוואה, ואז שמירה כמו שטבח היה מאשר אחרי תיקון
 export async function aiInvoice(i) {
-    const inv = INVOICES[i], problems = [];
+    const inv = typeof i === "object" ? i : INVOICES[i], n = typeof i === "object" ? i.n : i + 1, problems = [];
     const sub = inv.lines.reduce((n, l) => n + l.qty * net(l), 0) + (inv.fee || 0);
     const total = Math.round(sub * 118) / 100;
     const discounted = inv.lines.some((l) => l.disc);
     const file = await draw([
-        inv.supplier, `חשבונית מס ${5100 + i}    תאריך ${day(inv.date).split("-").reverse().join("/")}`, "לכבוד: מסעדת הבדיקה",
+        inv.supplier, `חשבונית מס ${5099 + n}    תאריך ${day(inv.date).split("-").reverse().join("/")}`, "לכבוד: מסעדת הבדיקה",
         ["תיאור", "יחידה", "כמות", "מחיר", discounted ? "הנחה" : "סה\"כ"],
         ...inv.lines.map((l) => [l.printed, l.unit, l.qty, money(l.price), discounted ? `${l.disc}%` : money(l.qty * l.price)]),
         ...(inv.fee ? [["דמי משלוח", "", 1, money(inv.fee), money(inv.fee)]] : []),
         `סה"כ לפני מע"מ ${money(sub)}`, `מע"מ 18% ${money(total - sub)}`, `סה"כ לתשלום ${money(total)}`,
-    ], { tilt: inv.tilt, blur: inv.blur, name: `invoice-${i + 1}` });
+    ], { tilt: inv.tilt, blur: inv.blur, name: `${typeof i === "object" ? "live-" : ""}invoice-${n}` });
 
     const res = await scanInvoiceImage(KEY, file);
     const read = res.items.filter((x) => !x.fee && !x.promo && !x.deposit);
@@ -132,13 +132,13 @@ export async function aiInvoice(i) {
     inv.lines.forEach((l, k) => { state.pantry[l.key] ||= saved.pantry_item_ids[k]; });
     const eggs = state.pantry["ביצים L"];
     if (eggs) await dbPut("pantryItems", { ...(await dbGet("pantryItems", eggs)), unit_amount: 61, egg_size: "L" });
-    return { n: i + 1, supplier: inv.supplier, look: inv.look, lines: inv.lines.length, ok: linesOk, problems };
+    return { n, supplier: inv.supplier, look: inv.look, lines: inv.lines.length, ok: linesOk, problems };
 }
 
 // מתכון אחד: צילום, קריאה, שיוך לפי מילים, ומה שנשאר לפי הבינה
 export async function aiRecipe(i) {
-    const rec = RECIPES[i], name = rec.dish || rec.part, problems = [];
-    const file = await draw([name, "4 מנות", ...rec.rows.map(([w, q, u]) => `${w} - ${q} ${u}`)], { name: `recipe-${i + 1}` });
+    const rec = typeof i === "object" ? i : RECIPES[i], name = rec.dish || rec.part, problems = [];
+    const file = await draw([name, "4 מנות", ...rec.rows.map(([w, q, u]) => `${w} - ${q} ${u}`)], { name: typeof i === "object" ? "live-recipe" : `recipe-${i + 1}` });
     const draft = await scanRecipeImage(KEY, file);
     const rows = await dbGetAll("pantryItems");
     const nameOf = (id) => rows.find((r) => r.id === id)?.name;
@@ -196,4 +196,70 @@ export async function aiWritten() {
         const got = local[i] || list.find((r) => r.id === ai[normName(written)])?.name || "לא שויך";
         return { written, want, got, by: local[i] ? "מילים" : ai[normName(written)] ? "בינה" : "-", ok: got === want };
     });
+}
+
+// ---- צילום לתוך מסעדה שכבר עובדת: מלאי, מחירים, עלויות ודוח חודשי צריכים להתעדכן ----
+const LIVE = [
+    { n: 1, supplier: "ירקן לדוגמה", date: 0, look: "מסעדה עובדת", lines: [L("עגבניה", "ק\"ג", 10, 9.4), L("בצל יבש", "ק\"ג", 5, 4.9), L("אספרגוס", "ק\"ג", 1, 30)] },
+    { n: 2, supplier: "קצביה לדוגמה", date: 0, look: "בנטייה", tilt: 3, lines: [L("חזה עוף טרי", "ק\"ג", 8, 37)] },
+    { n: 3, supplier: "מכולת לדוגמה", date: 0, look: "מטושטשת קלות", blur: 0.8, lines: [L("פסטה פנה", "ק\"ג", 10, 14.5), L("שמן זית", "ליטר", 5, 31)] },
+];
+const LIVE_RECIPE = { dish: "חזה עוף בעגבניות", sell: 64, rows: [["חזה עוף", 500, "גרם", "חזה עוף טרי"], ["שמן זית", 40, "מ\"ל", "שמן זית"], ["עגבניות", 300, "גרם", "עגבניה"]] };
+
+export async function aiLive() {
+    const { buildInventoryView, saveInventoryCounts } = await import("../js/repo/inventoryRepo.js");
+    const { loadStockReport } = await import("../js/repo/salesRepo.js");
+    const { recalcAllCosts, ensureCostsFresh } = await import("../js/repo/recalc.js");
+    const results = [];
+    const check = (name, got, want, tolerance = 0.011) => {
+        const ok = typeof want === "number" ? Math.abs(Number(got) - want) <= tolerance : String(got) === String(want);
+        const show = (v) => (typeof v === "number" ? Math.round(v * 1000) / 1000 : v);
+        results.push({ name, got: show(got), want: show(want), ok });
+    };
+    const month = day(0).slice(0, 7);
+    const pantry = await dbGetAll("pantryItems");
+    state.pantry = Object.fromEntries(pantry.map((p) => [p.name, p.id]));
+    state.price = Object.fromEntries(pantry.map((p) => [p.name, p.price]));
+    state.suppliers = Object.fromEntries((await dbGetAll("suppliers")).map((s) => [s.name, s.id]));
+    const stockOf = async (name) => (await buildInventoryView()).find((v) => v.id === state.pantry[name])?.theoretical_quantity;
+
+    // מנה פשוטה שעלותה ידועה בדיוק, בלי ניצולת
+    const probe = await saveDish(null, { name: "מנת אימות", selling_price: 60, vat_pct: 18, items: [["חזה עוף טרי", 200], ["פסטה פנה", 100]].map(([n, g]) => ({ source_type: "pantry", source_id: state.pantry[n], quantity_g: g })) });
+    const costOf = async (id) => (await dbGet("dishes", id)).total_cost;
+    check("עלות מנת אימות לפני", await costOf(probe), 0.2 * state.price["חזה עוף טרי"] + 0.1 * state.price["פסטה פנה"]);
+    const penne = (await dbGetAll("dishes")).find((d) => d.name === "פנה בולונז");
+    const before = { count: pantry.length, purchases: (await loadStockReport(month)).totals.purchases, penne: penne.total_cost, stock: {} };
+    const known = LIVE.flatMap((inv) => inv.lines).filter((l) => state.pantry[l.key]);
+    for (const l of known) before.stock[l.key] = await stockOf(l.key);
+
+    const invoices = [];
+    for (const inv of LIVE) invoices.push(await aiInvoice(inv));
+    await new Promise((r) => setTimeout(r, 1500)); // העדכון האוטומטי של העלויות
+    await ensureCostsFresh();
+
+    check("נוסף רק המוצר החדש, בלי כפילויות", (await dbGetAll("pantryItems")).length, before.count + 1);
+    for (const l of known) {
+        check(`מחיר חדש ${l.key}`, (await dbGet("pantryItems", state.pantry[l.key])).price, l.price);
+        check(`מלאי עלה ${l.key}`, await stockOf(l.key), before.stock[l.key] + l.qty, 0.002);
+    }
+    const added = LIVE.flatMap((inv) => inv.lines).reduce((n, l) => n + l.qty * l.price, 0);
+    check("הקניות בדוח החודשי עלו", (await loadStockReport(month)).totals.purchases, before.purchases + added, 0.1);
+    check("מנת אימות התעדכנה לבד", await costOf(probe), 0.2 * 37 + 0.1 * 14.5);
+    const auto = await costOf(penne.id);
+    check("פנה בולונז התייקרה", auto >= before.penne + 0.12 * (14.5 - state.price["פסטה פנה"]) - 0.011 ? "כן" : `${before.penne} > ${auto}`, "כן");
+    await recalcAllCosts();
+    check("אין עלות ישנה אחרי חישוב מחדש", await costOf(penne.id), auto);
+    state.price["עגבניה"] = 9.4; state.price["חזה עוף טרי"] = 37; state.price["שמן זית"] = 31;
+
+    const recipe = await aiRecipe(LIVE_RECIPE);
+    check("מתכון מצולם שויך למוצרים הקיימים", recipe.links.filter((l) => l.ok).length, LIVE_RECIPE.rows.length, 0);
+    check("מתכון מצולם לפי המחירים החדשים", recipe.cost, recipe.want);
+
+    const tomato = state.pantry["עגבניה"];
+    const expected = await stockOf("עגבניה");
+    await saveInventoryCounts(day(0), [{ pantry_item_id: tomato, counted_quantity: expected - 1 }]);
+    const row = (await loadStockReport(month)).rows.find((r) => r.id === tomato);
+    check("אחרי ספירה, חוסר בדוח", row?.gap, -1, 0.002);
+    check("אחרי ספירה, שווי החוסר במחיר החדש", row?.value, -9.4);
+    return { invoices, results };
 }

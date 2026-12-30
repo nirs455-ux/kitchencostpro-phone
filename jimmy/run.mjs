@@ -213,10 +213,28 @@ async function scanning() {
     await report(t + `\n\nקריאות ל-Gemini בצילום: ${appCalls}\n`);
 }
 
+// צילום לתוך מסעדה שכבר עובדת
+async function live() {
+    const { browser, page, errors } = await openPhone({ ai: true });
+    await page.evaluate(async () => (await import("/jimmy/checks.js")).runChecks());
+    const out = await page.evaluate(async () => (await import("/jimmy/ai.js")).aiLive());
+    await writeFile(path.join(OUT, "jimmy-live-backup.json"), JSON.stringify(await page.evaluate(async () => (await import("/js/export.js")).exportAllData())));
+    for (const [name, url] of Object.entries(await page.evaluate(async () => (await import("/jimmy/ai.js")).aiImages()))) await writeFile(path.join(OUT, `${name}.jpg`), Buffer.from(url.split(",")[1], "base64"));
+    await browser.close();
+    const lines = out.invoices.reduce((n, x) => n + x.lines, 0), ok = out.invoices.reduce((n, x) => n + x.ok, 0);
+    let t = `## צילום לתוך מסעדה עובדת\n\nשורות בחשבוניות: ${ok} מתוך ${lines}. בדיקות עדכון: ${out.results.filter((r) => r.ok).length} מתוך ${out.results.length}.\n\n| בדיקה | יצא | צפוי | עבר |\n|---|---|---|---|\n`;
+    t += out.results.map((r) => `| ${r.name} | ${r.got} | ${r.want} | ${r.ok ? "כן" : "**לא**"} |`).join("\n");
+    const problems = out.invoices.flatMap((x) => x.problems.map((p) => `- חשבונית ${x.n}: ${p}`));
+    if (problems.length) t += `\n\n${problems.join("\n")}`;
+    if (errors.length) t += `\n\nשגיאות בדפדפן:\n${[...new Set(errors)].map((e) => `- ${e}`).join("\n")}`;
+    await report(t + "\n");
+}
+
 async function chef() {
     const started = Date.now();
     if (!process.env.GEMINI_API_KEY) { await report("## שף חדש\n\nאין מפתח, התפקיד לא רץ."); return; }
     try { await scanning(); } catch (e) { await report(`## צילום עם בינה\n\nנעצר: ${e.message}`); }
+    try { await live(); } catch (e) { await report(`## צילום לתוך מסעדה עובדת\n\nנעצר: ${e.message}`); }
     const { browser, page, errors } = await openPhone({ ai: process.argv[2] === "chef" });
     // השף מקבל מסעדה עובדת, עם אותם נתוני בדיקה
     await page.evaluate(async () => (await import("/jimmy/checks.js")).runChecks());
