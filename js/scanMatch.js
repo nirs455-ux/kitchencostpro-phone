@@ -46,6 +46,8 @@ export const sameDigits = (a, b) => digitsOf(a) === digitsOf(b);
 const pctOf = (s) => [...new Set((normName(s).match(/\d+(?:[.,]\d+)?\s*%/g) || []).map((n) => String(parseFloat(n.replace(",", ".")))))].sort().join("|");
 // התאמה בטוחה בין שני שמות (כינוי או בחירת AI): אותם אחוזים, ובלי מילים שנבדלות באות אחת
 export const safePair = (a, b) => pctOf(a) === pctOf(b) && (!digitsOf(a) || !digitsOf(b) || sameDigits(a, b)) && !conflicts(a, b);
+// שיוך שהמשתמש אישר בעצמו נזכר גם כשרק בצד אחד כתוב אחוז ("חמאה 82%" = "חמאה"). שני אחוזים שונים: לא.
+export const learnedPair = (a, b) => (!pctOf(a) || !pctOf(b) || pctOf(a) === pctOf(b)) && (!digitsOf(a) || !digitsOf(b) || sameDigits(a, b)) && !conflicts(a, b);
 export function sameWords(a, b) {
     if (digitsOf(a) !== digitsOf(b)) return false;
     const x = [...new Set(stemsOf(a))].sort().join(" "), y = [...new Set(stemsOf(b))].sort().join(" ");
@@ -102,7 +104,7 @@ export function matchPantryName(name, pantryRows, aliases = {}, aiName = null, f
     if (fixed) return { ...out, match: fixed, fixed: true, score: 1 };
     const aliasId = aliases[raw.toLowerCase()] ?? aliases[key];
     const aliased = aliasId != null ? pantryRows.find((r) => r.id === aliasId) : null;
-    if (aliased && safePair(raw, aliased.name)) return { ...out, match: aliased, score: 1 };
+    if (aliased && learnedPair(raw, aliased.name)) return { ...out, match: aliased, score: 1 };
     const ai = aiName ? byKey.get(normName(aiName)) : null;
     if (ai && safePair(raw, ai.name) && !dictDifferent(raw, ai.name)) return { ...out, match: ai, auto: true, score: 0.9 };
     const same = pantryRows.find((r) => sameWords(raw, r.name) && !conflicts(raw, r.name));

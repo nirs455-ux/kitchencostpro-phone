@@ -3,7 +3,7 @@
 import { dbGetAll, dbGet, dbPut } from "../db.js";
 import { geminiFetch } from "./gemini.js";
 import { estimateYield } from "../yieldKb.js";
-import { matchPantryName, sameWords, conflicts, safePair, findSameNew, normName, suggestPantry, isLookalikeFix, fixKey, findSupplierId, dictDifferent, dictSame, dictAsk, otherKind } from "../scanMatch.js";
+import { matchPantryName, sameWords, conflicts, safePair, learnedPair, findSameNew, normName, suggestPantry, isLookalikeFix, fixKey, findSupplierId, dictDifferent, dictSame, dictAsk, otherKind } from "../scanMatch.js";
 import { CATEGORY_GROUPS, UNIT_TYPES } from "../constants.js";
 import { saveInvoice, validateInvoicePayload, invoiceNo } from "./suppliersRepo.js";
 import { getSetting, setSetting } from "./settingsRepo.js";
@@ -330,7 +330,7 @@ export async function applyScannedInvoice({ items, supplierId, invoiceDate, imag
         }
         resolvedPantryIds.push(pantryItemId);
         const finalName = p.existing ? p.existing.name : p.name;
-        if (p.orig && normName(p.orig) !== normName(finalName) && safePair(p.orig, finalName)) aliasPairs.push([p.orig.toLowerCase(), pantryItemId]);
+        if (p.orig && normName(p.orig) !== normName(finalName) && learnedPair(p.orig, finalName)) aliasPairs.push([p.orig.toLowerCase(), pantryItemId]);
         else if (supplierId && p.orig && isLookalikeFix(p.orig, finalName)) fixPairs.push([fixKey(supplierId, p.orig), pantryItemId]);
         // חשבונית היא חשבונית: נשמרת עם השם כפי שהודפס; המזווה מקבל את השם המובן (המתורגם)
         invoiceLineItems.push({ product_name: p.it.translated_from || p.name, quantity: p.quantity, unit_price: p.noPrice ? "" : p.unitPrice, pantry_item_id: pantryItemId, stock_factor: p.stockFactor, ...(p.it.printed_total > 0 ? { printed_total: p.it.printed_total } : {}), ...(p.noPrice ? { no_price: true } : {}) });

@@ -77,7 +77,7 @@ const report = async (text) => {
 };
 
 async function checks() {
-    const { browser, page, errors } = await openPhone({ ai: process.argv[2] === "chef" });
+    const { browser, page, errors } = await openPhone();
     const { results, backup } = await page.evaluate(async () => (await import("/jimmy/checks.js")).runChecks());
     await writeFile(path.join(OUT, "jimmy-backup.json"), JSON.stringify(backup));
     await page.evaluate(async () => {
@@ -188,6 +188,8 @@ async function scanning() {
     for (let i = 0; i < 12; i++) await step(`מתכון ${i + 1}`, async () => out.recipes.push(await ai("aiRecipe", i)));
     await step("קינוח מורכב", async () => { out.composite = await ai("aiComposite"); });
     await step("שמות מהקבצים", async () => { out.written = await ai("aiWritten"); });
+    // קובץ גיבוי של מסעדת הצילומים, כדי שאפשר יהיה לטעון אותו ולעבור על הנתונים בעיניים
+    await writeFile(path.join(OUT, "jimmy-photos-backup.json"), JSON.stringify(await page.evaluate(async () => (await import("/js/export.js")).exportAllData())));
     for (const [name, url] of Object.entries(await ai("aiImages"))) await writeFile(path.join(OUT, `${name}.jpg`), Buffer.from(url.split(",")[1], "base64"));
     await browser.close();
     await writeFile(path.join(OUT, "ai.json"), JSON.stringify(out, null, 2));

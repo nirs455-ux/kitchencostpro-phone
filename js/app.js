@@ -27,6 +27,7 @@ import { initDomTranslate } from "./domTranslate.js";
 import { recalcAllCosts, startAutoRecalc, ensureCostsFresh } from "./repo/recalc.js";
 import { initStatusIcons, renderStatusIcons } from "./statusIcons.js";
 import { installErrorHandlers, crumb } from "./errorLog.js";
+import { openStockReport } from "./pages/stockReportPage.js";
 import { openScanModal } from "./pages/scanModal.js";
 import { scanRecipeFile, restoreUnsavedRecipe } from "./pages/recipesPage.js";
 import { readUnsaved } from "./unsavedRecipe.js";
@@ -86,7 +87,9 @@ function layoutNav() {
 }
 document.getElementById("nav-more").addEventListener("click", () => {
     const over = [...navButtons].filter((b) => b.classList.contains("nav-over"));
-    const ov = openModal(`<div class="btn-row" style="flex-direction:column;">${over.map((b) => `<button type="button" class="btn btn-secondary btn-block" data-go="${b.dataset.page}">${b.innerHTML}</button>`).join("")}</div>`);
+    const ov = openModal(`<div class="btn-row" style="flex-direction:column;">${over.map((b) => `<button type="button" class="btn btn-secondary btn-block" data-go="${b.dataset.page}">${b.innerHTML}</button>`).join("")}${addonOn("stock") && !isStaffMode() ? '<button type="button" class="btn btn-secondary btn-block" id="more-month">📊 דוח מלאי חודשי</button>' : ""}</div>`);
+    const month = ov.querySelector("#more-month");
+    if (month) month.onclick = () => { closeModal(); openStockReport(); };
     ov.querySelectorAll("[data-go]").forEach((b) => { b.onclick = () => { closeModal(); navigate(b.dataset.go); }; });
 });
 

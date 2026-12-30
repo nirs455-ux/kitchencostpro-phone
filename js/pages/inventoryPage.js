@@ -55,6 +55,7 @@ export async function renderInventoryPage(container) {
         </div>
         <div id="raw-tools">
             <div class="seg" id="count-view" style="margin:6px 0;"><button type="button" data-view="cat" class="${byRoute ? "" : "active"}">לפי קטגוריה</button><button type="button" data-view="route" class="${byRoute ? "active" : ""}">לפי מסלול</button></div>
+            <div class="hint">תדירות ספירה</div>
             <div class="seg" id="count-freq" style="margin:6px 0;">${[["all", "הכול"], ...FREQS].map(([v, t]) => `<button type="button" data-freq="${v}" class="${freq === v ? "active" : ""}">${t}</button>`).join("")}</div>
             <button type="button" class="btn btn-secondary btn-block" id="count-arrange" style="margin-bottom:8px;">סידור מסלול</button>
         </div>
