@@ -293,8 +293,6 @@ async function chef() {
     await report(text + `\nקריאות ל-Gemini: ${calls}`);
 }
 
-// זמני: הפעם שלב השף מריץ רק את בדיקת המתכונים המורכבים
-if (process.argv[2] === "chef") { await import("./complex.mjs"); process.exit(0); }
 await mkdir(OUT, { recursive: true });
 await new Promise((r) => server.listen(PORT, "127.0.0.1", r));
 try {
