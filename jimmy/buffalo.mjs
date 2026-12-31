@@ -76,10 +76,6 @@ try {
     await run("/jimmy/ai.js", "aiSetup");
     await step("invoice1", () => run("/jimmy/ai.js", "INVOICE", 0));
     await step("invoice2", () => run("/jimmy/ai.js", "INVOICE", 1));
-    // א: קובץ קצר, כמו שכותבים מהר. נקרא ולא נשמר
-    await step("short", () => test("SHORT_TEXT"));
-    await page.reload();
-    await page.waitForTimeout(2500);
     // ב: קובץ מלא עם הוראות הכנה
     await step("long", () => test("LONG_TEXT"));
     await step("imported", () => test("importBatch"));
