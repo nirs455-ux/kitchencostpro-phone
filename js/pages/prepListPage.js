@@ -16,6 +16,8 @@ import { unitGrams, miseQtyText } from "../miseStock.js";
 import { buildMiseStock } from "../repo/miseRepo.js";
 import { addPrepLine, addProductPrepLine, getPreps, savePrep, setTrayWeight, deleteSalesLine, loadSalesCtx } from "../repo/salesRepo.js";
 import { prepAmount, chefQty, rawPer } from "../misePrep.js";
+import { vesselName } from "../containers.js";
+import { pickVessel, showVesselChart } from "./vesselPick.js";
 import { NON_FOOD_CATEGORIES } from "../constants.js";
 import { explodeSale } from "../salesCalc.js";
 import { buildInventoryView } from "../repo/inventoryRepo.js";
@@ -47,7 +49,7 @@ export async function renderPrepLists(container, onBack) {
     const shownQty = (i) => {
         const p = prepOf(i), r = recipeById.get(i.recipe_id);
         if (p) return chefQty(i.qty, p);
-        return r && r.tray_g && !unitGrams(r) ? chefQty(i.qty, { mode: "weight", tray: r.tray_g }) : String(i.qty || "").trim();
+        return r && r.tray_g && !unitGrams(r) ? chefQty(i.qty, { mode: "weight", tray: r.tray_g, vessel: r.vessel }) : String(i.qty || "").trim();
     };
     // כמה כבר מוכן מהמתכון שהשורה מקושרת אליו
     // משימה ששמה זהה לשם של מתכון מתקשרת לבד, אלא אם בחרו "ללא קישור"
@@ -61,7 +63,7 @@ export async function renderPrepLists(container, onBack) {
     const catOf = (i) => (recipeById.has(i.recipe_id) ? recipeById.get(i.recipe_id).category : prepOf(i) ? productById.get(prepOf(i).pantry_id).category : i.category) || NO_CAT;
     const allCats = () => orderCategories([...recipes.map((r) => r.category || NO_CAT), ...lists.flatMap((l) => l.items.map(catOf))]);
     const have = (id) => miseQtyText(stock.get(id) || { unitG: unitGrams(recipeById.get(id)), grams: 0 });
-    const qtyHint = (i) => (prepOf(i) ? "מגשים" : !recipeById.has(i.recipe_id) ? "כמות" : unitGrams(recipeById.get(i.recipe_id)) ? "יחידות" : 'ק"ג');
+    const qtyHint = (i) => (prepOf(i) ? (prepOf(i).vessel ? "כלים" : "מגשים") : !recipeById.has(i.recipe_id) ? "כמות" : unitGrams(recipeById.get(i.recipe_id)) ? "יחידות" : 'ק"ג');
 
     const addList = async () => {
         const l = { id: newId(), name: lists.length ? `הכנות ${lists.length + 1}` : "הכנות", day: today, items: [] };
@@ -325,6 +327,7 @@ function openLink(item, recipes, products, preps, cats, done) {
     const num = (v) => Number(String(v).trim().replace(",", ".")) || 0;
     const ov = openModal(`<h2>שיוך</h2>
         <div class="seg" id="pl-kind"><button type="button" data-k="product">מוצר מהמזווה</button><button type="button" data-k="recipe">מתכון</button><button type="button" data-k="none">ללא</button></div>
+        <div class="field" id="pl-vessel-wrap"><label>כלי</label><button type="button" class="pk-btn" id="pl-vessel"></button><button type="button" class="btn btn-secondary btn-small" id="pl-chart">תרשים גדלים ונפחים</button></div>
         <div id="pl-product">
             <div class="field"><label>מוצר</label><button type="button" class="pk-btn" id="pl-pr"></button></div>
             <div class="field"><label>מה נמדד בסוף? ${info("מודדים פעם אחת: שוקלים את המוצר לפני ההכנה, ואחריה שוקלים או סופרים מה יצא.")}</label><div class="seg" id="pl-mode"><button type="button" data-m="weight">משקל</button><button type="button" data-m="unit">יחידות</button></div></div>
@@ -342,6 +345,7 @@ function openLink(item, recipes, products, preps, cats, done) {
     let id = item.recipe_id || 0;
     let pid = cur ? cur.pantry_id : (products.find((p) => p.name.trim() === String(item.label).trim()) || {}).id || 0;
     let mode = cur ? cur.mode : "weight";
+    let vessel = (cur ? cur.vessel : (recipes.find((x) => x.id === item.recipe_id) || {}).vessel) || "";
     let kind = cur ? "product" : id ? "recipe" : item.no_link ? "none" : "product";
     const unit = () => mode === "unit";
     const fill = () => {
@@ -349,7 +353,9 @@ function openLink(item, recipes, products, preps, cats, done) {
         q("#pl-rc").innerHTML = `<span>${escapeHtml(r ? r.name : "בחירת מתכון")}</span><i>▾</i>`;
         q("#pl-pr").innerHTML = `<span>${escapeHtml(p ? p.name : "בחירת מוצר")}</span><i>▾</i>`;
         q("#pl-after-lb").textContent = unit() ? "אחרי, יחידות" : 'אחרי, ק"ג';
-        q("#pl-ptray-lb").textContent = unit() ? "כמה יחידות במגש" : "משקל מגש אחד בגרם";
+        q("#pl-ptray-lb").textContent = vessel ? (unit() ? "כמה יחידות בכלי" : "משקל כלי מלא אחד בגרם") : unit() ? "כמה יחידות במגש" : "משקל מגש אחד בגרם";
+        q("#pl-vessel").innerHTML = `<span>${escapeHtml(vesselName(vessel) || "מגש")}</span><i>▾</i>`;
+        q("#pl-vessel-wrap").style.display = kind === "product" || (kind === "recipe" && r) ? "" : "none";
         q("#pl-product").style.display = kind === "product" ? "" : "none";
         q("#pl-recipe-box").style.display = kind === "recipe" ? "" : "none";
         q("#pl-tray-wrap").style.display = r ? "" : "none";
@@ -363,6 +369,12 @@ function openLink(item, recipes, products, preps, cats, done) {
         q("#pl-ptray").value = p && p.tray ? p.tray : "";
     };
     const fillTray = () => { const r = recipes.find((x) => x.id === id); q("#pl-tray").value = r && r.tray_g ? r.tray_g : ""; };
+    q("#pl-chart").onclick = showVesselChart;
+    q("#pl-vessel").onclick = async () => {
+        const v = await pickVessel();
+        if (v === null) return;
+        vessel = v || ""; ov.__dirty = true; fill();
+    };
     q("#pl-cat").value = item.category || "";
     ov.querySelectorAll("[data-c]").forEach((b) => { b.onclick = () => { q("#pl-cat").value = b.dataset.c; }; });
     ov.querySelectorAll("#pl-kind [data-k]").forEach((b) => { b.onclick = () => { kind = b.dataset.k; fill(); }; });
@@ -371,7 +383,7 @@ function openLink(item, recipes, products, preps, cats, done) {
     q("#pl-rc").onclick = async () => {
         const v = await pickGrouped({ title: "בחירת מתכון", items: recipes.map((r) => ({ id: r.id, name: r.name, cat: r.category })) });
         if (v === null) return;
-        id = v; fillTray(); fill();
+        id = v; vessel = (recipes.find((x) => x.id === v) || {}).vessel || ""; fillTray(); fill();
     };
     q("#pl-pr").onclick = async () => {
         const v = await pickGrouped({ title: "בחירת מוצר", items: products.map((p) => ({ id: p.id, name: p.name, cat: p.category })) });
@@ -385,7 +397,7 @@ function openLink(item, recipes, products, preps, cats, done) {
             if (!id) return fail("יש לבחור מתכון");
             item.recipe_id = id;
             delete item.prep_id; delete item.no_link;
-            await setTrayWeight(id, num(q("#pl-tray").value));
+            await setTrayWeight(id, num(q("#pl-tray").value), vessel);
         } else if (kind === "product") {
             const before = num(q("#pl-before").value) * 1000, after = num(q("#pl-after").value) * (unit() ? 1 : 1000), tray = num(q("#pl-ptray").value);
             if (!pid) return fail("יש לבחור מוצר");
@@ -393,7 +405,7 @@ function openLink(item, recipes, products, preps, cats, done) {
             // אותה הכנה (לפי השם) משמשת את כל השורות ואת המנות
             const name = String(item.label).trim();
             const same = cur || [...preps.values()].find((p) => p.name === name);
-            const prep = { id: same ? same.id : newId(), name, pantry_id: pid, mode, before, after, tray: tray > 0 ? tray : null };
+            const prep = { id: same ? same.id : newId(), name, pantry_id: pid, mode, before, after, tray: tray > 0 ? tray : null, vessel: vessel || null };
             if (!rawPer(prep)) return fail("יש להזין גם לפני וגם אחרי");
             await savePrep(prep);
             item.prep_id = prep.id;

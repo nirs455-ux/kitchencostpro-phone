@@ -120,6 +120,11 @@ export function explodeWaste(log, ctx) {
         if (!prepSkipped(ctx.recipes.get(log.source_id), log.date)) explodeRecipe(ctx, log.source_id, grams, pantry, log.date);
         return { pantry, recipes };
     }
+    if (log.source_type === "prep") { // הכנה שנזרקה: אם הוכנה מראש, חומר הגלם כבר ירד בהכנה
+        const product = ctx.pantry.get(log.pantry_id);
+        if (product && !prepSkipped(ctx.preps && ctx.preps.get(log.source_id), log.date)) addUnits(pantry, topId(product), (Number(log.raw) || 0) / 1000);
+        return { pantry, recipes };
+    }
     const row = ctx.pantry.get(log.source_id);
     if (!row) return { pantry, recipes };
     if (row.parent_id) { // תוצר מפורק שנזרק: גרמים שמישים -> חומר הגלם הראשי

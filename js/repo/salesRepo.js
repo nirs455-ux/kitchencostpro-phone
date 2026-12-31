@@ -93,9 +93,9 @@ export async function addProductPrepLine(prepId, amt, date = todayIso()) {
     const id = await dbPut("salesLines", line);
     return { id, line: { ...line, id } };
 }
-export async function setTrayWeight(recipeId, trayG) {
+export async function setTrayWeight(recipeId, trayG, vessel = "") {
     const r = await dbGet("recipes", recipeId);
-    if (r) await dbPut("recipes", { ...r, tray_g: trayG > 0 ? trayG : null });
+    if (r) await dbPut("recipes", { ...r, tray_g: trayG > 0 ? trayG : null, vessel: vessel || null });
 }
 
 export async function listSalesLines() {

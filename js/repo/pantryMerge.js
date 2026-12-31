@@ -91,7 +91,8 @@ export function planPantryMerge(keepId, dropId, data) {
     };
     for (const l of data.salesLines || []) { const r = remap(l); if (r) addPut("salesLines", r); }
     for (const w of data.wasteLogs || []) {
-        const moved = w.source_type !== "recipe" && sameId(w.source_id, dropId) ? { ...w, source_id: keepId, name: keep.name } : w;
+        const moved = w.source_type === "prep" ? (sameId(w.pantry_id, dropId) ? { ...w, pantry_id: keepId } : w)
+            : w.source_type !== "recipe" && sameId(w.source_id, dropId) ? { ...w, source_id: keepId, name: keep.name } : w;
         const next = remap(moved) || moved;
         if (next !== w) addPut("wasteLogs", next);
     }

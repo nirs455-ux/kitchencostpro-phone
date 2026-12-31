@@ -2,6 +2,7 @@
 import { toast, escapeHtml, info } from "../ui.js";
 import { buildMiseStock, saveMiseCount } from "../repo/miseRepo.js";
 import { miseQtyText } from "../miseStock.js";
+import { openWasteModal } from "./wastePage.js";
 import { groupsEl, orderCategories } from "./listKit.js";
 import { NO_CAT } from "./groupPicker.js";
 
@@ -22,7 +23,8 @@ export async function renderMiseStock(container, onBack) {
         const el = document.createElement("div");
         el.className = "card-row";
         el.style.cssText = "gap:8px;align-items:center;padding:6px 4px;";
-        el.innerHTML = `<span style="flex:1;min-width:0;"><b>${escapeHtml(r.name)}</b><br><span class="${r.grams < 0 ? "tag tag-danger" : "muted"}">${escapeHtml(miseQtyText(r))}</span></span><input type="text" inputmode="decimal" data-ms="${r.id}" aria-label="נספר" placeholder="${r.unitG ? "יחידות" : "ק&quot;ג"}" value="${escapeHtml(typed[r.id] || "")}" style="width:90px;flex:none;text-align:center;">`;
+        el.innerHTML = `<span style="flex:1;min-width:0;"><b>${escapeHtml(r.name)}</b><br><span class="${r.grams < 0 ? "tag tag-danger" : "muted"}">${escapeHtml(miseQtyText(r))}</span></span><input type="text" inputmode="decimal" data-ms="${r.id}" aria-label="נספר" placeholder="${r.unitG ? "יחידות" : "ק&quot;ג"}" value="${escapeHtml(typed[r.id] || "")}" style="width:90px;flex:none;text-align:center;"><button type="button" class="btn btn-secondary btn-small" data-waste aria-label="רישום פחת" style="flex:none;">🗑 פחת</button>`;
+        el.querySelector("[data-waste]").onclick = () => openWasteModal(() => renderMiseStock(container, onBack), { key: `${r.src}:${r.id}` });
         el.querySelector("input").oninput = (e) => { typed[r.id] = e.target.value; };
         return el;
     };

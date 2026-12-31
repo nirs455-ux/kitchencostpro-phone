@@ -48,6 +48,7 @@ export function miseStock(ctx, salesLines, wasteLogs, adjust = {}) {
         }
     }
     for (const w of wasteLogs || []) {
+        if (w.source_type === "prep" && prepSkipped(ctx.preps && ctx.preps.get(w.source_id), w.date)) add(used, w.source_id, Number(w.made) || 0);
         if (w.source_type !== "recipe") continue;
         const g = w.unit === "kg" ? Number(w.qty) * 1000 : Number(w.qty);
         take(w.source_id, g, w.date);
@@ -61,7 +62,7 @@ export function miseStock(ctx, salesLines, wasteLogs, adjust = {}) {
         const grams = Math.round((raw + (Number(adjust[id]) || 0)) * 100) / 100;
         const unitG = p ? (p.mode === "unit" ? 1 : 0) : unitGrams(r);
         const cat = p ? (ctx.pantry.get(p.pantry_id) || {}).category : r.category;
-        out.push({ id, name: (p || r).name, category: cat || "", raw, grams, unitG, units: unitG ? Math.round(grams / unitG * 10) / 10 : null });
+        out.push({ id, src: p ? "p" : "r", name: (p || r).name, category: cat || "", raw, grams, unitG, units: unitG ? Math.round(grams / unitG * 10) / 10 : null });
     }
     return out.sort((a, b) => a.name.localeCompare(b.name, "he"));
 }

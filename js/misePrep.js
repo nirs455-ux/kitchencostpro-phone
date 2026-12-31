@@ -1,4 +1,6 @@
 // הכנה ישר ממוצר במזווה (בלי מתכון): טהור (בלי DOM/DB).
+import { vesselName } from "./containers.js";
+
 // prep = { id, name, pantry_id, mode: "weight"|"unit", before, after, tray, prep_since }
 // before = משקל גולמי בגרם, after = מה שיצא ממנו: גרם או יחידות. tray = כמה גרם או יחידות במגש
 export const rawPer = (p) => (p && Number(p.before) > 0 && Number(p.after) > 0 ? Number(p.before) / Number(p.after) : 0);
@@ -14,7 +16,7 @@ export function prepAmount(qtyText, prep) {
     if (!byUnit && /^(ק["״']?ג|קילו|kg)/i.test(unit)) return ok(n * 1000);
     if (!byUnit && /^(גרם|גר['׳]?|g\b)/i.test(unit)) return ok(n);
     if (byUnit && /^(יח|units?)/i.test(unit)) return ok(n);
-    if (unit === "" || /^(מגש|מגשים|tray)/i.test(unit)) {
+    if (unit === "" || /^(מגש|מגשים|כלי|כלים|tray)/i.test(unit)) {
         return Number(prep.tray) > 0 ? ok(n * Number(prep.tray), n) : { ...none, needTray: true };
     }
     return none;
@@ -22,9 +24,12 @@ export function prepAmount(qtyText, prep) {
 
 export const amountText = (amt, byUnit) => (byUnit ? `${+Number(amt).toFixed(1)} יחידות` : `${+(amt / 1000).toFixed(2)} ק"ג`);
 
+// "3 מגשים", או "3 × גסטרו 1/1 עומק 10" כשנבחר כלי
+export const trayText = (n, vessel) => (vesselName(vessel) ? `${n} × ${vesselName(vessel)}` : n === 1 ? "מגש 1" : `${n} מגשים`);
+
 // מה שהטבח רואה: "10 מגשים, 20 ק"ג". בלי מגשים נשאר מה שנכתב
 export function chefQty(qtyText, prep) {
     const { amt, trays } = prepAmount(qtyText, prep);
     const s = String(qtyText || "").trim();
-    return trays ? `${trays === 1 ? "מגש 1" : `${trays} מגשים`}, ${amountText(amt, prep.mode === "unit")}` : s;
+    return trays ? `${trayText(trays, prep.vessel)}, ${amountText(amt, prep.mode === "unit")}` : s;
 }

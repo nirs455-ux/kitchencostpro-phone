@@ -181,6 +181,7 @@ export async function saveRecipe(existingId, data) {
             if (!data.source_text && prev.source_text) recipeRow.source_text = prev.source_text;
             if (data.notes === undefined && prev.notes) recipeRow.notes = prev.notes;
             if (prev.tray_g) recipeRow.tray_g = prev.tray_g;
+            if (prev.vessel) recipeRow.vessel = prev.vessel;
             if (prev.prep_since) recipeRow.prep_since = prev.prep_since;
             if (data.yield_units === undefined && prev.yield_units) recipeRow.yield_units = prev.yield_units;
             if (data.measure === undefined && prev.measure) recipeRow.measure = prev.measure;

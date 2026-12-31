@@ -1,6 +1,9 @@
 // לשונית פחת (בחומרי הגלם): רישום מהיר של מה שנזרק, ודוח עלות. עובד רושם בלי לראות מחירים; מנהל רואה דוח ומוחק.
 import { pickGrouped } from "./groupPicker.js";
 import { dbGetAll } from "../db.js";
+import { getPreps } from "../repo/salesRepo.js";
+import { rawPer } from "../misePrep.js";
+import { vesselName } from "../containers.js";
 import { addWaste, listWaste, deleteWaste, restoreWaste, purchasesSince, todayIso } from "../repo/wasteRepo.js";
 import { WASTE_REASONS, REASON_LABEL, WASTE_UNITS, pantryWasteCost, recipeWasteCost, periodStart, summarizeWaste } from "../waste.js";
 import { h, openModal, closeModal, toast, toastAction, escapeHtml, money, busy, attemptClose, info, takeFlag } from "../ui.js";
@@ -12,7 +15,7 @@ let period = "week";
 const PERIODS = [["today", "היום"], ["week", "7 ימים"], ["month", "החודש"], ["all", "הכול"]];
 const unitLabel = (u) => ({ g: "גרם", kg: 'ק"ג', ml: 'מ"ל', l: "ליטר", unit: "יח'" }[u] || u);
 const fmtDate = (d) => (d || "").split("-").reverse().join("/");
-const qtyText = (l) => `${+Number(l.qty).toFixed(3)} ${unitLabel(l.unit)}`;
+const qtyText = (l) => (l.shown ? `${l.shown}, ` : "") + `${+Number(l.qty).toFixed(3)} ${unitLabel(l.unit)}`;
 
 export async function renderWastePage(container) {
     const staff = isStaffMode();
@@ -65,20 +68,29 @@ export async function renderWastePage(container) {
     }
 }
 
-async function openWasteModal(onSaved) {
+// preset: { key } מפתח הכנה "p:מזהה" או "r:מזהה", כשמגיעים מכפתור הפח שליד ההכנה
+export async function openWasteModal(onSaved, preset = null) {
     const staff = isStaffMode();
     const pantry = (await dbGetAll("pantryItems")).sort((a, b) => a.name.localeCompare(b.name, "he"));
     const recipes = (await dbGetAll("recipes")).sort((a, b) => a.name.localeCompare(b.name, "he"));
     const tops = pantry.filter((p) => !p.parent_id);
-    let source = "pantry";
+    const productById = new Map(pantry.map((p) => [p.id, p]));
+    const preps = (await getPreps()).filter((p) => productById.has(p.pantry_id));
+    // ההכנות: ישר ממוצר, ומתכונים שהוכנו
+    const made = [
+        ...preps.map((p) => ({ key: `p:${p.id}`, prep: p, name: p.name, cat: productById.get(p.pantry_id).category })),
+        ...recipes.filter((r) => r.status !== "draft").map((r) => ({ key: `r:${r.id}`, recipe: r, name: r.name, cat: r.category })),
+    ];
+    let source = preset ? "prep" : "pantry";
+    let key = preset ? preset.key : "";
     let reason = "";
     let lastBy = "";
     try { lastBy = localStorage.getItem("kcp_waste_by") || ""; } catch (e) { /* לא קריטי */ }
 
     const overlay = openModal(`
         <h2>רישום פחת</h2>
-        <div class="seg" id="wm-src"><button type="button" data-s="pantry" class="active">מוצר</button><button type="button" data-s="recipe">מתכון שהוכן</button></div>
-        <div class="field"><label>מה נזרק?</label><button type="button" class="pk-btn" id="wm-pick"></button><select id="wm-item" hidden></select></div>
+        <div class="seg" id="wm-src"><button type="button" data-s="pantry">חומרי גלם</button><button type="button" data-s="prep">הכנות</button></div>
+        <div class="field"><label>מה נזרק?</label><button type="button" class="pk-btn" id="wm-pick"></button></div>
         <div class="form-row">
             <div class="field"><label>כמות</label><input type="number" step="any" id="wm-qty" inputmode="decimal"></div>
             <div class="field"><label>יחידה</label><select id="wm-unit"></select></div>
@@ -94,60 +106,68 @@ async function openWasteModal(onSaved) {
         <div class="modal-actions"><button type="button" class="btn btn-secondary" id="wm-cancel">ביטול</button><button type="button" class="btn btn-primary" id="wm-save">שמירה</button></div>`);
 
     const q = (s) => overlay.querySelector(s);
-    const itemSel = q("#wm-item"), unitSel = q("#wm-unit"), qtyEl = q("#wm-qty");
-    const current = () => {
-        const id = Number(itemSel.value);
-        return source === "recipe" ? recipes.find((r) => r.id === id) : pantry.find((p) => p.id === id);
-    };
-    const fillItems = () => {
-        if (source === "recipe") itemSel.innerHTML = `<option value="">בחר מתכון...</option>` + recipes.map((r) => `<option value="${r.id}">${escapeHtml(r.name)}</option>`).join("");
-        else itemSel.innerHTML = `<option value="">בחר מוצר...</option>` + tops.map((p) => `<option value="${p.id}">${escapeHtml(p.name)}</option>` + pantry.filter((c) => c.parent_id === p.id).map((c) => `<option value="${c.id}">↳ ${escapeHtml(c.name)}</option>`).join("")).join("");
-        showPick();
-        fillUnits();
-    };
-    // הבחירה מתוך קטגוריות סגורות; ה-select הנסתר מחזיק את הערך
+    const unitSel = q("#wm-unit"), qtyEl = q("#wm-qty");
+    const current = () => (source === "prep" ? made.find((m) => m.key === key) : pantry.find((p) => String(p.id) === key));
     const showPick = () => {
         const it = current();
-        q("#wm-pick").textContent = it ? it.name : source === "recipe" ? "בחר מתכון..." : "בחר מוצר...";
+        q("#wm-pick").textContent = it ? it.name : source === "prep" ? "בחר הכנה..." : "בחר מוצר...";
     };
+    // הבחירה מתוך קטגוריות סגורות
     q("#wm-pick").onclick = async () => {
-        const items = source === "recipe" ? recipes.map((r) => ({ id: r.id, name: r.name, cat: r.category }))
-            : pantry.map((p) => { const top = tops.find((t) => t.id === p.parent_id); return { id: p.id, name: p.name, cat: (top || p).category, meta: top ? top.name : "" }; });
-        const id = await pickGrouped({ title: "מה נזרק?", ic: source === "recipe" ? "📖" : "📦", items });
-        if (!id) return;
-        itemSel.value = String(id);
+        const items = source === "prep" ? made.map((m) => ({ id: m.key, name: m.name, cat: m.cat }))
+            : pantry.map((p) => { const top = tops.find((t) => t.id === p.parent_id); return { id: String(p.id), name: p.name, cat: (top || p).category, meta: top ? top.name : "" }; });
+        const v = await pickGrouped({ title: "מה נזרק?", ic: source === "prep" ? "📖" : "📦", items });
+        if (!v) return;
+        key = v; overlay.__dirty = true;
         showPick();
         fillUnits();
     };
+    const unitsFor = (it) => {
+        if (source !== "prep") return WASTE_UNITS[it ? it.unit_type : "weight"] || WASTE_UNITS.weight;
+        const tray = it && (it.prep ? it.prep.tray : it.recipe.tray_g);
+        const vessel = it && (it.prep || it.recipe).vessel;
+        const base = it && it.prep && it.prep.mode === "unit" ? WASTE_UNITS.unit : WASTE_UNITS.recipe;
+        return tray > 0 ? [["vessel", vesselName(vessel) || "מגשים"], ...base] : base;
+    };
     const fillUnits = () => {
-        const it = current();
-        const type = source === "recipe" ? "recipe" : it ? it.unit_type : "weight";
-        unitSel.innerHTML = (WASTE_UNITS[type] || WASTE_UNITS.weight).map(([u, l]) => `<option value="${u}">${l}</option>`).join("");
+        unitSel.innerHTML = unitsFor(current()).map(([u, l]) => `<option value="${u}">${l}</option>`).join("");
         preview();
     };
     const preview = () => {
         const el = q("#wm-cost");
         if (!el) return;
-        const it = current(), qty = parseFloat(qtyEl.value);
-        const c = it && qty > 0 ? (source === "recipe" ? recipeWasteCost(it, qty, unitSel.value) : pantryWasteCost(it, qty, unitSel.value)) : null;
+        const it = current(), qty = parseFloat(qtyEl.value), u = unitSel.value;
+        let c = null;
+        if (it && qty > 0) {
+            if (source !== "prep") c = pantryWasteCost(it, qty, u);
+            else if (it.recipe) c = recipeWasteCost(it.recipe, u === "vessel" ? qty * it.recipe.tray_g / 1000 : qty, u === "vessel" ? "kg" : u);
+            else {
+                const amt = u === "vessel" ? qty * it.prep.tray : u === "kg" ? qty * 1000 : qty;
+                c = pantryWasteCost(productById.get(it.prep.pantry_id), amt * rawPer(it.prep), "g");
+            }
+        }
         el.textContent = c != null ? `עלות הפחת: ${money(c)}` : "";
     };
-    q("#wm-src").querySelectorAll("[data-s]").forEach((b) => {
-        b.onclick = () => { source = b.dataset.s; q("#wm-src").querySelectorAll("[data-s]").forEach((x) => x.classList.toggle("active", x === b)); fillItems(); };
-    });
-    itemSel.onchange = () => { showPick(); fillUnits(); };
+    const setSource = (s) => {
+        source = s;
+        q("#wm-src").querySelectorAll("[data-s]").forEach((x) => x.classList.toggle("active", x.dataset.s === s));
+        showPick();
+        fillUnits();
+    };
+    q("#wm-src").querySelectorAll("[data-s]").forEach((b) => { b.onclick = () => { if (source !== b.dataset.s) { key = ""; setSource(b.dataset.s); } }; });
     unitSel.onchange = preview;
     qtyEl.oninput = preview;
     q("#wm-reasons").querySelectorAll("[data-r]").forEach((b) => {
         b.onclick = () => { reason = b.dataset.r; q("#wm-reasons").querySelectorAll("[data-r]").forEach((x) => x.classList.toggle("active", x === b)); };
     });
-    fillItems();
+    setSource(source);
 
     q("#wm-cancel").onclick = () => attemptClose(overlay);
     q("#wm-save").onclick = busy(async () => {
         const by = q("#wm-by").value.trim();
         try {
-            await addWaste({ source_type: source, source_id: itemSel.value, qty: qtyEl.value, unit: unitSel.value, reason, note: q("#wm-note").value, by, date: q("#wm-date").value });
+            const type = source !== "prep" ? "pantry" : key.startsWith("r:") ? "recipe" : "prep";
+            await addWaste({ source_type: type, source_id: source === "prep" ? key.slice(2) : key, qty: qtyEl.value, unit: unitSel.value, reason, note: q("#wm-note").value, by, date: q("#wm-date").value });
             try { localStorage.setItem("kcp_waste_by", by); } catch (e) { /* לא קריטי */ }
             closeModal();
             toast("נרשם");
