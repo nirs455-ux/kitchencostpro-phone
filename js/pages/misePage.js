@@ -41,7 +41,7 @@ export async function renderMiseStock(container, onBack) {
             if (!s) continue;
             const n = Number(s);
             if (!(n >= 0)) { toast("יש להזין מספר"); return; }
-            const row = rows.find((r) => r.id === Number(id));
+            const row = rows.find((r) => String(r.id) === id);
             counts[row.id] = n * (row.unitG || 1000);
         }
         if (!Object.keys(counts).length) { toast("יש להזין כמות שנספרה"); return; }

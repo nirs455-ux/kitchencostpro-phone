@@ -1,3 +1,4 @@
+import { getShortcuts, saveShortcuts, bindShortcutChips } from "../shortcuts.js";
 import { getSetting, setSetting } from "../repo/settingsRepo.js";
 import { whatsappUrl } from "../shareText.js";
 import { downloadExport, downloadSafetyCopy, inspectBackup, importAndReplace } from "../export.js";
@@ -35,6 +36,10 @@ export async function renderSettingsPage(container) {
     try { persisted = navigator.storage && navigator.storage.persisted ? await navigator.storage.persisted() : null; } catch (e) { /* לא נתמך */ }
 
     container.innerHTML = `
+        <div class="px-sec set-sec" data-sec="home">
+            <div class="px-sh"><span class="px-ic" style="background:var(--brand-soft);">🏠</span><b>קיצורי דרך במסך הבית</b><span class="px-chev">${setOpen.has("home") ? "▾" : "◂"}</span></div>
+            <div class="set-body" ${setOpen.has("home") ? "" : "hidden"}><div class="card" id="set-short"></div></div>
+        </div>
         <div class="px-sec set-sec" data-sec="addons">
             <div class="px-sh"><span class="px-ic" style="background:var(--brand-soft);">🧩</span><b>תוספות</b><span class="px-chev">${setOpen.has("addons") ? "▾" : "◂"}</span></div>
             <div class="set-body" ${setOpen.has("addons") ? "" : "hidden"}>
@@ -249,6 +254,7 @@ export async function renderSettingsPage(container) {
 
     container.querySelector("#f-autosave").onchange = async (e) => { await setSetting("scan_autosave", e.target.checked); toast("נשמר"); };
 
+    bindShortcutChips(container.querySelector("#set-short"), [...(await getShortcuts())], saveShortcuts);
     container.querySelector("#btn-export").onclick = async () => {
         await downloadExport({ images: true });
         toast("גיבוי נשמר");

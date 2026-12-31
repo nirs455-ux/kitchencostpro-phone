@@ -15,6 +15,7 @@ export default {
     "w1.cards": "Dish card style",
 "w1.cards.bar": "Clean with a bar",
 "w1.cards.color": "Colorful",
+"w1.shortcuts": "Home screen shortcuts",
 "w1.go": "Start",
 
     "w.s.lang": "Language",

@@ -3,6 +3,14 @@
 // תיקון ספירה נשמר כהפרש (בגרם) ולא משנה את ההיסטוריה.
 import { CONSUMING_TYPES, prepSkipped } from "./salesCalc.js";
 
+function miseOfDish(ctx, l, qty) {
+    const out = {};
+    for (const it of (ctx.dishItems && ctx.dishItems.get(l.source_id)) || []) {
+        if (it.mise_id && prepSkipped(ctx.preps && ctx.preps.get(it.mise_id), l.report_date)) out[it.mise_id] = (out[it.mise_id] || 0) + (Number(it.mise_amt) || 0) * qty;
+    }
+    return out;
+}
+
 export function miseStock(ctx, salesLines, wasteLogs, adjust = {}) {
     const made = new Map(), used = new Map();
     const add = (m, id, g) => m.set(id, (m.get(id) || 0) + g);
@@ -24,6 +32,9 @@ export function miseStock(ctx, salesLines, wasteLogs, adjust = {}) {
     for (const l of salesLines || []) {
         if (!CONSUMING_TYPES.has(l.line_type)) continue;
         const qty = Number(l.quantity) || 0;
+        if (l.prep_id) { add(made, l.prep_id, Number(l.made) || 0); continue; }
+        // מנות שנמכרו: שורות מיז אן פלאס יורדות מהמגשים, מהתאריך שהתחילו להכין
+        if (l.source_type === "dish") for (const [id, n] of Object.entries(l.frozen ? l.frozen.mise || {} : miseOfDish(ctx, l, qty))) add(used, id, n);
         if (l.line_type === "prep_made") {
             add(made, l.source_id, qty);
             subsOf(l.source_id, qty, l.report_date, new Set());
@@ -43,12 +54,14 @@ export function miseStock(ctx, salesLines, wasteLogs, adjust = {}) {
     }
     const out = [];
     for (const id of made.keys()) {
-        const r = ctx.recipes.get(id);
-        if (!r) continue;
+        const p = ctx.preps && ctx.preps.get(id); // הכנה ישר ממוצר: נמדדת בגרם או ביחידות
+        const r = p ? null : ctx.recipes.get(id);
+        if (!p && !r) continue;
         const raw = made.get(id) - (used.get(id) || 0);
         const grams = Math.round((raw + (Number(adjust[id]) || 0)) * 100) / 100;
-        const unitG = unitGrams(r);
-        out.push({ id, name: r.name, category: r.category || "", raw, grams, unitG, units: unitG ? Math.round(grams / unitG * 10) / 10 : null });
+        const unitG = p ? (p.mode === "unit" ? 1 : 0) : unitGrams(r);
+        const cat = p ? (ctx.pantry.get(p.pantry_id) || {}).category : r.category;
+        out.push({ id, name: (p || r).name, category: cat || "", raw, grams, unitG, units: unitG ? Math.round(grams / unitG * 10) / 10 : null });
     }
     return out.sort((a, b) => a.name.localeCompare(b.name, "he"));
 }

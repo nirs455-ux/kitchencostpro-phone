@@ -4,7 +4,7 @@ import { isCountItem } from "../formulas.js";
 import { normName } from "../scanMatch.js";
 import { recalcAllCosts } from "./recalc.js";
 
-const SETTING_KEYS = ["scan_aliases", "label_names", "nutrition_db", "label_info", "prep_plans", "producer_products"];
+const SETTING_KEYS = ["mise_preps", "scan_aliases", "label_names", "nutrition_db", "label_info", "prep_plans", "producer_products"];
 const sameId = (a, b) => a != null && b != null && Number(a) === Number(b);
 const SKIP_COMMON = ["id", "quantity_g", "item_cost", "price_per_gram", "ingredient_name", "source_name", "pantry_item_id", "source_id", "recipe_id", "dish_id"];
 const lineSig = (row) => JSON.stringify(Object.keys(row).filter((k) => !SKIP_COMMON.includes(k)).sort().map((k) => [k, row[k]]));
@@ -162,6 +162,10 @@ export function planPantryMerge(keepId, dropId, data) {
     if (Array.isArray(st.producer_products) && st.producer_products.some((p) => (p.packaging || []).some((x) => sameId(x.pantry_item_id, dropId)))) {
         settings.producer_products = st.producer_products.map((p) => ({ ...p, packaging: (p.packaging || []).map((x) => (sameId(x.pantry_item_id, dropId) ? { ...x, pantry_item_id: keepId } : x)) }));
     }
+    if (Array.isArray(st.mise_preps) && st.mise_preps.some((p) => sameId(p.pantry_id, dropId))) {
+        settings.mise_preps = st.mise_preps.map((p) => (sameId(p.pantry_id, dropId) ? { ...p, pantry_id: keepId } : p));
+    }
+    for (const l of data.salesLines || []) if (l.prep_id && sameId(l.source_id, dropId)) addPut("salesLines", { ...l, source_id: keepId });
     return { put, del, settings };
 }
 

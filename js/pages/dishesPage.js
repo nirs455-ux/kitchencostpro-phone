@@ -18,7 +18,8 @@ import { assignAutoSubs, subOf } from "../autoGroups.js";
 import { h, openModal, closeModal, confirmDialog, toast, escapeHtml, money, info, busy, attemptClose, markDirty, cur, curLabel } from "../ui.js";
 import { suggestedPrice } from "../dishPricing.js";
 import { addonOn } from "../addons.js";
-import { loadSalesCtx, todayIso } from "../repo/salesRepo.js";
+import { loadSalesCtx, todayIso, getPreps } from "../repo/salesRepo.js";
+import { rawPer } from "../misePrep.js";
 import { dishAllergens, weekSales, costChange } from "../dishInfo.js";
 
 async function allSources() {
@@ -31,6 +32,10 @@ async function allSources() {
             out.push({ source_type: "pantry", source_id: c.id, name: c.name, indent: true, ppgSource: c, category: p.category, subcategory: p.subcategory || "" });
         }
     }
+    for (const p of await getPreps()) {
+        const row = pantry.find((x) => x.id === p.pantry_id);
+        if (row && rawPer(p) > 0) out.push({ source_type: "pantry", source_id: row.id, mise_id: p.id, mode: p.mode, raw: rawPer(p), name: p.name, indent: false, ppgSource: row, category: row.category, subcategory: "" });
+    }
     const recipes = await dbGetAll("recipes");
     const recipeRows = await dbGetAll("recipeItems");
     for (const r of recipes.sort((a, b) => a.name.localeCompare(b.name, "he"))) {
@@ -41,9 +46,11 @@ async function allSources() {
 }
 
 // מוצר חומרי גלם ביחידות בלי משקל: הכמות במנה היא מספר יחידות
-const isCountSrc = (src) => !!src && src.source_type === "pantry" && isCountItem(src.ppgSource);
-const unitGOf = (src) => (src && src.source_type === "recipe" && src.unitG) || 0; // מתכון שנמדד ביחידות
-const qtyOf = (src, raw) => (isCountSrc(src) ? textToCount(raw) : unitGOf(src) ? (textToCount(raw) || 0) * unitGOf(src) : textToGrams(raw)) || 0;
+const isCountSrc = (src) => !!src && !src.mise_id && src.source_type === "pantry" && isCountItem(src.ppgSource);
+const unitGOf = (src) => (!src ? 0 : src.mise_id ? (src.mode === "unit" ? src.raw : 0) : (src.source_type === "recipe" && src.unitG) || 0); // נמדד ביחידות: גרם ליחידה
+// מה שנכתב בשורת מיז אן פלאס: גרם מוכן או יחידות
+const amtOf = (src, raw) => (unitGOf(src) ? textToCount(raw) : textToGrams(raw)) || 0;
+const qtyOf = (src, raw) => (isCountSrc(src) ? textToCount(raw) : src.mise_id ? amtOf(src, raw) * src.raw : unitGOf(src) ? (textToCount(raw) || 0) * unitGOf(src) : textToGrams(raw)) || 0;
 function ppgFor(src, lineYield, useDeal, deals) {
     return src.source_type === "recipe" ? src.recipeCostPerGram : pricePerGram(dishLineRow(withDeal(src.ppgSource, useDeal, deals), lineYield));
 }
@@ -116,7 +123,7 @@ export function showUnderpricedDialog(list, onDone) {
         const d = x.dish;
         await saveDish(d.id, {
             name: d.name,
-            items: d.items.map((it) => ({ source_type: it.source_type, source_id: it.source_id, quantity_g: it.quantity_g, yield_qty: it.yield_qty, line_yield: it.line_yield, use_deal: it.use_deal })),
+            items: d.items.map((it) => ({ source_type: it.source_type, source_id: it.source_id, quantity_g: it.quantity_g, yield_qty: it.yield_qty, line_yield: it.line_yield, use_deal: it.use_deal, mise_id: it.mise_id, mise_amt: it.mise_amt })),
             selling_price: x.suggested * (1 + (Number(d.vat_pct) || 0) / 100),
             vat_pct: d.vat_pct, multiplier: d.multiplier, target_profit_pct: d.target_profit_pct,
         });
@@ -202,7 +209,7 @@ async function openDishModal(existing, container) {
 
     function addRow(prefill) {
         const id = rowCounter++;
-        const selected = prefill ? sources.find((s) => s.source_type === prefill.source_type && s.source_id === prefill.source_id) : null;
+        const selected = prefill ? sources.find((s) => s.source_type === prefill.source_type && s.source_id === prefill.source_id && (s.mise_id || "") === (prefill.mise_id || "")) : null;
         if (selected && prefill && Number(prefill.line_yield) > 0) rowYield.set(String(id), { pct: Number(prefill.line_yield), src: String(sources.indexOf(selected)) });
         if (selected && prefill && prefill.use_deal) rowDeal.set(String(id), String(sources.indexOf(selected)));
         const row = h(`
@@ -213,7 +220,7 @@ async function openDishModal(existing, container) {
                         <option value="">בחר מרכיב/מתכון...</option>
                         ${sources.map((s, i) => `<option value="${i}" ${selected && sources[i] === selected ? "selected" : ""}>${s.indent ? "↳ " : ""}${escapeHtml(s.name)}</option>`).join("")}
                     </select>
-                    <input type="text" inputmode="decimal" id="dish-qty-${id}" placeholder="${isGramMode() ? "גרם" : 'ק"ג'}" style="width:80px;" value="${prefill ? (selected && isCountSrc(selected) ? countToText(prefill.quantity_g) : unitGOf(selected) ? countToText(Math.round((prefill.yield_qty || prefill.quantity_g / selected.unitG) * 100) / 100) : gramsToKgText(prefill.quantity_g)) : ""}">
+                    <input type="text" inputmode="decimal" id="dish-qty-${id}" placeholder="${isGramMode() ? "גרם" : 'ק"ג'}" style="width:80px;" value="${prefill ? (selected && selected.mise_id ? (unitGOf(selected) ? countToText(prefill.mise_amt) : gramsToKgText(prefill.mise_amt)) : selected && isCountSrc(selected) ? countToText(prefill.quantity_g) : unitGOf(selected) ? countToText(Math.round((prefill.yield_qty || prefill.quantity_g / selected.unitG) * 100) / 100) : gramsToKgText(prefill.quantity_g)) : ""}">
                     <button type="button" class="remove-row-btn" data-remove="${id}" aria-label="הסר שורה">✕</button>
                 </div>
                 <div class="line-total" id="dish-line-${id}"></div>
@@ -225,14 +232,14 @@ async function openDishModal(existing, container) {
         box.appendChild(row);
         bindPickerButton({
             button: row.querySelector(`#dish-pick-${id}`), select: row.querySelector(`#dish-source-${id}`), title: "בחר מרכיב או מתכון", keyOf: (it) => String(it.id),
-            tabs: [{ key: "pantry", label: "מוצרים" }, { key: "recipe", label: "מתכונים" }],
+            tabs: [{ key: "recipe", label: "מתכונים" }, ...(sources.some((s) => s.mise_id) ? [{ key: "mise", label: "מיז אן פלאס" }] : []), { key: "pantry", label: "מזווה" }],
             getItems: () => {
-                const hintOf = (s) => (s.source_type === "recipe" ? (s.unitG ? `${money(s.recipeCostPerGram * s.unitG)} / יחידה` : `${money(s.recipeCostPerGram * 1000)} / ק"ג`) : `${money(s.ppgSource.price)} / ${s.ppgSource.unit_type === "unit" ? "יחידה" : s.ppgSource.unit_type === "liter" ? "ליטר" : 'ק"ג'}`);
+                const hintOf = (s) => (s.mise_id ? (s.mode === "unit" ? `${money(pricePerGram(dishLineRow(s.ppgSource, null)) * s.raw)} / יחידה` : `${money(pricePerGram(dishLineRow(s.ppgSource, null)) * s.raw * 1000)} / ק"ג`) : s.source_type === "recipe" ? (s.unitG ? `${money(s.recipeCostPerGram * s.unitG)} / יחידה` : `${money(s.recipeCostPerGram * 1000)} / ק"ג`) : `${money(s.ppgSource.price)} / ${s.ppgSource.unit_type === "unit" ? "יחידה" : s.ppgSource.unit_type === "liter" ? "ליטר" : 'ק"ג'}`);
                 const out = [];
-                assignAutoSubs(sources.filter((s) => s.source_type === "pantry" && !s.indent).map((s) => s.ppgSource));
-                const subFor = (s) => (s.source_type === "pantry" && s.ppgSource ? subOf(s.indent ? sources.find((p) => p.source_type === "pantry" && !p.indent && p.ppgSource.id === s.ppgSource.parent_id)?.ppgSource : s.ppgSource) : s.subcategory);
+                assignAutoSubs(sources.filter((s) => s.source_type === "pantry" && !s.indent && !s.mise_id).map((s) => s.ppgSource));
+                const subFor = (s) => (s.source_type === "pantry" && !s.mise_id && s.ppgSource ? subOf(s.indent ? sources.find((p) => p.source_type === "pantry" && !p.indent && !p.mise_id && p.ppgSource.id === s.ppgSource.parent_id)?.ppgSource : s.ppgSource) : s.subcategory);
                 sources.forEach((s, i) => {
-                    const node = { key: `d${i}`, id: i, tab: s.source_type, name: s.plainName || s.name, category: s.category, subcategory: subFor(s), hint: hintOf(s) };
+                    const node = { key: `d${i}`, id: i, tab: s.mise_id ? "mise" : s.source_type, name: s.plainName || s.name, category: s.category, subcategory: subFor(s), hint: hintOf(s) };
                     if (s.indent && out.length) { (out[out.length - 1].children = out[out.length - 1].children || []).push(node); } else out.push(node);
                 });
                 return out;
@@ -304,7 +311,7 @@ async function openDishModal(existing, container) {
             let ly = rowYield.get(id);
             if (ly && ly.src !== idx) { rowYield.delete(id); ly = null; }
             const picked = idx !== "" ? sources[idx] : null;
-            const elig = !!(picked && picked.source_type === "pantry" && dishLineEligible(picked.ppgSource));
+            const elig = !!(picked && !picked.mise_id && picked.source_type === "pantry" && dishLineEligible(picked.ppgSource));
             const prepEl = overlay.querySelector(`#dish-prep-${id}`);
             prepEl.style.display = elig ? "" : "none";
             prepEl.textContent = ly ? `ניצולת ${+ly.pct.toFixed(1)}%` : "ניצולת";
@@ -433,7 +440,7 @@ async function openDishModal(existing, container) {
             if (idx !== "" && qty) {
                 const src = sources[idx];
                 const ly = rowYield.get(id);
-                items.push({ source_type: src.source_type, source_id: src.source_id, quantity_g: qty, ...(unitGOf(src) ? { yield_qty: textToCount(rawQ) } : {}), ...(ly && ly.src === idx ? { line_yield: ly.pct } : {}), ...(rowDeal.get(id) === idx ? { use_deal: true } : {}) });
+                items.push({ source_type: src.source_type, source_id: src.source_id, quantity_g: qty, ...(src.mise_id ? { mise_id: src.mise_id, mise_amt: amtOf(src, rawQ) } : unitGOf(src) ? { yield_qty: textToCount(rawQ) } : {}), ...(ly && ly.src === idx ? { line_yield: ly.pct } : {}), ...(rowDeal.get(id) === idx ? { use_deal: true } : {}) });
             }
         });
         const priceBeforeVat = parseFloat(overlay.querySelector("#f-price").value) || 0;

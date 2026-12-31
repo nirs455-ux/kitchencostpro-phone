@@ -80,20 +80,23 @@ export function explodeRecipe(ctx, recipeId, grams, pantryOut, date = "") {
 // מפרק שורת מכירה: מחזיר { pantry: {מזהה ראשי: יחידות קנייה}, recipes: {מזהה: גרם} }
 // מנה: quantity = מספר מנות. מתכון שנמכר ישירות: quantity = גרם.
 export function explodeSale(line, ctx) {
-    if (line.frozen) return { pantry: { ...line.frozen.pantry }, recipes: { ...line.frozen.recipes } };
-    const pantry = {}, recipes = {};
+    if (line.frozen) return { pantry: { ...line.frozen.pantry }, recipes: { ...line.frozen.recipes }, ...(line.frozen.mise ? { mise: { ...line.frozen.mise } } : {}) };
+    const pantry = {}, recipes = {}, mise = {};
     const qty = Number(line.quantity) || 0;
     if (!(qty > 0)) return { pantry, recipes };
     if (line.source_type === "pantry") { // חומר גלם ישיר: גרמים שמישים -> יחידות קנייה
         const row = ctx.pantry.get(line.source_id);
-        if (row) addUnits(pantry, topId(row), gramsToPurchaseUnits(row, qty));
+        // הכנה ממוצר (prep_id): הכמות כבר גולמית, ולכן בלי ניצולת של המוצר
+        if (row) addUnits(pantry, topId(row), gramsToPurchaseUnits(line.prep_id ? dishLineRow(row, null) : row, qty));
     } else if (line.source_type === "recipe") {
         recipes[line.source_id] = (recipes[line.source_id] || 0) + qty;
         if (line.line_type === "prep_made" || !prepSkipped(ctx.recipes.get(line.source_id), line.report_date)) explodeRecipe(ctx, line.source_id, qty, pantry, line.report_date);
     } else {
         for (const it of ctx.dishItems.get(line.source_id) || []) {
             const grams = (Number(it.quantity_g) || 0) * qty;
-            if (it.source_type === "pantry") {
+            if (it.mise_id && prepSkipped(ctx.preps && ctx.preps.get(it.mise_id), line.report_date)) {
+                mise[it.mise_id] = (mise[it.mise_id] || 0) + (Number(it.mise_amt) || 0) * qty; // יורד מהמגשים המוכנים, לא מהמזווה
+            } else if (it.source_type === "pantry") {
                 const row = ctx.pantry.get(it.source_id);
                 if (row) addUnits(pantry, topId(row), gramsToPurchaseUnits(dishLineRow(row, it.line_yield), grams));
             } else if (it.source_type === "recipe") {
@@ -102,7 +105,7 @@ export function explodeSale(line, ctx) {
             }
         }
     }
-    return { pantry, recipes };
+    return { pantry, recipes, ...(Object.keys(mise).length ? { mise } : {}) };
 }
 
 // פחת כצריכה: מוצר חומרי גלם לפי כמות (יחידות הקנייה), מתכון שהוכן נפרש לחומרי הגלם שלו

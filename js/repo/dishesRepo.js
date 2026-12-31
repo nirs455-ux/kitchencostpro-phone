@@ -1,4 +1,6 @@
 // לוגיקת מנות - תרגום מדויק של _resolve_dish_items / _parse_dish_payload / add_dish / update_dish / delete_dish.
+import { getPreps } from "./salesRepo.js";
+import { rawPer } from "../misePrep.js";
 import { dbGetAll, dbGet, dbPut, dbDelete, dbGetByIndex, dbDeleteWhere, dbAtomic, txReplaceChildren } from "../db.js";
 import { pricePerGram, itemCost as calcItemCost, computeDishPricing, isCountItem, lacksWeight } from "../formulas.js";
 import { freezeBeforeDelete } from "./salesRepo.js";
@@ -32,6 +34,10 @@ export async function resolveDishItems(items, { cache = null } = {}) {
         if (qty <= 0) throw new Error("כמות חייבת להיות גדולה מ-0");
 
         let ppg, sourceName, countLine = false, lineYield = null;
+        // שורה ממיז אן פלאס: המשקל הגולמי נגזר ממה שנמדד בהכנה, כך ששינוי במדידה מתעדכן במנה
+        const prep = it.mise_id ? (await getPreps()).find((p) => p.id === it.mise_id) : null;
+        const miseAmt = Number(it.mise_amt) || 0;
+        if (prep && miseAmt > 0 && rawPer(prep) > 0) qty = miseAmt * rawPer(prep);
         if (sourceType === "pantry") {
             const row = cache ? cache.pantry.get(sourceId) : await dbGet("pantryItems", sourceId);
             if (!row) throw new Error("מרכיב לא נמצא בחומרי הגלם");
@@ -55,7 +61,7 @@ export async function resolveDishItems(items, { cache = null } = {}) {
         }
         const cost = calcItemCost(ppg, qty);
         totalCost += cost;
-        resolved.push({ source_type: sourceType, source_id: sourceId, source_name: sourceName, quantity_g: qty, price_per_gram: ppg, item_cost: cost, ...(yieldQty ? { yield_qty: yieldQty } : {}), ...(countLine ? { unit_count: true } : {}), ...(lineYield ? { line_yield: lineYield } : {}), ...(sourceType === "pantry" && it.use_deal ? { use_deal: true } : {}) });
+        resolved.push({ source_type: sourceType, source_id: sourceId, source_name: sourceName, quantity_g: qty, price_per_gram: ppg, item_cost: cost, ...(yieldQty ? { yield_qty: yieldQty } : {}), ...(countLine ? { unit_count: true } : {}), ...(lineYield ? { line_yield: lineYield } : {}), ...(prep ? { mise_id: prep.id, mise_amt: miseAmt, source_name: prep.name } : {}), ...(sourceType === "pantry" && it.use_deal ? { use_deal: true } : {}) });
     }
     return { resolved, totalCost };
 }

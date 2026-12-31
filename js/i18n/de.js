@@ -15,6 +15,7 @@ export default {
     "w1.cards": "Design der Gerichtekarten",
 "w1.cards.bar": "Schlicht mit Balken",
 "w1.cards.color": "Farbig",
+"w1.shortcuts": "Schnellzugriffe auf der Startseite",
 "w1.go": "Los geht's",
 
     "w.s.lang": "Sprache",

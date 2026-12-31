@@ -24,6 +24,7 @@ import { qtyText } from "../shareText.js";
 import { listDishesWithItems } from "../repo/dishesRepo.js";
 import { underpricedDishes } from "../dishPricing.js";
 import { showUnderpricedDialog } from "./dishesPage.js";
+import { available, getShortcuts } from "../shortcuts.js";
 
 const go = (page) => { location.hash = page; };
 
@@ -74,6 +75,8 @@ export async function renderHomePage(container) {
     const wasteLogs = await dbGetAll("wasteLogs");
     const hitDishes = await affectedDishes(alerts);
     const underpriced = underpricedDishes(await listDishesWithItems());
+    const catalog = available();
+    const tiles = (await getShortcuts()).map((k) => catalog.find((x) => x.key === k)).filter(Boolean);
     if (stale()) return;
 
     const todayOn = addonOn("service");
@@ -82,25 +85,17 @@ export async function renderHomePage(container) {
         ${todayOn ? '<div class="sec-title">היום</div><div class="card" id="home-today"></div>' : ""}
         <div class="sec-title">התראות</div>
         <div id="home-attn"></div>
-        <div class="sec-title">פעולה מהירה</div>
-        <div class="qa-grid">
-            <button type="button" class="qa-tile" id="qa-waste"><span class="qa-ic">🗑</span>רישום פחת</button>
-            <button type="button" class="qa-tile" id="qa-recipe"><span class="qa-ic">📖</span>מתכון חדש</button>
-            ${addonOn("stock") ? '<button type="button" class="qa-tile" id="qa-count"><span class="qa-ic">📋</span>ספירת מלאי</button>' : ""}
-            <button type="button" class="qa-tile" id="qa-files"><span class="qa-ic">📁</span>קבצים</button>
-            ${addonOn("stock") ? '<button type="button" class="qa-tile" id="qa-month" style="grid-column:1/-1;"><span class="qa-ic">📊</span>דוח מלאי חודשי</button>' : ""}
-        </div>
+        ${tiles.length ? `<div class="sec-title">פעולה מהירה</div>
+        <div class="qa-grid">${tiles.map((t, i) => `<button type="button" class="qa-tile" data-qa="${t.key}"${tiles.length % 2 && i === tiles.length - 1 ? ' style="grid-column:1/-1;"' : ""}><span class="qa-ic">${t.icon}</span>${t.label}</button>`).join("")}</div>` : ""}
         <div class="sec-title">פעילות אחרונה</div>
         <div id="home-recent"></div>
     `;
     container.querySelector("#rest-chip").onclick = openRestaurantPicker;
-    container.querySelector("#qa-waste").onclick = () => { setFlag("waste-new"); go("waste"); };
-    container.querySelector("#qa-recipe").onclick = () => { setFlag("recipe-new"); go("recipes"); };
-    const qc = container.querySelector("#qa-count");
-    if (qc) qc.onclick = () => go("inventory");
-    container.querySelector("#qa-files").onclick = () => go("files");
-    const qm = container.querySelector("#qa-month");
-    if (qm) qm.onclick = () => openStockReport();
+    const actions = {
+        scan, waste: () => { setFlag("waste-new"); go("waste"); }, recipe: () => { setFlag("recipe-new"); go("recipes"); },
+        count: () => go("inventory"), prep: () => go("prep"), month: () => openStockReport(), dishes: () => go("dishes"), suppliers: () => go("suppliers"), files: () => go("files"),
+    };
+    container.querySelectorAll("[data-qa]").forEach((b) => { b.onclick = actions[b.dataset.qa]; });
 
     // ---- התראות ----
     const attn = container.querySelector("#home-attn");

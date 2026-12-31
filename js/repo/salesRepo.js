@@ -5,16 +5,18 @@ import { lacksWeight, noWeightMessage } from "../formulas.js";
 import { serviceConsumptionEvents } from "./serviceRepo.js";
 import { stockReport } from "../stockReport.js";
 import { notCounted } from "../countExtras.js";
-import { getSetting } from "./settingsRepo.js";
+import { getSetting, setSetting } from "./settingsRepo.js";
+import { rawPer } from "../misePrep.js";
 
 const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 export { todayIso };
 
 // טוען פעם אחת את כל מה שנדרש לפירוק מכירות (מוצרים, מתכונים, מנות)
 export async function loadSalesCtx() {
+    const preps = new Map((await getPreps()).map((p) => [p.id, p]));
     const [pantry, recipes, recipeItems, dishes, dishItems] = await Promise.all([dbGetAll("pantryItems"), dbGetAll("recipes"), dbGetAll("recipeItems"), dbGetAll("dishes"), dbGetAll("dishItems")]);
     const group = (rows, key) => { const m = new Map(); for (const r of rows) { if (!m.has(r[key])) m.set(r[key], []); m.get(r[key]).push(r); } return m; };
-    return { pantry: new Map(pantry.map((p) => [p.id, p])), recipes: new Map(recipes.map((r) => [r.id, r])), recipeItems: group(recipeItems, "recipe_id"), dishes: new Map(dishes.map((d) => [d.id, d])), dishItems: group(dishItems, "dish_id") };
+    return { preps, pantry: new Map(pantry.map((p) => [p.id, p])), recipes: new Map(recipes.map((r) => [r.id, r])), recipeItems: group(recipeItems, "recipe_id"), dishes: new Map(dishes.map((d) => [d.id, d])), dishItems: group(dishItems, "dish_id") };
 }
 
 // lines: [{ source_type: dish|recipe, source_id, quantity, line_type }]. שומר הכול או כלום (מאמת קודם).
@@ -72,6 +74,25 @@ export async function addPrepLine(recipeId, grams, date = todayIso()) {
     const id = await dbPut("salesLines", line);
     return { id, line: { ...line, id } };
 }
+export async function getPreps() {
+    const v = await getSetting("mise_preps", []);
+    return Array.isArray(v) ? v : [];
+}
+export async function savePrep(prep) {
+    const all = await getPreps();
+    const i = all.findIndex((p) => p.id === prep.id);
+    if (i >= 0) all[i] = { ...all[i], ...prep }; else all.push(prep);
+    await setSetting("mise_preps", all);
+}
+// הכנה שבוצעה ישר ממוצר: amt בגרם מוכן או ביחידות. מהמזווה יורד המשקל הגולמי
+export async function addProductPrepLine(prepId, amt, date = todayIso()) {
+    const prep = (await getPreps()).find((p) => p.id === prepId);
+    if (!prep || !(await dbGet("pantryItems", prep.pantry_id))) throw new Error("המוצר לא נמצא");
+    if (!prep.prep_since || date < prep.prep_since) await savePrep({ ...prep, prep_since: date });
+    const line = { report_date: date, source_type: "pantry", source_id: prep.pantry_id, source_name: prep.name, quantity: amt * rawPer(prep), made: amt, prep_id: prepId, line_type: "prep_made" };
+    const id = await dbPut("salesLines", line);
+    return { id, line: { ...line, id } };
+}
 export async function setTrayWeight(recipeId, trayG) {
     const r = await dbGet("recipes", recipeId);
     if (r) await dbPut("recipes", { ...r, tray_g: trayG > 0 ? trayG : null });
@@ -85,10 +106,16 @@ export async function deleteSalesLine(id) {
     const row = await dbGet("salesLines", id);
     await dbDelete("salesLines", id);
     // ביטול הכנה: תאריך תחילת ההכנה מראש נקבע לפי ההכנות שנשארו, אחרת המתכון לא היה יורד מהמלאי גם במכירה
-    if (row && row.line_type === "prep_made") {
+    if (row && row.prep_id) {
+        const prep = (await getPreps()).find((p) => p.id === row.prep_id);
+        if (prep) {
+            const left = (await dbGetAll("salesLines")).filter((l) => l.prep_id === prep.id).map((l) => l.report_date).sort();
+            await savePrep({ ...prep, prep_since: left[0] || null });
+        }
+    } else if (row && row.line_type === "prep_made") {
         const r = await dbGet("recipes", row.source_id);
         if (r) {
-            const left = (await dbGetAll("salesLines")).filter((l) => l.line_type === "prep_made" && l.source_id === r.id).map((l) => l.report_date).sort();
+            const left = (await dbGetAll("salesLines")).filter((l) => l.line_type === "prep_made" && !l.prep_id && l.source_id === r.id).map((l) => l.report_date).sort();
             await dbPut("recipes", { ...r, prep_since: left[0] || null });
         }
     }

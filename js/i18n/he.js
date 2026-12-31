@@ -15,6 +15,7 @@ export default {
     "w1.cards": "עיצוב כרטיסי המנות",
 "w1.cards.bar": "נקייה עם פס",
 "w1.cards.color": "צבעונית",
+"w1.shortcuts": "קיצורי דרך במסך הבית",
 "w1.go": "התחל",
 
     "w.s.lang": "שפה",

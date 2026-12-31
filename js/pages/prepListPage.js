@@ -14,7 +14,9 @@ import { dbGetAll } from "../db.js";
 import { prepGrams } from "../prepStock.js";
 import { unitGrams, miseQtyText } from "../miseStock.js";
 import { buildMiseStock } from "../repo/miseRepo.js";
-import { addPrepLine, setTrayWeight, deleteSalesLine, loadSalesCtx } from "../repo/salesRepo.js";
+import { addPrepLine, addProductPrepLine, getPreps, savePrep, setTrayWeight, deleteSalesLine, loadSalesCtx } from "../repo/salesRepo.js";
+import { prepAmount, chefQty, rawPer } from "../misePrep.js";
+import { NON_FOOD_CATEGORIES } from "../constants.js";
 import { explodeSale } from "../salesCalc.js";
 import { buildInventoryView } from "../repo/inventoryRepo.js";
 import { FILE_ACCEPT } from "../filePrep.js";
@@ -36,19 +38,30 @@ export async function renderPrepLists(container, onBack) {
     const recipes = (await dbGetAll("recipes")).filter((r) => r.status !== "draft" && Number(r.final_weight) > 0).sort((a, b) => a.name.localeCompare(b.name, "he"));
     const recipeById = new Map(recipes.map((r) => [r.id, r]));
     const stock = new Map((await buildMiseStock()).map((r) => [r.id, r]));
+    // אפשר לקשר שורה ישר למוצר שנקנה במשקל או בליטר
+    const products = (await dbGetAll("pantryItems")).filter((p) => !p.parent_id && !NON_FOOD_CATEGORIES.has(p.category) && (p.unit_type === "weight" || p.unit_type === "liter")).sort((a, b) => a.name.localeCompare(b.name, "he"));
+    const preps = new Map((await getPreps()).map((p) => [p.id, p]));
+    const productById = new Map(products.map((p) => [p.id, p]));
+    const prepOf = (i) => { const p = preps.get(i.prep_id); return p && productById.has(p.pantry_id) ? p : null; };
+    // מה שהטבח רואה: מגשים יחד עם המשקל או מספר היחידות
+    const shownQty = (i) => {
+        const p = prepOf(i), r = recipeById.get(i.recipe_id);
+        if (p) return chefQty(i.qty, p);
+        return r && r.tray_g && !unitGrams(r) ? chefQty(i.qty, { mode: "weight", tray: r.tray_g }) : String(i.qty || "").trim();
+    };
     // כמה כבר מוכן מהמתכון שהשורה מקושרת אליו
     // משימה ששמה זהה לשם של מתכון מתקשרת לבד, אלא אם בחרו "ללא קישור"
     let linked = false;
     for (const l of lists) for (const i of l.items) {
-        if (i.recipe_id || i.no_link || i.done) continue;
+        if (i.recipe_id || i.prep_id || i.no_link || i.done) continue;
         const r = recipes.find((x) => x.name.trim() === String(i.label).trim());
         if (r) { i.recipe_id = r.id; linked = true; }
     }
     if (linked) await save();
-    const catOf = (i) => (recipeById.has(i.recipe_id) ? recipeById.get(i.recipe_id).category : i.category) || NO_CAT;
+    const catOf = (i) => (recipeById.has(i.recipe_id) ? recipeById.get(i.recipe_id).category : prepOf(i) ? productById.get(prepOf(i).pantry_id).category : i.category) || NO_CAT;
     const allCats = () => orderCategories([...recipes.map((r) => r.category || NO_CAT), ...lists.flatMap((l) => l.items.map(catOf))]);
     const have = (id) => miseQtyText(stock.get(id) || { unitG: unitGrams(recipeById.get(id)), grams: 0 });
-    const qtyHint = (id) => (!recipeById.has(id) ? "כמות" : unitGrams(recipeById.get(id)) ? "יחידות" : 'ק"ג');
+    const qtyHint = (i) => (prepOf(i) ? "מגשים" : !recipeById.has(i.recipe_id) ? "כמות" : unitGrams(recipeById.get(i.recipe_id)) ? "יחידות" : 'ק"ג');
 
     const addList = async () => {
         const l = { id: newId(), name: lists.length ? `הכנות ${lists.length + 1}` : "הכנות", day: today, items: [] };
@@ -85,9 +98,12 @@ export async function renderPrepLists(container, onBack) {
     if (list) {
         const rowEl = (i, n) => {
             const el = document.createElement("div");
-            const on = recipeById.has(i.recipe_id);
+            const prep = prepOf(i);
+            const on = recipeById.has(i.recipe_id) || !!prep;
+            const ready = prep ? miseQtyText(stock.get(prep.id) || { unitG: prep.mode === "unit" ? 1 : 0, grams: 0 }) : on ? have(i.recipe_id) : "";
+            const chef = on && shownQty(i) !== String(i.qty || "").trim() ? shownQty(i) : "";
             el.style.cssText = `padding:6px 4px;${i.done ? "opacity:.55;" : ""}`;
-            el.innerHTML = `<div class="card-row" style="gap:6px;align-items:center;"><input type="checkbox" data-done="${n}" aria-label="בוצע"${i.done ? " checked" : ""} style="width:22px;height:22px;flex:none;"><input type="text" data-label="${n}" aria-label="משימה" value="${escapeHtml(i.label)}" style="flex:1;min-width:0;"><input type="text" data-qty="${n}" aria-label="כמות" value="${escapeHtml(i.qty)}" placeholder="${escapeHtml(qtyHint(i.recipe_id))}" style="width:70px;flex:none;"><button type="button" class="btn btn-small ${on ? "btn-primary" : "btn-secondary"}" data-link="${n}" aria-label="קישור למתכון" style="flex:none;">🔗</button><button type="button" class="btn btn-secondary btn-small" data-rm="${n}" aria-label="מחיקה" style="flex:none;">✕</button></div>${on ? `<div class="muted" style="padding-inline-start:28px;font-size:13px;">יש <b>${escapeHtml(have(i.recipe_id))}</b></div>` : ""}`;
+            el.innerHTML = `<div class="card-row" style="gap:6px;align-items:center;"><input type="checkbox" data-done="${n}" aria-label="בוצע"${i.done ? " checked" : ""} style="width:22px;height:22px;flex:none;"><input type="text" data-label="${n}" aria-label="משימה" value="${escapeHtml(i.label)}" style="flex:1;min-width:0;"><input type="text" data-qty="${n}" aria-label="כמות" value="${escapeHtml(i.qty)}" placeholder="${escapeHtml(qtyHint(i))}" style="width:70px;flex:none;"><button type="button" class="btn btn-small ${on ? "btn-primary" : "btn-secondary"}" data-link="${n}" aria-label="שיוך" style="flex:none;">🔗</button><button type="button" class="btn btn-secondary btn-small" data-rm="${n}" aria-label="מחיקה" style="flex:none;">✕</button></div>${on ? `<div class="muted" style="padding-inline-start:28px;font-size:13px;">${chef ? `<b>${escapeHtml(chef)}</b> · ` : ""}יש <b>${escapeHtml(ready)}</b></div>` : ""}`;
             return el;
         };
         const groups = orderCategories(list.items.map(catOf)).map((c) => {
@@ -116,6 +132,20 @@ export async function renderPrepLists(container, onBack) {
         const recipe = recipeById.get(item.recipe_id);
         if (!c.checked) {
             if (item.log_id) { await deleteSalesLine(item.log_id); delete item.log_id; toast("הוחזר למלאי"); }
+        } else if (prepOf(item)) {
+            const prep = prepOf(item);
+            const { amt, needTray } = prepAmount(item.qty, prep);
+            if (!amt) {
+                c.checked = false;
+                toast(needTray ? "יש להזין גודל מגש בשיוך" : prep.mode === "unit" ? "יש להזין כמות במגשים או ביחידות" : "יש להזין כמות במגשים, בקילו או בגרם");
+                return;
+            }
+            try {
+                const before = await buildMiseStock();
+                const res = await addProductPrepLine(prep.id, amt, today);
+                item.log_id = res.id;
+                await showPulled(res.line, before);
+            } catch (e) { c.checked = false; toast(e.message); return; }
         } else if (recipe) {
             const { grams, needTray } = prepGrams(item.qty, recipe.tray_g, unitGrams(recipe));
             if (!grams) {
@@ -134,9 +164,9 @@ export async function renderPrepLists(container, onBack) {
         await save();
         await redraw();
     }; });
-    container.querySelectorAll("[data-link]").forEach((b) => { b.onclick = () => openLink(list.items[b.dataset.link], recipes, allCats(), async (item) => { openCats.add(catOf(item)); await save(); await redraw(); }); });
+    container.querySelectorAll("[data-link]").forEach((b) => { b.onclick = () => openLink(list.items[b.dataset.link], recipes, products, preps, allCats(), async (item) => { openCats.add(catOf(item)); await save(); await redraw(); }); });
     container.querySelectorAll("[data-label]").forEach((c) => { c.onchange = async () => { list.items[c.dataset.label].label = c.value.trim(); await save(); if (recipes.some((r) => r.name.trim() === c.value.trim())) await redraw(); }; });
-    container.querySelectorAll("[data-qty]").forEach((c) => { c.onchange = async () => { list.items[c.dataset.qty].qty = c.value.trim(); await save(); }; });
+    container.querySelectorAll("[data-qty]").forEach((c) => { c.onchange = async () => { const item = list.items[c.dataset.qty]; item.qty = c.value.trim(); await save(); if (prepOf(item) || recipeById.has(item.recipe_id)) await redraw(); }; });
     container.querySelectorAll("[data-rm]").forEach((b) => { b.onclick = async () => { list.items.splice(Number(b.dataset.rm), 1); await save(); await redraw(); }; });
     const append = async (rows) => {
         list.items.push(...rows.map((r) => ({ id: newId(), label: r.label, qty: r.qty, done: false })));
@@ -173,7 +203,7 @@ export async function renderPrepLists(container, onBack) {
 
     const wa = $("#pl-wa");
     wa.onclick = async () => {
-        const lines = linesToSend(list);
+        const lines = linesToSend(list, shownQty);
         if (!lines.length) { toast("הרשימה ריקה"); return; }
         const head = { title: list.name, date: today };
         let text = checklistText(head, lines);
@@ -194,9 +224,9 @@ export async function renderPrepLists(container, onBack) {
         if (!window.open(url, "_blank")) toast("הדפדפן חסם את פתיחת הדף. יש לאפשר חלונות קופצים לאתר ולנסות שוב.");
         setTimeout(() => URL.revokeObjectURL(url), 120000);
     };
-    $("#pl-print").onclick = () => openPrint(checklistHtml({ title: list.name, date: today }, linesToSend(list)));
+    $("#pl-print").onclick = () => openPrint(checklistHtml({ title: list.name, date: today }, linesToSend(list, shownQty)));
     // רשימה בלי שורות לשליחה לא נכנסת לקובץ המרוכז
-    const groups = () => lists.map((l) => ({ title: l.name, lines: linesToSend(l) })).filter((g) => g.lines.length);
+    const groups = () => lists.map((l) => ({ title: l.name, lines: linesToSend(l, shownQty) })).filter((g) => g.lines.length);
     $("#pl-print-all").onclick = () => {
         const g = groups();
         if (!g.length) { toast("הרשימה ריקה"); return; }
@@ -289,39 +319,87 @@ async function showPulled(line, miseBefore) {
     ov.querySelector("#pl-ok").onclick = () => closeModal();
 }
 
-// קישור שורת הכנה למתכון, משקל של מגש אחד, וקטגוריה למשימה בלי מתכון
-function openLink(item, recipes, cats, done) {
-    const ov = openModal(`<h2>קישור למתכון</h2>
-        <div class="field"><label>מתכון</label><button type="button" class="pk-btn" id="pl-rc"></button></div>
+// שיוך שורת הכנה: למתכון, ישר למוצר מהמזווה, או משימה בלבד עם קטגוריה
+function openLink(item, recipes, products, preps, cats, done) {
+    const cur = preps.get(item.prep_id);
+    const num = (v) => Number(String(v).trim().replace(",", ".")) || 0;
+    const ov = openModal(`<h2>שיוך</h2>
+        <div class="seg" id="pl-kind"><button type="button" data-k="product">מוצר מהמזווה</button><button type="button" data-k="recipe">מתכון</button><button type="button" data-k="none">ללא</button></div>
+        <div id="pl-product">
+            <div class="field"><label>מוצר</label><button type="button" class="pk-btn" id="pl-pr"></button></div>
+            <div class="field"><label>מה נמדד בסוף? ${info("מודדים פעם אחת: שוקלים את המוצר לפני ההכנה, ואחריה שוקלים או סופרים מה יצא.")}</label><div class="seg" id="pl-mode"><button type="button" data-m="weight">משקל</button><button type="button" data-m="unit">יחידות</button></div></div>
+            <div class="form-row"><div class="field"><label>לפני, ק"ג</label><input type="text" inputmode="decimal" id="pl-before"></div><div class="field"><label id="pl-after-lb"></label><input type="text" inputmode="decimal" id="pl-after"></div></div>
+            <div class="field"><label id="pl-ptray-lb"></label><input type="text" inputmode="decimal" id="pl-ptray"></div>
+        </div>
+        <div id="pl-recipe-box">
+            <div class="field"><label>מתכון</label><button type="button" class="pk-btn" id="pl-rc"></button></div>
+            <div class="field" id="pl-tray-wrap"><label>משקל מגש אחד בגרם ${info("שוקלים פעם אחת מגש מוכן. אחר כך כותבים בשורה כמה מגשים. ללא שקילה אפשר לכתוב בקילו.")}</label><input type="text" inputmode="numeric" id="pl-tray"></div>
+        </div>
         <div class="field" id="pl-cat-wrap"><label>קטגוריה</label><input type="text" id="pl-cat" maxlength="30"><div class="pk-chips" style="flex-wrap:wrap;margin-top:6px;">${cats.map((c) => `<button type="button" class="chip" data-c="${escapeHtml(c)}">${escapeHtml(c)}</button>`).join("")}</div></div>
-        <div class="field" id="pl-tray-wrap"><label>משקל מגש אחד בגרם ${info("שוקלים פעם אחת מגש מוכן. אחר כך כותבים בשורה כמה מגשים. ללא שקילה אפשר לכתוב בקילו.")}</label><input type="text" inputmode="numeric" id="pl-tray"></div>
+        <div class="error-msg" id="pl-err"></div>
         <div class="modal-actions"><button type="button" class="btn btn-secondary" id="pl-no">ביטול</button><button type="button" class="btn btn-primary" id="pl-yes">שמור</button></div>`);
     const q = (x) => ov.querySelector(x);
     let id = item.recipe_id || 0;
+    let pid = cur ? cur.pantry_id : (products.find((p) => p.name.trim() === String(item.label).trim()) || {}).id || 0;
+    let mode = cur ? cur.mode : "weight";
+    let kind = cur ? "product" : id ? "recipe" : item.no_link ? "none" : "product";
+    const unit = () => mode === "unit";
     const fill = () => {
-        const r = recipes.find((x) => x.id === id);
-        q("#pl-rc").innerHTML = `<span>${escapeHtml(r ? r.name : "ללא קישור")}</span><i>▾</i>`;
-        q("#pl-tray").value = r && r.tray_g ? r.tray_g : "";
+        const r = recipes.find((x) => x.id === id), p = products.find((x) => x.id === pid);
+        q("#pl-rc").innerHTML = `<span>${escapeHtml(r ? r.name : "בחירת מתכון")}</span><i>▾</i>`;
+        q("#pl-pr").innerHTML = `<span>${escapeHtml(p ? p.name : "בחירת מוצר")}</span><i>▾</i>`;
+        q("#pl-after-lb").textContent = unit() ? "אחרי, יחידות" : 'אחרי, ק"ג';
+        q("#pl-ptray-lb").textContent = unit() ? "כמה יחידות במגש" : "משקל מגש אחד בגרם";
+        q("#pl-product").style.display = kind === "product" ? "" : "none";
+        q("#pl-recipe-box").style.display = kind === "recipe" ? "" : "none";
         q("#pl-tray-wrap").style.display = r ? "" : "none";
-        q("#pl-cat-wrap").style.display = r ? "none" : "";
+        q("#pl-cat-wrap").style.display = kind === "none" ? "" : "none";
+        ov.querySelectorAll("#pl-kind [data-k]").forEach((b) => b.classList.toggle("active", b.dataset.k === kind));
+        ov.querySelectorAll("#pl-mode [data-m]").forEach((b) => b.classList.toggle("active", b.dataset.m === mode));
     };
+    const fillPrep = (p) => {
+        q("#pl-before").value = p ? +(p.before / 1000).toFixed(3) : "";
+        q("#pl-after").value = p ? (p.mode === "unit" ? p.after : +(p.after / 1000).toFixed(3)) : "";
+        q("#pl-ptray").value = p && p.tray ? p.tray : "";
+    };
+    const fillTray = () => { const r = recipes.find((x) => x.id === id); q("#pl-tray").value = r && r.tray_g ? r.tray_g : ""; };
     q("#pl-cat").value = item.category || "";
     ov.querySelectorAll("[data-c]").forEach((b) => { b.onclick = () => { q("#pl-cat").value = b.dataset.c; }; });
-    fill();
+    ov.querySelectorAll("#pl-kind [data-k]").forEach((b) => { b.onclick = () => { kind = b.dataset.k; fill(); }; });
+    ov.querySelectorAll("#pl-mode [data-m]").forEach((b) => { b.onclick = () => { if (mode !== b.dataset.m) { mode = b.dataset.m; q("#pl-after").value = ""; q("#pl-ptray").value = ""; } fill(); }; });
+    fillPrep(cur); fillTray(); fill();
     q("#pl-rc").onclick = async () => {
-        const v = await pickGrouped({ title: "בחירת מתכון", none: "ללא קישור", items: recipes.map((r) => ({ id: r.id, name: r.name, cat: r.category })) });
+        const v = await pickGrouped({ title: "בחירת מתכון", items: recipes.map((r) => ({ id: r.id, name: r.name, cat: r.category })) });
         if (v === null) return;
-        id = v;
-        fill();
+        id = v; fillTray(); fill();
     };
+    q("#pl-pr").onclick = async () => {
+        const v = await pickGrouped({ title: "בחירת מוצר", items: products.map((p) => ({ id: p.id, name: p.name, cat: p.category })) });
+        if (v === null) return;
+        pid = v; fill();
+    };
+    const fail = (msg) => { const el = q("#pl-err"); el.textContent = msg; el.style.display = "block"; };
     q("#pl-no").onclick = () => closeModal();
     q("#pl-yes").onclick = async () => {
-        if (id) {
+        if (kind === "recipe") {
+            if (!id) return fail("יש לבחור מתכון");
             item.recipe_id = id;
-            delete item.no_link;
-            await setTrayWeight(id, Number(String(q("#pl-tray").value).replace(",", ".")) || 0);
+            delete item.prep_id; delete item.no_link;
+            await setTrayWeight(id, num(q("#pl-tray").value));
+        } else if (kind === "product") {
+            const before = num(q("#pl-before").value) * 1000, after = num(q("#pl-after").value) * (unit() ? 1 : 1000), tray = num(q("#pl-ptray").value);
+            if (!pid) return fail("יש לבחור מוצר");
+            if (!(before > 0) || !(after > 0)) return fail("יש להזין גם לפני וגם אחרי");
+            // אותה הכנה (לפי השם) משמשת את כל השורות ואת המנות
+            const name = String(item.label).trim();
+            const same = cur || [...preps.values()].find((p) => p.name === name);
+            const prep = { id: same ? same.id : newId(), name, pantry_id: pid, mode, before, after, tray: tray > 0 ? tray : null };
+            if (!rawPer(prep)) return fail("יש להזין גם לפני וגם אחרי");
+            await savePrep(prep);
+            item.prep_id = prep.id;
+            delete item.recipe_id; delete item.no_link;
         } else {
-            delete item.recipe_id;
+            delete item.recipe_id; delete item.prep_id;
             item.no_link = true;
             item.category = q("#pl-cat").value.trim();
         }

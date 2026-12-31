@@ -24,4 +24,5 @@ export function rollDay(list, today) {
 }
 
 // מה שנשלח: כמות 0 = לא מכינים היום
-export const linesToSend = (list) => (list.items || []).filter((i) => String(i.label || "").trim() && String(i.qty).trim() !== "0").map((i) => ({ label: i.label.trim(), qty: String(i.qty || "").trim(), done: !!i.done }));
+// qtyOf: מה שהטבח רואה, למשל מגשים עם המשקל
+export const linesToSend = (list, qtyOf = (i) => String(i.qty || "").trim()) => (list.items || []).filter((i) => String(i.label || "").trim() && String(i.qty).trim() !== "0").map((i) => ({ label: i.label.trim(), qty: qtyOf(i), done: !!i.done }));
