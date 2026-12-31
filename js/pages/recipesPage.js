@@ -16,6 +16,8 @@ import { h, openModal, closeModal, confirmDialog, toast, escapeHtml, money, busy
 import { openImagePicker } from "../imagePicker.js";
 import { scanRecipeImage, scanRecipeBatch, suggestRecipeBase } from "../repo/scanRepo.js";
 import { openBatchReview } from "./recipesBatchPage.js";
+import { openSplitModal } from "./splitModal.js";
+import { sectionsOf } from "../recipeParse.js";
 import { getSetting, setSetting } from "../repo/settingsRepo.js";
 import { storeUnsaved, readUnsaved, clearUnsaved } from "../unsavedRecipe.js";
 import { LINE_YIELD_FLAG } from "../repo/lineYieldMigration.js";
@@ -596,6 +598,7 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
                 <button type="button" data-t="gen" class="${tab === "gen" ? "active" : ""}">התאמת כמויות</button>
             </div>
             ${body}
+            ${tab === "recipe" && r.status !== "draft" && r.direct_items.filter((i) => i.sub_recipe_id == null).length > 2 ? '<button type="button" class="btn btn-secondary btn-small mgr-only" id="d-split">📖 פירוק להכנות</button>' : ""}
             <div class="modal-actions"><button type="button" class="btn btn-secondary" id="d-close">סגור</button>
                 <button type="button" class="btn btn-danger mgr-only" id="d-del">מחיקה</button>
                 <button type="button" class="btn btn-primary mgr-only" id="d-edit">${r.status === "draft" ? "ערוך" : "עריכה"}</button></div>
@@ -603,6 +606,15 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
         if (keepTop) overlay.querySelector(".modal").scrollTop = keepTop;
         overlay.querySelector("#d-close").onclick = closeModal;
         overlay.querySelector("#d-edit").onclick = () => { closeModal(); openRecipeModal(r, container); };
+        const splitBtn = overlay.querySelector("#d-split");
+        if (splitBtn) splitBtn.onclick = () => openSplitModal({
+            recipe: r, rows: r.direct_items.filter((i) => i.sub_recipe_id == null), nameOf, qtyOf: (i) => fmtQty(i.quantity_g),
+            onDone: async () => {
+                await renderRecipesPage(container);
+                const fresh = (await listRecipesWithItems()).find((x) => x.id === r.id);
+                if (fresh) openRecipeDetails(fresh, container);
+            },
+        });
         const linkBtn = overlay.querySelector("#d-link");
         if (linkBtn) linkBtn.onclick = () => openLinkModal({
             recipe: r, gramsOf: linkQty, describe: originalHtml,
@@ -1751,6 +1763,7 @@ async function openRecipeModal(existing, container, draft = null, restore = null
         };
         if (unitsMode() && !data.yield_units) { el.textContent = "יש להזין כמה יחידות יוצאות"; el.style.display = "block"; return; }
         if (!isEdit && draft && draft.source_file) data.source_file = draft.source_file;
+        if (!isEdit && draft) data.sections = sectionsOf(draft);
         if (draftIngredients.length && !window.confirm(`${draftIngredients.length} רכיבים לא במערכת:\n${draftIngredients.map((d) => d.name).join(", ")}\n\nלשמור כטיוטה ולהשלים אותם אחר כך?`)) return;
         const ingNames = items.map((i) => String((sources.find((x) => String(x.id) === String(i.pantry_item_id)) || {}).name || ""));
         if (!unitsMode() && !textToGrams(data.final_weight) && !draftIngredients.length && needsWeighing(data.method, ingNames) && !window.confirm("לא הוזן משקל סופי. אם יש ירידה בבישול או בסינון, העלות לקילו תצא נמוכה מדי.\n\nלשמור בלי משקל סופי?")) return;

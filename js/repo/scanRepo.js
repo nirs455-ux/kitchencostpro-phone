@@ -13,7 +13,8 @@ import { buildBasePrompt, parseBaseAnswer } from "../bakers.js";
 import { NON_FOOD_CATEGORIES } from "../constants.js";
 import { recipeScanPrompt, buildRecipeDraft, finalWeightFromText } from "../recipeParse.js";
 import { readFileContent } from "../fileText.js";
-import { TITLES_PROMPT, batchPrompt, parseTitles, chunkTitles, parseBatch, BATCH_SIZE, MULTI_MIN_CHARS, MULTI_MIN_PDF_BYTES } from "../recipesBatch.js";
+import { TITLES_PROMPT, batchPrompt, parseTitles, chunkTitles, parseBatch, BATCH_SIZE } from "../recipesBatch.js";
+import { splitPrompt, parseSplit } from "../splitParts.js";
 import { getRecipeCategories } from "./recipeCategories.js";
 import { invoicePromptWithPantry, DOC_KIND_PROMPT, mergeDiscountLines, computeStockFactor, toFloat, cleanVatTotals, detectDeposit, depositFromKind, parseUnplaced, parsePageInfo, applyNetTotals, totalsReference } from "../invoiceParse.js";
 import { LABEL_SCAN_PROMPT, parseLabelAnswer } from "../labelParse.js";
@@ -534,21 +535,29 @@ export async function suggestRecipeBase(apiKey, recipeName, items) {
     }
 }
 
-// קובץ עם הרבה מתכונים (Word / PDF / טקסט): קודם רשימת שמות, ואז קריאה של כמה מתכונים בכל פעם. מחזיר null כשזה לא קובץ מרובה מתכונים
-// (תמונה, או מתכון אחד), ואז הקורא ממשיך בקריאה הרגילה. שום דבר לא נשמר. onProgress({ phase, done, total }).
+// "פירוק להכנות": מחזיר [{name, rows, method}]. שום דבר לא נשמר
+export async function suggestRecipeParts(apiKey, { name, names, method, sections }) {
+    if (!apiKey) throw new Error("עוזר AI לא זמין כרגע.");
+    return parseSplit(await askJson(apiKey, splitPrompt(name, names, method, sections), []), names.length);
+}
+
+// קובץ עם הרבה מתכונים (Word / PDF / טקסט / צילום): קודם רשימת שמות, ואז קריאה של כמה מתכונים בכל פעם. מחזיר null כשזה לא קובץ מרובה מתכונים
+// (מתכון אחד), ואז הקורא ממשיך בקריאה הרגילה. שום דבר לא נשמר. onProgress({ phase, done, total }).
 export async function scanRecipeBatch(apiKey, file, onProgress = () => {}) {
     if (!apiKey) throw new Error("עוזר AI לא זמין כרגע.");
     const buffer = await file.arrayBuffer();
     const info = await readFileContent(buffer, file.name || "", file.type || "");
     let parts;
-    if (info.kind === "pdf") {
-        if (buffer.byteLength < MULTI_MIN_PDF_BYTES || buffer.byteLength > 18 * 1024 * 1024) return null;
+    if (info.kind === "image") {
+        parts = (await prepareParts(file, "טקסט המתכון", { maxSide: 2400, quality: 0.88 })).parts;
+    } else if (info.kind === "pdf") {
+        if (buffer.byteLength > 18 * 1024 * 1024) return null;
         parts = [{ inline_data: { mime_type: "application/pdf", data: bufferToBase64(buffer) } }];
-    } else if (info.kind !== "image" && info.kind !== "pdf") {
+    } else {
         const text = (info.text || "").trim();
-        if (text.length < MULTI_MIN_CHARS) return null;
+        if (!text) return null;
         parts = [{ text: "תוכן המסמך:\n" + text.slice(0, 300000) }];
-    } else return null;
+    }
 
     const titles = parseTitles(await askJson(apiKey, TITLES_PROMPT, parts));
     if (titles.length < 2) return null;

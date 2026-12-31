@@ -21,9 +21,10 @@ export const recipeScanPrompt = (categories = RECIPE_CATEGORIES) =>
     '  "final_weight_g": משקל סופי של המתכון בגרם אם כתוב במפורש, אחרת null,\n' +
     '  "method": "הוראות ההכנה כפי שכתובות במתכון (טקסט חופשי, אפשר בכמה שורות), או null אם אין",\n' +
     '  "ingredients": [\n' +
-    '    {"name": "שם המרכיב בעברית", "quantity": 2.5, "unit": "g"}\n' +
+    '    {"name": "שם המרכיב בעברית", "quantity": 2.5, "unit": "g", "part": null}\n' +
     "  ]\n" +
     "}\n" +
+    'part: אם הרכיב כתוב תחת כותרת של חלק (למשל לרוטב, לציפוי), הכותרת הזאת, אחרת null. ' +
     'unit חייב להיות אחד מ: "g" (גרם), "kg" (ק"ג), "ml" (מ"ל), "l" (ליטר), "tbsp" (כף), ' +
     '"tsp" (כפית), "cup" (כוס), "pinch" (קורט או קמצוץ), "unit" (יחידות, למשל 2 ביצים), או null אם לא כתוב. ' +
     "quantity מספר עשרוני (שברים כמו חצי -> 0.5), או null אם לא כתובה כמות. " +
@@ -70,9 +71,12 @@ export function mergeParts(parsed) {
         final_weight_g: parts.every((p) => parseNum(p.final_weight_g) > 0) ? parts.reduce((n, p) => n + parseNum(p.final_weight_g), 0) : null,
         method,
         transcript: parts.map((p) => String(p.transcript || "").trim()).filter(Boolean).join("\n"),
-        ingredients: parts.flatMap((p) => (Array.isArray(p.ingredients) ? p.ingredients : [])),
+        ingredients: parts.flatMap((p) => (Array.isArray(p.ingredients) ? p.ingredients.map((g) => (g && !g.part && p.name && p !== first ? { ...g, part: p.name } : g)) : [])),
     };
 }
+
+// [{name, part}] לשמירה עם המתכון, רק לרכיבים שהיו תחת כותרת של חלק
+export const sectionsOf = (draft) => ((draft && draft.ingredients) || []).filter((g) => g.part).map((g) => ({ name: g.original_name, part: g.part }));
 
 export function buildRecipeDraft(parsed, pantryItems, categories = RECIPE_CATEGORIES) {
     parsed = mergeParts(parsed);
@@ -168,6 +172,7 @@ export function buildRecipeDraft(parsed, pantryItems, categories = RECIPE_CATEGO
             pantry_item_id: match ? match.id : null,
             matched_name: match ? match.name : null,
             fuzzy,
+            ...(ing.part && ing.part !== "null" ? { part: String(ing.part).trim().slice(0, 60) } : {}),
         });
     }
     const method = String(parsed.method || "").trim() || null;

@@ -173,6 +173,8 @@ export async function saveRecipe(existingId, data) {
     // קובץ המקור: Blob חדש = החלפה; null = הסרה; לא הועבר = נשמר הקיים
     if (data.source_file instanceof Blob) recipeRow.source_file = data.source_file;
     if (data.source_text) recipeRow.source_text = data.source_text;
+    // כותרות החלקים מהמסמך המקורי (לרוטב, לציפוי): רמז לפירוק להכנות
+    if (Array.isArray(data.sections) && data.sections.length) recipeRow.sections = data.sections;
     let recipeId = existingId;
     if (existingId) {
         const prev = await dbGet("recipes", existingId);
@@ -182,6 +184,7 @@ export async function saveRecipe(existingId, data) {
             if (data.notes === undefined && prev.notes) recipeRow.notes = prev.notes;
             if (prev.tray_g) recipeRow.tray_g = prev.tray_g;
             if (prev.vessel) recipeRow.vessel = prev.vessel;
+            if (prev.sections) recipeRow.sections = prev.sections;
             if (prev.prep_since) recipeRow.prep_since = prev.prep_since;
             if (data.yield_units === undefined && prev.yield_units) recipeRow.yield_units = prev.yield_units;
             if (data.measure === undefined && prev.measure) recipeRow.measure = prev.measure;
@@ -218,6 +221,57 @@ export async function replaceIngredientWithSubRecipe(recipeId, pantryItemId, sub
         final_weight: recipe.is_auto_weight ? "" : String(recipe.final_weight),
     });
     return replaced;
+}
+
+// שורה שמורה בחזרה לקלט של saveRecipe
+const rowInput = (row) => (row.sub_recipe_id != null
+    ? { sub_recipe_id: row.sub_recipe_id, quantity_g: row.quantity_g, ...pctFields(row), ...techField(row) }
+    : { pantry_item_id: row.pantry_item_id, quantity_g: row.quantity_g, ...(row.egg_part ? { egg_part: row.egg_part } : {}), ...(row.egg_unit ? { egg_unit: row.egg_unit } : {}), ...prepField(row), ...(row.use_deal ? { use_deal: true } : {}), ...pctFields(row), ...techField(row) });
+
+// פירוק להכנות: כל חלק (שם, הוראות, מזהי שורות) הופך למתכון, והשורות שלו במתכון המקורי מוחלפות בשורה אחת של התת-מתכון
+// באותו משקל, כך שהעלות לא משתנה. מתכון קיים באותו שם: משתמשים בו ולא יוצרים חדש. כל הבדיקות לפני השמירה הראשונה.
+export async function splitRecipe(recipeId, parts) {
+    const recipe = await dbGet("recipes", recipeId);
+    if (!recipe) throw new Error("מתכון לא נמצא");
+    if (recipe.status === "draft") throw new Error("יש להשלים את הטיוטה לפני הפירוק");
+    const rows = await dbGetByIndex("recipeItems", "recipe_id", recipeId);
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    const recipes = await dbGetAll("recipes");
+    const allItems = await dbGetAll("recipeItems");
+    const byName = new Map(recipes.map((r) => [String(r.name || "").trim().toLowerCase(), r]));
+    const taken = new Set(), names = new Set();
+    const plan = parts.map((part) => {
+        const name = String(part.name || "").trim();
+        const key = name.toLowerCase();
+        if (!name) throw new Error("יש להזין שם לכל הכנה");
+        if (names.has(key)) throw new Error("יש לתת לכל הכנה שם שונה");
+        names.add(key);
+        const list = (part.rowIds || []).map((id) => byId.get(id)).filter((r) => r && r.sub_recipe_id == null && !taken.has(r.id));
+        if (!list.length) throw new Error("אין רכיבים בהכנה");
+        list.forEach((r) => taken.add(r.id));
+        if (list.some((r) => r.unit_count)) throw new Error("לא ניתן לפרק הכנה עם רכיב ללא משקל");
+        const found = byName.get(key) || null;
+        if (found && (found.id === recipeId || found.status === "draft" || includesRecipe(found.id, recipeId, allItems))) throw new Error("יש לבחור שם אחר להכנה");
+        if (found && lacksWeight(found)) throw new Error(noWeightMessage(found.name));
+        return { name, method: part.method || "", list, found, grams: Math.round(list.reduce((n, r) => n + Number(r.quantity_g), 0) * 100) / 100 };
+    });
+    if (!plan.length) return [];
+
+    const made = [], subRows = [];
+    for (const p of plan) {
+        let subId = p.found ? p.found.id : null;
+        if (!subId) {
+            subId = await saveRecipe(null, { name: p.name, category: recipe.category, items: p.list.map((r) => { const { pct, pct_mode, ...keep } = rowInput(r); return keep; }), method: p.method, final_weight: "" });
+            made.push(subId);
+        }
+        subRows.push({ sub_recipe_id: subId, quantity_g: p.grams });
+    }
+    await saveRecipe(recipeId, {
+        name: recipe.name, category: recipe.category, method: recipe.method || "", draft_ingredients: [],
+        items: [...rows.filter((r) => !taken.has(r.id)).map(rowInput), ...subRows],
+        final_weight: recipe.is_auto_weight ? "" : String(recipe.final_weight),
+    });
+    return made;
 }
 
 // כמה מנות משתמשות במתכון (להתראה לפני מחיקה)

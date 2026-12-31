@@ -2,8 +2,6 @@
 import { isEggProduct } from "./eggs.js";
 
 export const BATCH_SIZE = 2; // כמה מתכונים נקראים בכל קריאה (קטן, כדי שהתשובה לא תיחתך במתכונים ארוכים)
-export const MULTI_MIN_CHARS = 2500; // טקסט קצר מזה נחשב מתכון אחד: בלי קריאת זיהוי נוספת
-export const MULTI_MIN_PDF_BYTES = 120000;
 
 export const TITLES_PROMPT =
     "אתה מערכת לקריאת מסמכי מתכונים למסעדה. במסמך יכולים להיות מתכון אחד או הרבה מתכונים נפרדים.\n" +
@@ -15,7 +13,8 @@ export const batchPrompt = (titles, categories = []) =>
     "אתה מערכת לקריאת מתכונים למסעדה. במסמך יש הרבה מתכונים. חלץ רק את המתכונים האלה, לפי השמות שלהם: " + JSON.stringify(titles) + ".\n" +
     "החזר אך ורק JSON תקין בפורמט הזה, בלי טקסט נוסף:\n" +
     '{"recipes": [{"name": "שם המתכון", "category": "אחת מ: ' + categories.join(", ") + '", "final_weight_g": null, "method": "הוראות ההכנה", ' +
-    '"ingredients": [{"name": "חומר הגלם", "quantity": 2.5, "unit": "g"}]}]}\n' +
+    '"ingredients": [{"name": "חומר הגלם", "quantity": 2.5, "unit": "g", "part": null}]}]}\n' +
+    'part: אם הרכיב כתוב תחת כותרת של חלק בתוך המתכון (למשל לרוטב, לציפוי), הכותרת הזאת, אחרת null. ' +
     'unit חייב להיות אחד מ: "g", "kg", "ml", "l", "tbsp", "tsp", "cup", "pinch", "unit", או null אם לא כתוב. quantity מספר עשרוני, או null אם אין כמות. ' +
     '"קילו" = kg. "קורט" או "קמצוץ": unit "pinch" ו-quantity מספר הקורטים (1 אם לא כתוב). כמויות לא מספריות אחרות: quantity null.\n' +
     "method: העתק את הוראות ההכנה של המתכון מילה במילה בדיוק כפי שהן כתובות, בלי לשכתב, לקצר או לתקן. אם אין הוראות: null.\n" +
@@ -49,6 +48,8 @@ export function parseBatch(parsed) {
 // מוצר רגיל שמקבל ניצולת בשורה (כמו בהעברת הניצולת): לא תוצר מפורק, לא קפוא, לא ביצים ולא יחידות
 const lineEligible = (p) => !!p && !p.parent_id && !p.is_frozen && p.unit_type === "weight" && !isEggProduct(p);
 
+import { sectionsOf } from "./recipeParse.js";
+
 // draft: תוצאת buildRecipeDraft. pantryById: Map. lineYieldReady: האם ההעברה של ניצולת השורה הסתיימה
 // מרכיב שנמצא וכמותו ידועה נכנס כרכיב; כל השאר (לא נמצא, או בלי כמות) נשמר כטיוטה להשלמה
 export function importData(draft, pantryById, lineYieldReady, { allAsDraft = false } = {}) {
@@ -62,5 +63,5 @@ export function importData(draft, pantryById, lineYieldReady, { allAsDraft = fal
             drafts.push({ name: ing.original_name, quantity: ing.original_quantity ?? null, unit: ing.original_unit ?? null });
         }
     }
-    return { name: draft.name, category: draft.category, final_weight: draft.final_weight || "", method: draft.method || "", items, draft_ingredients: drafts };
+    return { name: draft.name, category: draft.category, final_weight: draft.final_weight || "", method: draft.method || "", items, draft_ingredients: drafts, sections: sectionsOf(draft) };
 }
