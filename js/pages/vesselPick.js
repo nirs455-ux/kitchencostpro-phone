@@ -1,8 +1,42 @@
 // בחירת כלי להכנה, ותרשים גדלי הגסטרונום
-import { VESSELS, GN_DEPTHS, gnRows } from "../containers.js";
+import { VESSELS, GN_DEPTHS, gnRows, DIRECT } from "../containers.js";
 import { pickGrouped } from "./groupPicker.js";
+import { getSetting, setSetting } from "../repo/settingsRepo.js";
+import { escapeHtml } from "../ui.js";
 
-export const pickVessel = () => pickGrouped({ title: "בחירת כלי", ic: "🥡", none: "ללא כלי", items: VESSELS.map((v) => ({ id: v.key, name: v.name, cat: v.cat, meta: `${v.liters} ליטר` })) });
+// מציג רק את הכלים שסומנו כקיימים במטבח. בלי סימון מוצגים כולם
+export async function pickVessel() {
+    const mine = new Set((await getSetting("my_vessels", [])) || []);
+    const shown = VESSELS.filter((v) => !mine.size || mine.has(v.key));
+    const picked = await pickGrouped({ title: "בחירת כלי", ic: "🥡", none: "ללא כלי", extra: { id: "__mine", ic: "⚙️", name: "הכלים במטבח" }, items: [...Object.entries(DIRECT).map(([id, n]) => ({ id, name: `ישר ב${n}`, cat: "משקל ונפח" })), ...shown.map((v) => ({ id: v.key, name: v.name, cat: v.cat, meta: `${v.liters} ליטר` }))] });
+    if (picked !== "__mine") return picked;
+    await editMyVessels(mine);
+    return pickVessel();
+}
+
+// שכבה נפרדת, כדי שחלון השיוך שמתחת יישאר פתוח
+function editMyVessels(mine) {
+    return new Promise((resolve) => {
+        const cats = [...new Set(VESSELS.map((v) => v.cat))];
+        const ov = document.createElement("div");
+        ov.className = "pk-overlay";
+        ov.innerHTML = `<div class="pk-sheet" role="dialog">
+            <div class="pk-head"><b>הכלים במטבח</b><button type="button" class="pk-x" aria-label="סגור">✕</button></div>
+            <div style="overflow:auto;padding:0 4px 8px;">
+                <div class="hint">יש לסמן את הכלים שבשימוש. ללא סימון מוצגים כולם.</div>
+                ${cats.map((c) => `<details style="margin:6px 0;"><summary style="font-weight:700;padding:8px 0;">${escapeHtml(c)}</summary>${VESSELS.filter((v) => v.cat === c).map((v) => `<label style="display:flex;gap:8px;align-items:center;padding:6px 4px;"><input type="checkbox" data-v="${v.key}"${mine.has(v.key) ? " checked" : ""} style="width:22px;height:22px;flex:none;"><span>${escapeHtml(v.name)}</span></label>`).join("")}</details>`).join("")}
+            </div>
+            <button type="button" class="btn btn-primary btn-block" id="mv-ok">שמירה</button></div>`;
+        const close = () => { ov.remove(); resolve(); };
+        ov.addEventListener("click", (e) => { if (e.target === ov) close(); });
+        ov.querySelector(".pk-x").onclick = close;
+        ov.querySelector("#mv-ok").onclick = async () => {
+            await setSetting("my_vessels", [...ov.querySelectorAll("[data-v]:checked")].map((x) => x.dataset.v));
+            close();
+        };
+        document.body.appendChild(ov);
+    });
+}
 
 // כל ריבוע גדול הוא 1/1, מחולק לגודל אחר
 const SHAPES = [["1/1", 1, 1, "53×32.5"], ["2/3", 1.5, 1, "35.4×32.5"], ["1/2", 2, 1, "32.5×26.5"], ["1/3", 3, 1, "32.5×17.6"], ["1/4", 2, 2, "26.5×16.2"], ["1/6", 3, 2, "17.6×16.2"], ["1/9", 3, 3, "17.6×10.8"]];

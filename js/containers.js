@@ -15,6 +15,8 @@ export const VESSELS = [
     ...BOXES.map((l) => ({ key: `box-${l}`, name: `קופסה ${l} ליטר`, cat: "קופסאות אחסון", liters: l })),
     ...GN.flatMap(([size, code, depths]) => depths.map(([d, l]) => ({ key: `gn${code}-${d}`, name: `גסטרו ${size} עומק ${d}`, cat: `גסטרונום ${size}`, liters: l, size, depth: d }))),
 ];
+// ספירה ישר בק"ג או בליטר, בלי כלי. ליטר נחשב כקילו
+export const DIRECT = { kg: 'ק"ג', l: "ליטר" };
 export const vesselName = (key) => (VESSELS.find((v) => v.key === key) || {}).name || "";
 export const GN_DEPTHS = [2, 4, 6.5, 10, 15, 20];
 export const gnRows = () => GN.map(([size, , depths]) => ({ size, liters: GN_DEPTHS.map((d) => (depths.find((x) => x[0] === d) || [])[1] ?? null) }));

@@ -1,5 +1,5 @@
 // הכנה ישר ממוצר במזווה (בלי מתכון): טהור (בלי DOM/DB).
-import { vesselName } from "./containers.js";
+import { vesselName, DIRECT } from "./containers.js";
 
 // prep = { id, name, pantry_id, mode: "weight"|"unit", before, after, tray, prep_since }
 // before = משקל גולמי בגרם, after = מה שיצא ממנו: גרם או יחידות. tray = כמה גרם או יחידות במגש
@@ -13,7 +13,8 @@ export function prepAmount(qtyText, prep) {
     const n = Number(m[1]), unit = m[2].trim(), byUnit = prep.mode === "unit";
     const ok = (amt, trays = 0) => ({ amt: Math.round(amt * 100) / 100, trays, needTray: false });
     if (!(n > 0)) return none;
-    if (!byUnit && /^(ק["״']?ג|קילו|kg)/i.test(unit)) return ok(n * 1000);
+    if (!byUnit && /^(ק["״']?ג|קילו|kg|ליטר|ל['׳]?$)/i.test(unit)) return ok(n * 1000);
+    if (!byUnit && unit === "" && DIRECT[prep.vessel]) return ok(n * 1000);
     if (!byUnit && /^(גרם|גר['׳]?|g\b)/i.test(unit)) return ok(n);
     if (byUnit && /^(יח|units?)/i.test(unit)) return ok(n);
     if (unit === "" || /^(מגש|מגשים|כלי|כלים|tray)/i.test(unit)) {
@@ -31,5 +32,6 @@ export const trayText = (n, vessel) => (vesselName(vessel) ? `${n} × ${vesselNa
 export function chefQty(qtyText, prep) {
     const { amt, trays } = prepAmount(qtyText, prep);
     const s = String(qtyText || "").trim();
+    if (DIRECT[prep.vessel] && prep.mode !== "unit" && /^\d+([.,]\d+)?$/.test(s)) return `${s} ${DIRECT[prep.vessel]}`;
     return trays ? `${trayText(trays, prep.vessel)}, ${amountText(amt, prep.mode === "unit")}` : s;
 }

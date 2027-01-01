@@ -7,7 +7,7 @@ export function prepGrams(qtyText, trayG, unitG = 0) {
     if (!m) return { grams: null, needTray: false };
     const n = Number(m[1]), unit = m[2].trim();
     if (!(n > 0)) return { grams: null, needTray: false };
-    if (/^(ק["״']?ג|קילו|kg)/i.test(unit)) return { grams: n * 1000, needTray: false };
+    if (/^(ק["״']?ג|קילו|kg|ליטר|ל['׳]?$)/i.test(unit)) return { grams: n * 1000, needTray: false };
     if (/^(גרם|גר['׳]?|g\b)/i.test(unit)) return { grams: n, needTray: false };
     if (unitG > 0 && (unit === "" || /^(יח|units?)/i.test(unit))) return { grams: Math.round(n * unitG * 100) / 100, needTray: false };
     if (unit === "" || /^(מגש|מגשים|tray)/i.test(unit)) {

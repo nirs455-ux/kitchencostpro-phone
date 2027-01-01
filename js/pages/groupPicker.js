@@ -4,7 +4,7 @@ import { listRow, groupsEl, orderCategories } from "./listKit.js";
 
 export const NO_CAT = "כללי";
 
-export function pickGrouped({ title, items, none = "", ic = "📖" }) {
+export function pickGrouped({ title, items, none = "", ic = "📖", extra = null }) {
     return new Promise((resolve) => {
         const overlay = document.createElement("div");
         overlay.className = "pk-overlay";
@@ -21,6 +21,7 @@ export function pickGrouped({ title, items, none = "", ic = "📖" }) {
             const cats = orderCategories(shown.map((i) => i.cat || NO_CAT));
             const groups = cats.map((c) => ({ key: c, title: c, rows: shown.filter((i) => (i.cat || NO_CAT) === c).map((i) => listRow({ ic, name: i.name, meta: escapeHtml(i.meta || ""), onClick: () => close(i.id) })) }));
             list.replaceChildren(...(none ? [listRow({ ic: "✕", name: none, onClick: () => close(0) })] : []), groupsEl(groups, open, !!t, (k) => { if (open.has(k)) open.delete(k); else open.add(k); draw(); }));
+            if (extra && !t) list.appendChild(listRow({ ic: extra.ic, name: extra.name, onClick: () => close(extra.id) }));
             if (!shown.length) list.insertAdjacentHTML("beforeend", '<div class="pk-empty">לא נמצא</div>');
         };
         overlay.addEventListener("click", (e) => { if (e.target === overlay) close(null); });
