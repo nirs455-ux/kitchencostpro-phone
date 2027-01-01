@@ -23,11 +23,9 @@ import { NON_FOOD_CATEGORIES } from "../constants.js";
 import { explodeSale } from "../salesCalc.js";
 import { buildInventoryView } from "../repo/inventoryRepo.js";
 import { FILE_ACCEPT } from "../filePrep.js";
-import { groupsEl, orderCategories } from "./listKit.js";
-import { pickGrouped, NO_CAT } from "./groupPicker.js";
+import { pickGrouped } from "./groupPicker.js";
 
 let currentId = null;
-const openCats = new Set(); // קטגוריות פתוחות ברשימה (נשמר בין ציורים)
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
 export async function renderPrepLists(container, onBack) {
@@ -74,8 +72,6 @@ export async function renderPrepLists(container, onBack) {
         preps.set(prep.id, prep);
         return prep.id;
     }
-    const catOf = (i) => (recipeById.has(i.recipe_id) ? recipeById.get(i.recipe_id).category : prepOf(i) ? productById.get(prepOf(i).pantry_id).category : i.category) || NO_CAT;
-    const allCats = () => orderCategories([...recipes.map((r) => r.category || NO_CAT), ...lists.flatMap((l) => l.items.map(catOf))]);
     const have = (id) => miseQtyText(stock.get(id) || { unitG: unitGrams(recipeById.get(id)), grams: 0 });
     const qtyHint = (i) => (DIRECT[(prepOf(i) || recipeById.get(i.recipe_id) || {}).vessel] ? DIRECT[(prepOf(i) || recipeById.get(i.recipe_id)).vessel] : prepOf(i) ? (prepOf(i).vessel ? "כלים" : "מגשים") : !recipeById.has(i.recipe_id) ? "כמות" : unitGrams(recipeById.get(i.recipe_id)) ? "יחידות" : 'ק"ג');
 
@@ -122,11 +118,7 @@ export async function renderPrepLists(container, onBack) {
             el.innerHTML = `<div class="card-row" style="gap:6px;align-items:center;"><input type="checkbox" data-done="${n}" aria-label="בוצע"${i.done ? " checked" : ""} style="width:22px;height:22px;flex:none;"><input type="text" data-label="${n}" aria-label="משימה" value="${escapeHtml(i.label)}" style="flex:1;min-width:0;"><input type="text" data-qty="${n}" aria-label="כמות" value="${escapeHtml(i.qty)}" placeholder="${escapeHtml(qtyHint(i))}" style="width:70px;flex:none;"><button type="button" class="btn btn-small ${on ? "btn-primary" : "btn-secondary"}" data-link="${n}" aria-label="שיוך" style="flex:none;">🔗</button><button type="button" class="btn btn-secondary btn-small" data-rm="${n}" aria-label="מחיקה" style="flex:none;">✕</button></div>${on ? `<div class="muted" style="padding-inline-start:28px;font-size:13px;">${chef ? `<b>${escapeHtml(chef)}</b> · ` : ""}יש <b>${escapeHtml(ready)}</b>${prep ? ` · <span>מתוך</span> ${escapeHtml(productById.get(prep.pantry_id).name)}` : ""}</div>` : ""}${asks.has(i.id) ? `<div class="card-row" style="padding-inline-start:28px;gap:6px;justify-content:flex-start;align-items:center;font-size:13px;"><span><span>לשייך אל</span> <b>${escapeHtml(asks.get(i.id).name)}</b>?</span><button type="button" class="btn btn-secondary btn-small" data-yes="${n}">כן</button><button type="button" class="btn btn-secondary btn-small" data-no="${n}">לא</button></div>` : ""}`;
             return el;
         };
-        const groups = orderCategories(list.items.map(catOf)).map((c) => {
-            const rows = list.items.map((i, n) => [i, n]).filter(([i]) => catOf(i) === c);
-            return { key: c, title: c, rows: rows.map(([i, n]) => rowEl(i, n)) };
-        });
-        $("#pl-items").appendChild(groupsEl(groups, openCats, false, (k) => { if (openCats.has(k)) openCats.delete(k); else openCats.add(k); redraw(); }));
+        list.items.forEach((i, n) => $("#pl-items").appendChild(rowEl(i, n)));
     }
     if (onBack) $("#pl-back").onclick = onBack;
     $("#pl-new").onclick = addList;
@@ -206,7 +198,7 @@ export async function renderPrepLists(container, onBack) {
     }; });
     container.querySelectorAll("[data-yes]").forEach((b) => { b.onclick = async () => { const item = list.items[b.dataset.yes]; item.prep_id = await newPrep(String(item.label).trim(), asks.get(item.id).id); await save(); await redraw(); }; });
     container.querySelectorAll("[data-no]").forEach((b) => { b.onclick = async () => { list.items[b.dataset.no].no_auto = true; await save(); await redraw(); }; });
-    container.querySelectorAll("[data-link]").forEach((b) => { b.onclick = () => openLink(list.items[b.dataset.link], recipes, products, preps, allCats(), async (item) => { openCats.add(catOf(item)); await save(); await redraw(); }); });
+    container.querySelectorAll("[data-link]").forEach((b) => { b.onclick = () => openLink(list.items[b.dataset.link], recipes, products, preps, async () => { await save(); await redraw(); }); });
     container.querySelectorAll("[data-label]").forEach((c) => { c.onchange = async () => {
         const item = list.items[c.dataset.label];
         item.label = c.value.trim();
@@ -219,7 +211,6 @@ export async function renderPrepLists(container, onBack) {
     container.querySelectorAll("[data-rm]").forEach((b) => { b.onclick = async () => { list.items.splice(Number(b.dataset.rm), 1); await save(); await redraw(); }; });
     const append = async (rows) => {
         list.items.push(...rows.map((r) => ({ id: newId(), label: r.label, qty: r.qty, done: false })));
-        openCats.add(NO_CAT);
         await save();
         await redraw();
     };
@@ -236,7 +227,6 @@ export async function renderPrepLists(container, onBack) {
         const r = recipeById.get(id);
         if (!r) return;
         list.items.push({ id: newId(), label: r.name, qty: "", done: false, recipe_id: r.id });
-        openCats.add(r.category || NO_CAT);
         await save();
         await redraw();
         const box = container.querySelector(`[data-qty="${list.items.length - 1}"]`);
@@ -384,8 +374,8 @@ async function showPulled(line, miseBefore) {
     ov.querySelector("#pl-ok").onclick = () => closeModal();
 }
 
-// שיוך שורת הכנה: למתכון, ישר למוצר מהמזווה, או משימה בלבד עם קטגוריה
-function openLink(item, recipes, products, preps, cats, done) {
+// שיוך שורת הכנה: למתכון, ישר למוצר מהמזווה, או משימה בלבד
+function openLink(item, recipes, products, preps, done) {
     const cur = preps.get(item.prep_id);
     const num = (v) => Number(String(v).trim().replace(",", ".")) || 0;
     const ov = openModal(`<h2>שיוך</h2>
@@ -401,7 +391,6 @@ function openLink(item, recipes, products, preps, cats, done) {
             <div class="field" id="pl-tray-wrap"><label><span id="pl-tray-lb">משקל מגש אחד בגרם</span> ${info("שוקלים פעם אחת מגש מוכן. אחר כך כותבים בשורה כמה מגשים. ללא שקילה אפשר לכתוב בקילו.")}</label><input type="text" inputmode="numeric" id="pl-tray"></div>
         </div>
         <div class="field" id="pl-vessel-wrap"><label>כלי</label><button type="button" class="pk-btn" id="pl-vessel"></button><button type="button" class="btn btn-secondary btn-small" id="pl-chart">תרשים גדלים ונפחים</button></div>
-        <div class="field" id="pl-cat-wrap"><label>קטגוריה</label><input type="text" id="pl-cat" maxlength="30"><div class="pk-chips" style="flex-wrap:wrap;margin-top:6px;">${cats.map((c) => `<button type="button" class="chip" data-c="${escapeHtml(c)}">${escapeHtml(c)}</button>`).join("")}</div></div>
         <div class="error-msg" id="pl-err"></div>
         <div class="modal-actions"><button type="button" class="btn btn-secondary" id="pl-no">ביטול</button><button type="button" class="btn btn-primary" id="pl-yes">שמור</button></div>`);
     const q = (x) => ov.querySelector(x);
@@ -427,7 +416,6 @@ function openLink(item, recipes, products, preps, cats, done) {
         // בחירת הכלי יושבת ליד שדה המשקל שהיא משנה
         const near = kind === "recipe" ? q("#pl-tray-wrap") : q("#pl-ptray").closest(".field");
         near.parentNode.insertBefore(q("#pl-vessel-wrap"), near);
-        q("#pl-cat-wrap").style.display = kind === "none" ? "" : "none";
         ov.querySelectorAll("#pl-kind [data-k]").forEach((b) => b.classList.toggle("active", b.dataset.k === kind));
         ov.querySelectorAll("#pl-mode [data-m]").forEach((b) => b.classList.toggle("active", b.dataset.m === mode));
     };
@@ -443,8 +431,6 @@ function openLink(item, recipes, products, preps, cats, done) {
         if (v === null) return;
         vessel = v || ""; ov.__dirty = true; fill();
     };
-    q("#pl-cat").value = item.category || "";
-    ov.querySelectorAll("[data-c]").forEach((b) => { b.onclick = () => { q("#pl-cat").value = b.dataset.c; }; });
     ov.querySelectorAll("#pl-kind [data-k]").forEach((b) => { b.onclick = () => { kind = b.dataset.k; fill(); }; });
     ov.querySelectorAll("#pl-mode [data-m]").forEach((b) => { b.onclick = () => { if (mode !== b.dataset.m) { mode = b.dataset.m; q("#pl-after").value = ""; q("#pl-ptray").value = ""; } fill(); }; });
     fillPrep(cur); fillTray(); fill();
@@ -481,7 +467,6 @@ function openLink(item, recipes, products, preps, cats, done) {
         } else {
             delete item.recipe_id; delete item.prep_id;
             item.no_link = true;
-            item.category = q("#pl-cat").value.trim();
         }
         delete item.auto;
         closeModal();
