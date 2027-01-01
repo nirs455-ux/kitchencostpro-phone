@@ -47,16 +47,25 @@ export async function affectedDishes(changes) {
     return out.sort((a, b) => b.total - a.total);
 }
 
-export function showAffectedDishesDialog(dishes) {
+// עם onDismiss (מסך הבית): אפשר להוריד את ההתראה. בלי: רק סגירה
+const actionsHtml = (id, onDismiss) => (onDismiss
+    ? `<button type="button" class="btn btn-secondary" id="${id}">חזרה</button><button type="button" class="btn btn-primary" id="${id}-off">הסרת ההתראה</button>`
+    : `<button type="button" class="btn btn-primary" id="${id}">הבנתי</button>`);
+function wireActions(overlay, id, onDismiss) {
+    overlay.querySelector(`#${id}`).onclick = () => closeModal();
+    if (onDismiss) overlay.querySelector(`#${id}-off`).onclick = async () => { closeModal(); await onDismiss(); };
+}
+
+export function showAffectedDishesDialog(dishes, onDismiss) {
     const signed = (v) => `<bdi dir="ltr">${v > 0 ? "+" : "−"}${cur()}${Math.abs(v).toFixed(2)}</bdi>`;
     const overlay = openModal(`
         <h2>עליית מחיר מנה ${info("כמה עלתה העלות של מנה אחת בגלל שינויי המחיר ב-30 הימים האחרונים. מחיר המכירה לא משתנה.")}</h2>
         ${dishes.map((d) => `<div class="card" style="border-color:#c0392b;"><div class="card-row"><span class="card-title">${escapeHtml(d.name)}</span><span style="font-weight:700;color:#c0392b;">${signed(d.total)}</span></div>${d.parts.map((p) => `<div class="card-row muted"><span>${escapeHtml(p.name)}</span><span>${signed(p.delta)}</span></div>`).join("")}</div>`).join("")}
-        <div class="modal-actions"><button type="button" class="btn btn-primary" id="ad-close">הבנתי</button></div>`);
-    overlay.querySelector("#ad-close").onclick = () => closeModal();
+        <div class="modal-actions">${actionsHtml("ad-close", onDismiss)}</div>`);
+    wireActions(overlay, "ad-close", onDismiss);
 }
 
-export async function showPriceChangesDialog(changes, title = "שינויי מחיר בחשבונית") {
+export async function showPriceChangesDialog(changes, title = "שינויי מחיר בחשבונית", onDismiss) {
     if (!changes.length) return;
     const html = await renderPriceChangeRows(changes);
     let done;
@@ -64,8 +73,8 @@ export async function showPriceChangesDialog(changes, title = "שינויי מח
     const overlay = openModal(`
         <h2>${title} ${info("מחיר ליחידת חומרי גלם מול הקנייה הקודמת של אותו מוצר, שינוי של 10% ומעלה.")}</h2>
         ${html}
-        <div class="modal-actions"><button type="button" class="btn btn-primary" id="pa-close">הבנתי</button></div>
+        <div class="modal-actions">${actionsHtml("pa-close", onDismiss)}</div>
     `, { onClose: () => done() }); // גם סגירה בלחיצה בחוץ ממשיכה הלאה
-    overlay.querySelector("#pa-close").onclick = () => closeModal();
+    wireActions(overlay, "pa-close", onDismiss);
     await closed;
 }

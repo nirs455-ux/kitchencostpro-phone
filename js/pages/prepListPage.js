@@ -336,7 +336,7 @@ function openLink(item, recipes, products, preps, cats, done) {
         </div>
         <div id="pl-recipe-box">
             <div class="field"><label>מתכון</label><button type="button" class="pk-btn" id="pl-rc"></button></div>
-            <div class="field" id="pl-tray-wrap"><label>משקל מגש אחד בגרם ${info("שוקלים פעם אחת מגש מוכן. אחר כך כותבים בשורה כמה מגשים. ללא שקילה אפשר לכתוב בקילו.")}</label><input type="text" inputmode="numeric" id="pl-tray"></div>
+            <div class="field" id="pl-tray-wrap"><label><span id="pl-tray-lb">משקל מגש אחד בגרם</span> ${info("שוקלים פעם אחת מגש מוכן. אחר כך כותבים בשורה כמה מגשים. ללא שקילה אפשר לכתוב בקילו.")}</label><input type="text" inputmode="numeric" id="pl-tray"></div>
         </div>
         <div class="field" id="pl-cat-wrap"><label>קטגוריה</label><input type="text" id="pl-cat" maxlength="30"><div class="pk-chips" style="flex-wrap:wrap;margin-top:6px;">${cats.map((c) => `<button type="button" class="chip" data-c="${escapeHtml(c)}">${escapeHtml(c)}</button>`).join("")}</div></div>
         <div class="error-msg" id="pl-err"></div>
@@ -354,6 +354,7 @@ function openLink(item, recipes, products, preps, cats, done) {
         q("#pl-pr").innerHTML = `<span>${escapeHtml(p ? p.name : "בחירת מוצר")}</span><i>▾</i>`;
         q("#pl-after-lb").textContent = unit() ? "אחרי, יחידות" : 'אחרי, ק"ג';
         q("#pl-ptray-lb").textContent = vessel ? (unit() ? "כמה יחידות בכלי" : "משקל כלי מלא אחד בגרם") : unit() ? "כמה יחידות במגש" : "משקל מגש אחד בגרם";
+        q("#pl-tray-lb").textContent = vessel ? "משקל כלי מלא אחד בגרם" : "משקל מגש אחד בגרם";
         q("#pl-vessel").innerHTML = `<span>${escapeHtml(vesselName(vessel) || "מגש")}</span><i>▾</i>`;
         q("#pl-vessel-wrap").style.display = kind === "product" || (kind === "recipe" && r) ? "" : "none";
         q("#pl-product").style.display = kind === "product" ? "" : "none";

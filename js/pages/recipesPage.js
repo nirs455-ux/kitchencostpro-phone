@@ -608,7 +608,7 @@ async function openRecipeDetails(r, container, startTab = "recipe") {
         overlay.querySelector("#d-edit").onclick = () => { closeModal(); openRecipeModal(r, container); };
         const splitBtn = overlay.querySelector("#d-split");
         if (splitBtn) splitBtn.onclick = () => openSplitModal({
-            recipe: r, rows: r.direct_items.filter((i) => i.sub_recipe_id == null), nameOf, qtyOf: (i) => fmtQty(i.quantity_g),
+            recipe: r, rows: r.direct_items.filter((i) => i.sub_recipe_id == null), nameOf: (i) => i.ingredient_name, qtyOf: (i) => fmtQty(i.quantity_g),
             onDone: async () => {
                 await renderRecipesPage(container);
                 const fresh = (await listRecipesWithItems()).find((x) => x.id === r.id);

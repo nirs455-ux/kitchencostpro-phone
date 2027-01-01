@@ -1,6 +1,6 @@
 // מסך בית: פעולה ראשית אחת (סריקה), והתראות. מי שפותח בפעם הראשונה רואה צעדים ברורים.
 import { h, toast, escapeHtml, money, setFlag } from "../ui.js";
-import { getSetting } from "../repo/settingsRepo.js";
+import { getSetting, setSetting } from "../repo/settingsRepo.js";
 import { getAgentKey } from "../agent.js";
 import { dbGetAll } from "../db.js";
 import { listInvoicesWithItems, priceChanges, pettyCashOwed } from "../repo/suppliersRepo.js";
@@ -73,7 +73,14 @@ export async function renderHomePage(container) {
 
     const scan = () => openScanModal({ supplierAware: true, onDone: rerender });
     const wasteLogs = await dbGetAll("wasteLogs");
-    const hitDishes = await affectedDishes(alerts);
+    // התראות מחיר שהוסרו מהבית: נשמרות לפי חשבונית ומוצר, כך ששינוי חדש מופיע שוב
+    const keyOf = (c) => `${c.invoice_id}:${c.pantry_item_id}`;
+    const offPrice = new Set((await getSetting("dismissed_price_alerts")) || []);
+    const offDish = new Set((await getSetting("dismissed_dish_alerts")) || []);
+    const priceNew = alerts.filter((c) => !offPrice.has(keyOf(c)));
+    const dishNew = alerts.filter((c) => !offDish.has(keyOf(c)));
+    const dismiss = (name, off, list) => async () => { await setSetting(name, [...new Set([...off, ...list.map(keyOf)])].slice(-500)); rerender(); };
+    const hitDishes = await affectedDishes(dishNew);
     const underpriced = underpricedDishes(await listDishesWithItems());
     const catalog = available();
     const tiles = (await getShortcuts()).map((k) => catalog.find((x) => x.key === k)).filter(Boolean);
@@ -101,8 +108,8 @@ export async function renderHomePage(container) {
     const attn = container.querySelector("#home-attn");
     const items = [];
     if (queue.length) items.push({ cls: "warn", icon: "⏳", text: `${queue.length} חשבוניות הממתינות לעיבוד`, btn: "עבד", fn: () => processQueue(queue, rerender) });
-    if (alerts.length) items.push({ cls: "danger", icon: "⚠", text: `${alerts.length} שינויי מחיר ב-30 הימים האחרונים`, btn: "הצג", fn: () => showPriceChangesDialog(alerts, "שינויי מחיר, 30 יום אחרונים") });
-    if (hitDishes.length) items.push({ cls: "warn", icon: "🍽️", text: hitDishes.length === 1 ? "עליית מחיר מנה אחת" : `עליית מחיר ב-${hitDishes.length} מנות`, btn: "הצג", fn: () => showAffectedDishesDialog(hitDishes) });
+    if (priceNew.length) items.push({ cls: "danger", icon: "⚠", text: `${priceNew.length} שינויי מחיר ב-30 הימים האחרונים`, btn: "הצג", fn: () => showPriceChangesDialog(priceNew, "שינויי מחיר, 30 יום אחרונים", dismiss("dismissed_price_alerts", offPrice, priceNew)) });
+    if (hitDishes.length) items.push({ cls: "warn", icon: "🍽️", text: hitDishes.length === 1 ? "עליית מחיר מנה אחת" : `עליית מחיר ב-${hitDishes.length} מנות`, btn: "הצג", fn: () => showAffectedDishesDialog(hitDishes, dismiss("dismissed_dish_alerts", offDish, dishNew)) });
     if (underpriced.length) items.push({ cls: "warn", icon: "🍽️", text: underpriced.length === 1 ? `המחיר של "${underpriced[0].dish.name}" נמוך מהמומלץ` : `${underpriced.length} מנות שהמחיר שלהן נמוך מהמומלץ`, btn: "הצג", fn: () => showUnderpricedDialog(underpriced, rerender) });
     const cloudNow = getCloudStatus();
     const cloudFresh = cloudNow.enabled && cloudNow.lastBackup && daysSince(cloudNow.lastBackup) < 3; // גיבוי טרי בענן מחליף תזכורת לגיבוי ידני
